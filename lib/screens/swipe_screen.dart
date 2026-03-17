@@ -54,6 +54,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
   final List<_SwipeAction> _swipeHistory = [];
   final Map<String, int> _fileSizeCache = {};
   String? _errorMessage;
+  int _sessionDeletedCount = 0;
 
   GlobalKey<_MediaSwiperState> _swiperKey = GlobalKey();
 
@@ -187,6 +188,15 @@ class _SwipeScreenState extends State<SwipeScreen> {
     }
   }
 
+  SwipeResult _buildSwipeResult() {
+    return SwipeResult(
+      date: widget.selectedDate,
+      isOnThisDay: widget.isOnThisDay,
+      deletedCount: _sessionDeletedCount,
+      keptCount: _keptCountNotifier.value,
+    );
+  }
+
   Future<void> _deleteCurrentBatch() async {
     if (_itemsToDelete.isEmpty) return;
 
@@ -203,6 +213,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
     _keptService.flushPendingKept();
 
     final deletedCount = await _mediaService.deleteByIds(ids);
+    _sessionDeletedCount += deletedCount;
 
     _totalCountNotifier.value -= deletedCount;
 
@@ -278,7 +289,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, _buildSwipeResult()),
         ),
         centerTitle: false,
         title: Text(
@@ -310,7 +321,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
                       deletedCountNotifier: _deletedCountNotifier,
                       keptCountNotifier: _keptCountNotifier,
                       onRestart: _initialize,
-                      onClose: () => Navigator.pop(context),
+                      onClose: () => Navigator.pop(context, _buildSwipeResult()),
                     );
                   case ScreenState.processing:
                     return _ProcessingWidget(count: _itemsToDelete.length);

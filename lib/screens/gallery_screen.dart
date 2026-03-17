@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../services/media_service.dart'
-    show DateGroup, MediaService, OnThisDayGroup, fullMonthNames;
+    show DateGroup, MediaService, OnThisDayGroup, SwipeResult, fullMonthNames;
 import '../widgets/gradient_progress_indicator.dart';
 import 'blurry_photos_screen.dart';
 import 'duplicates_screen.dart';
@@ -29,7 +29,24 @@ class _GalleryScreenState extends State<GalleryScreen> {
   @override
   void initState() {
     super.initState();
+    _mediaService.galleryDataNotifier.addListener(_onGalleryDataChanged);
     _loadGroups();
+  }
+
+  @override
+  void dispose() {
+    _mediaService.galleryDataNotifier.removeListener(_onGalleryDataChanged);
+    super.dispose();
+  }
+
+  void _onGalleryDataChanged() {
+    if (!mounted) return;
+    final data = _mediaService.galleryDataNotifier.value;
+    setState(() {
+      _groups = data.months;
+      _onThisDayGroups = data.onThisDay;
+      if (data.months.isNotEmpty) _isLoading = false;
+    });
   }
 
   Future<void> _loadGroups({bool invalidate = false}) async {
@@ -55,19 +72,33 @@ class _GalleryScreenState extends State<GalleryScreen> {
       });
     }
 
-    final data = await _mediaService.loadGalleryData();
-    if (!mounted) return;
-    setState(() {
-      _groups = data.months;
-      _onThisDayGroups = data.onThisDay;
-      _isLoading = false;
-    });
+    await _mediaService.loadGalleryData();
   }
 
   Future<void> _navigateAndReload(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    final result = await Navigator.push<SwipeResult>(
+      context,
+      MaterialPageRoute(builder: (_) => screen),
+    );
     if (!mounted) return;
-    _loadGroups(invalidate: true);
+
+    if (result != null && result.hasChanges) {
+      if (result.date == null) {
+        _loadGroups(invalidate: true);
+        return;
+      }
+      if (result.isOnThisDay) {
+        _mediaService.updateOnThisDayCount(
+          result.date!.year,
+          result.date!.month,
+          result.date!.day,
+          result.deletedCount,
+          result.keptCount,
+        );
+      } else {
+        _mediaService.updateMonthCount(result.date!, result.deletedCount, result.keptCount);
+      }
+    }
   }
 
   @override

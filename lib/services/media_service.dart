@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
@@ -56,6 +57,22 @@ class OnThisDayGroup {
   }
 }
 
+class SwipeResult {
+  final DateTime? date;
+  final bool isOnThisDay;
+  final int deletedCount;
+  final int keptCount;
+
+  SwipeResult({
+    this.date,
+    this.isOnThisDay = false,
+    required this.deletedCount,
+    required this.keptCount,
+  });
+
+  bool get hasChanges => deletedCount > 0 || keptCount > 0;
+}
+
 class MediaService {
   static final MediaService _instance = MediaService._internal();
   factory MediaService() => _instance;
@@ -65,6 +82,12 @@ class MediaService {
 
   ({List<DateGroup> months, List<OnThisDayGroup> onThisDay})? _cachedGalleryData;
   Future<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})>? _loadingFuture;
+  bool _isLoadingAll = false;
+
+  final ValueNotifier<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})>
+      galleryDataNotifier = ValueNotifier((months: <DateGroup>[], onThisDay: <OnThisDayGroup>[]));
+
+  bool get isLoadingAll => _isLoadingAll;
 
   ({List<DateGroup> months, List<OnThisDayGroup> onThisDay})? get cachedGalleryData =>
       _cachedGalleryData;
@@ -96,6 +119,8 @@ class MediaService {
     final Map<String, int> monthGroups = {};
     final Map<int, int> onThisDayCounts = {};
 
+    _isLoadingAll = true;
+
     for (var start = 0; start < count; start += pageSize) {
       final end = (start + pageSize).clamp(0, count);
       final assets = await allPhotos.getAssetListRange(start: start, end: end);
@@ -110,8 +135,21 @@ class MediaService {
           onThisDayCounts[dt.year] = (onThisDayCounts[dt.year] ?? 0) + 1;
         }
       }
+      galleryDataNotifier.value = _buildResult(monthGroups, onThisDayCounts, now, allPhotos);
     }
 
+    _isLoadingAll = false;
+    final result = _buildResult(monthGroups, onThisDayCounts, now, allPhotos);
+    _cachedGalleryData = result;
+    return result;
+  }
+
+  ({List<DateGroup> months, List<OnThisDayGroup> onThisDay}) _buildResult(
+    Map<String, int> monthGroups,
+    Map<int, int> onThisDayCounts,
+    DateTime now,
+    AssetPathEntity allPhotos,
+  ) {
     final months = monthGroups.entries
         .map((e) {
           final parts = e.key.split('-');
@@ -136,9 +174,45 @@ class MediaService {
         .toList()
       ..sort((a, b) => b.year.compareTo(a.year));
 
-    final result = (months: months, onThisDay: onThisDay);
-    _cachedGalleryData = result;
-    return result;
+    return (months: months, onThisDay: onThisDay);
+  }
+
+  void updateMonthCount(DateTime month, int deletedCount, int keptCount) {
+    if (_cachedGalleryData == null) return;
+    final delta = deletedCount + keptCount;
+    if (delta == 0) return;
+
+    final updatedMonths = _cachedGalleryData!.months
+        .map((g) {
+          if (g.date.year == month.year && g.date.month == month.month) {
+            return DateGroup(date: g.date, count: g.count - delta, album: g.album);
+          }
+          return g;
+        })
+        .where((g) => g.count > 0)
+        .toList();
+
+    _cachedGalleryData = (months: updatedMonths, onThisDay: _cachedGalleryData!.onThisDay);
+    galleryDataNotifier.value = _cachedGalleryData!;
+  }
+
+  void updateOnThisDayCount(int year, int month, int day, int deletedCount, int keptCount) {
+    if (_cachedGalleryData == null) return;
+    final delta = deletedCount + keptCount;
+    if (delta == 0) return;
+
+    final updatedOnThisDay = _cachedGalleryData!.onThisDay
+        .map((g) {
+          if (g.year == year && g.month == month && g.day == day) {
+            return OnThisDayGroup(year: g.year, day: g.day, month: g.month, count: g.count - delta, album: g.album);
+          }
+          return g;
+        })
+        .where((g) => g.count > 0)
+        .toList();
+
+    _cachedGalleryData = (months: _cachedGalleryData!.months, onThisDay: updatedOnThisDay);
+    galleryDataNotifier.value = _cachedGalleryData!;
   }
 
   Future<List<MediaItem>> loadMediaByDayAndYear({
