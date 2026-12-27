@@ -22,16 +22,20 @@ Future<void> main() async {
       FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-      tz.initializeTimeZones();
-      final String timezoneName = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(timezoneName));
+      try {
+        tz.initializeTimeZones();
+        final String timezoneName = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(timezoneName));
 
-      await Future.wait([
-        KeptMediaService().init(),
-        NotificationService().initialize(),
-      ]);
+        await Future.wait([
+          KeptMediaService().init(),
+          NotificationService().initialize(),
+        ]);
 
-      await NotificationService().scheduleRecurringNotifications();
+        await NotificationService().scheduleRecurringNotifications();
+      } catch (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack);
+      }
 
       FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
 
