@@ -162,7 +162,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeReviewTitle => 'Revisar fotos uma a uma';
 
   @override
-  String get homeReviewSubtitle => 'Manter ou arquivar';
+  String get homeReviewSubtitle => 'Manter ou apagar';
 
   @override
   String get categoryDuplicates => 'Duplicadas';
@@ -225,7 +225,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get continueLabel => 'Continuar';
 
   @override
-  String get undo => 'Voltar';
+  String get undo => 'Desfazer';
 
   @override
   String get select => 'Selecionar';

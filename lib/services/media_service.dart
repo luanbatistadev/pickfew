@@ -30,12 +30,6 @@ class OnThisDayGroup {
   });
 
   DateTime get date => DateTime(year, month, day);
-
-  String get label {
-    final now = DateTime.now();
-    final yearsAgo = now.year - year;
-    return '$yearsAgo ${yearsAgo == 1 ? 'ano' : 'anos'} atrás';
-  }
 }
 
 class SwipeResult {

@@ -156,7 +156,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeReviewTitle => 'Review photos one by one';
 
   @override
-  String get homeReviewSubtitle => 'Keep or archive';
+  String get homeReviewSubtitle => 'Keep or delete';
 
   @override
   String get categoryDuplicates => 'Duplicates';

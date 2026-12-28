@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -20,6 +21,8 @@ class NotificationService {
     final supported = AppLocalizations.supportedLocales.any((locale) => locale.languageCode == deviceLocale.languageCode);
     return lookupAppLocalizations(supported ? Locale(deviceLocale.languageCode) : AppLocalizations.supportedLocales.first);
   }
+
+  String _formatGb(double value) => NumberFormat('0.0', _l10n.localeName).format(value);
 
   NotificationDetails get _notificationDetails => NotificationDetails(
     android: AndroidNotificationDetails(
@@ -84,7 +87,7 @@ class NotificationService {
     await _show(
       id: 1,
       title: _l10n.notifCleanupTitle,
-      body: _l10n.notifCleanupBody(items.join(', '), estimatedSpaceGB.toStringAsFixed(1)),
+      body: _l10n.notifCleanupBody(items.join(', '), _formatGb(estimatedSpaceGB)),
     );
   }
 
@@ -95,7 +98,7 @@ class NotificationService {
     await _show(
       id: 2,
       title: _l10n.notifStorageTitle,
-      body: _l10n.notifStorageBody(totalPhotos, estimatedSpaceGB.toStringAsFixed(1)),
+      body: _l10n.notifStorageBody(totalPhotos, _formatGb(estimatedSpaceGB)),
     );
   }
 

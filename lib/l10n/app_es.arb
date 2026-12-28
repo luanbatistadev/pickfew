@@ -2,7 +2,7 @@
   "@@locale": "es",
   "appTitle": "Pickfew",
   "duplicatesTitle": "Fotos duplicadas",
-  "deleteSelected": "Borrar ({count})",
+  "deleteSelected": "Eliminar ({count})",
   "@deleteSelected": {
     "placeholders": {
       "count": {
@@ -14,8 +14,8 @@
   "retry": "Intentar de nuevo",
   "emptyTitle": "No se encontraron fotos duplicadas",
   "emptySubtitle": "Tus fotos están organizadas.",
-  "deleting": "Borrando archivos",
-  "deletedSnack": "{count, plural, =1{1 archivo borrado} other{{count} archivos borrados}}",
+  "deleting": "Eliminando archivos",
+  "deletedSnack": "{count, plural, =1{1 archivo eliminado} other{{count} archivos eliminados}}",
   "@deletedSnack": {
     "placeholders": {
       "count": {
@@ -46,7 +46,7 @@
     }
   },
   "keep": "Conservar",
-  "deleteCopies": "Borrar copias",
+  "deleteCopies": "Eliminar copias",
   "copyLabel": "Copia",
   "largeVideosTitle": "Videos grandes",
   "allClean": "Todo limpio por aquí",
@@ -77,7 +77,7 @@
   "homeMostSpace": "Más espacio",
   "homeAllClean": "Todo limpio",
   "homeReviewTitle": "Revisar fotos una a una",
-  "homeReviewSubtitle": "Conservar o archivar",
+  "homeReviewSubtitle": "Conservar o eliminar",
   "categoryDuplicates": "Duplicadas",
   "categoryBlurry": "Borrosas",
   "categoryScreenshots": "Capturas",

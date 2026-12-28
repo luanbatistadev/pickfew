@@ -25,7 +25,7 @@ void main() {
       );
 
       expect(find.text('Apagar'), findsOneWidget);
-      expect(find.text('Voltar'), findsOneWidget);
+      expect(find.text('Desfazer'), findsOneWidget);
       expect(find.text('Manter'), findsOneWidget);
     });
 
@@ -98,7 +98,7 @@ void main() {
           ),
         );
 
-        await tester.tap(find.text('Voltar'));
+        await tester.tap(find.text('Desfazer'));
         await tester.pumpAndSettle();
 
         expect(undoCalled, true);
@@ -126,7 +126,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Voltar'));
+      await tester.tap(find.text('Desfazer'));
       await tester.pumpAndSettle();
 
       expect(undoCalled, false);
@@ -214,7 +214,7 @@ void main() {
       await tester.pump();
       expect(keepCalled, false);
 
-      await tester.tap(find.text('Voltar'));
+      await tester.tap(find.text('Desfazer'));
       await tester.pump();
       expect(undoCalled, false);
     });

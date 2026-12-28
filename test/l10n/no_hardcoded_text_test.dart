@@ -6,10 +6,10 @@ const _roots = [
   'lib/screens',
   'lib/widgets',
   'lib/models',
-  'lib/services/notification_service.dart',
+  'lib/services',
 ];
 
-const _allowedVisibleLiterals = {'iPhone', 'PRO', 'Live Photo', 'LIVE'};
+const _allowedVisibleLiterals = {'iPhone', 'PRO', 'Live Photo', 'LIVE', 'asset_id = ?'};
 
 final _accent = RegExp(r'[À-ÿ]');
 final _literal = RegExp(r"'((?:[^'\\\n]|\\.)*)'");

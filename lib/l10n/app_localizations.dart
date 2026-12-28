@@ -334,7 +334,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeReviewSubtitle.
   ///
   /// In pt, this message translates to:
-  /// **'Manter ou arquivar'**
+  /// **'Manter ou apagar'**
   String get homeReviewSubtitle;
 
   /// No description provided for @categoryDuplicates.
@@ -424,7 +424,7 @@ abstract class AppLocalizations {
   /// No description provided for @undo.
   ///
   /// In pt, this message translates to:
-  /// **'Voltar'**
+  /// **'Desfazer'**
   String get undo;
 
   /// No description provided for @select.

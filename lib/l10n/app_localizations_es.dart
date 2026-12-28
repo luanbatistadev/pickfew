@@ -16,7 +16,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String deleteSelected(int count) {
-    return 'Borrar ($count)';
+    return 'Eliminar ($count)';
   }
 
   @override
@@ -32,15 +32,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get emptySubtitle => 'Tus fotos están organizadas.';
 
   @override
-  String get deleting => 'Borrando archivos';
+  String get deleting => 'Eliminando archivos';
 
   @override
   String deletedSnack(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count archivos borrados',
-      one: '1 archivo borrado',
+      other: '$count archivos eliminados',
+      one: '1 archivo eliminado',
     );
     return '$_temp0';
   }
@@ -89,7 +89,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get keep => 'Conservar';
 
   @override
-  String get deleteCopies => 'Borrar copias';
+  String get deleteCopies => 'Eliminar copias';
 
   @override
   String get copyLabel => 'Copia';
@@ -162,7 +162,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeReviewTitle => 'Revisar fotos una a una';
 
   @override
-  String get homeReviewSubtitle => 'Conservar o archivar';
+  String get homeReviewSubtitle => 'Conservar o eliminar';
 
   @override
   String get categoryDuplicates => 'Duplicadas';
