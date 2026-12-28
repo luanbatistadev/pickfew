@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- Nome exibido: `Pickfew`. Bundle id e applicationId continuam `com.rb.swipe` (trocar criaria outro app na loja).
+- Nome exibido: `Pickfew`. Bundle id e applicationId: `com.rb.pickfew` (o app ainda nao estava publicado com `com.rb.swipe`).
 - Laranja da marca: degradê `#FF9A2E` para `#FF5A00`; cor sólida de referência `#FF6A00`.
 - Idiomas: `pt` (modelo), `en`, `es`. Todo texto novo vai nos três `.arb`; acesso por `context.l10n.<chave>`.
 - Sem comentários no código. Sem métodos privados que retornam Widget. Imports: dart, package, relativos.

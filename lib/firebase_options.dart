@@ -63,6 +63,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '815105049383',
     projectId: 'rb-swipe-app',
     storageBucket: 'rb-swipe-app.firebasestorage.app',
-    iosBundleId: 'com.rb.swipe',
+    iosBundleId: 'com.rb.pickfew',
   );
 }

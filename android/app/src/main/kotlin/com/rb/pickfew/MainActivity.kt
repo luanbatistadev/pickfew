@@ -1,4 +1,4 @@
-package com.rb.swipe
+package com.rb.pickfew
 
 import io.flutter.embedding.android.FlutterActivity
 
