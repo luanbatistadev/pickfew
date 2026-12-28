@@ -133,7 +133,7 @@ class BlurDetectionService {
 
       if (thumbData == null) return null;
 
-      return compute(_computeLaplacianVariance, thumbData);
+      return await compute(_computeLaplacianVariance, thumbData);
     } catch (e) {
       debugPrint('Failed to calculate blur score for ${asset.id}: $e');
       return null;
