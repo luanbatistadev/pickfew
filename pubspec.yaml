@@ -1,5 +1,5 @@
 name: swipe
-description: "Swipe Cleaner - Organize suas fotos e vídeos"
+description: "Pickfew - Libere espaco sem perder suas memorias"
 publish_to: "none"
 version: 0.0.38+38
 
@@ -37,17 +37,17 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/swipe_right_rounded 16.png"
-  adaptive_icon_background: "#6C5CE7"
-  adaptive_icon_foreground: "assets/logo_icon_padded.png"
+  image_path: "assets/brand/pickfew_icon_1024.png"
+  adaptive_icon_background: "#FF6A00"
+  adaptive_icon_foreground: "assets/brand/pickfew_foreground.png"
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#6C5CE7"
-  image: "assets/logo_icon_padded.png"
+  color: "#FF6A00"
+  image: "assets/brand/pickfew_splash.png"
   android_12:
-    color: "#6C5CE7"
-    image: "assets/logo_icon_padded.png"
+    color: "#FF6A00"
+    image: "assets/brand/pickfew_splash.png"
 
 flutter:
   uses-material-design: true
