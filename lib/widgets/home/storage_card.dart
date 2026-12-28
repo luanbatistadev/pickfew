@@ -1,0 +1,181 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../l10n/l10n_extension.dart';
+import '../../models/media_item.dart';
+import '../../services/device_info_channel.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_text_styles.dart';
+
+String formatStorageGb(int bytes) => '${(bytes / 1e9).round()} GB';
+
+class StorageCard extends StatelessWidget {
+  const StorageCard({
+    super.key,
+    required this.storage,
+    required this.photoBytes,
+    required this.videoBytes,
+    required this.freeableBytes,
+  });
+
+  final DeviceStorage storage;
+  final int photoBytes;
+  final int videoBytes;
+  final int freeableBytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final used = storage.usedBytes;
+    final total = math.max(storage.totalBytes, 1);
+    final photos = math.min(photoBytes, used);
+    final videos = math.min(videoBytes, used - photos);
+    final other = math.max(used - photos - videos, 0);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              defaultTargetPlatform == TargetPlatform.iOS
+                  ? 'iPhone'
+                  : context.l10n.homeDevicePhone,
+              style: AppTextStyles.caption,
+            ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 5,
+              children: [
+                Text(formatStorageGb(used), style: AppTextStyles.number),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    context.l10n.homeStorageOf(
+                      formatStorageGb(storage.totalBytes),
+                    ),
+                    style: AppTextStyles.body.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  height: 10,
+                  child: ColoredBox(
+                    color: AppColors.separator,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (bytes, color) in [
+                            (photos, AppColors.primary),
+                            (videos, AppColors.videos),
+                            (other, AppColors.other),
+                          ])
+                            SizedBox(
+                              width: constraints.maxWidth * bytes / total,
+                              child: ColoredBox(color: color),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                StorageLegend(
+                  color: AppColors.primary,
+                  label: context.l10n.homeLegendPhotos,
+                ),
+                StorageLegend(
+                  color: AppColors.videos,
+                  label: context.l10n.homeLegendVideos,
+                ),
+                StorageLegend(
+                  color: AppColors.other,
+                  label: context.l10n.homeLegendOther,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.l10n.homeFreeable,
+                        style: AppTextStyles.body.copyWith(fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      MediaItem.formatSize(freeableBytes),
+                      style: AppTextStyles.body.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StorageLegend extends StatelessWidget {
+  const StorageLegend({super.key, required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: AppTextStyles.caption.copyWith(
+            fontSize: 11,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}

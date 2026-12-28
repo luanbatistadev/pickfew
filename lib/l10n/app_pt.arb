@@ -61,5 +61,59 @@
         "type": "String"
       }
     }
-  }
+  },
+  "homePro": "PRO",
+  "homeDevicePhone": "Celular",
+  "homeStorageOf": "de {total}",
+  "@homeStorageOf": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLegendPhotos": "Fotos",
+  "homeLegendVideos": "Vídeos",
+  "homeLegendOther": "Outros",
+  "homeFreeable": "Dá para liberar",
+  "homeTip": "Toque numa categoria para liberar espaço",
+  "homeTipOk": "OK",
+  "homeSectionClean": "Limpar",
+  "homeSectionOthers": "Outras",
+  "homeSectionOnThisDay": "Neste dia",
+  "homeSectionReview": "Revisar",
+  "homeMostSpace": "Mais espaço",
+  "homeAllClean": "Tudo limpo",
+  "homeReviewTitle": "Revisar fotos uma a uma",
+  "homeReviewSubtitle": "Manter ou arquivar",
+  "categoryDuplicates": "Duplicadas",
+  "categoryBlurry": "Borradas",
+  "categoryScreenshots": "Prints",
+  "homePhotosSize": "{count, plural, =1{1 foto} other{{count} fotos}} · {size}",
+  "@homePhotosSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeVideosSize": "{count, plural, =1{1 vídeo} other{{count} vídeos}} · {size}",
+  "@homeVideosSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "permissionTitle": "Acesso às fotos",
+  "permissionBody": "O Pickfew olha suas fotos no próprio celular para achar o que dá para liberar.",
+  "permissionAllow": "Permitir acesso",
+  "permissionDeniedBody": "O acesso às fotos está desligado. Ative nos Ajustes para o Pickfew achar o que dá para liberar.",
+  "permissionOpenSettings": "Abrir Ajustes"
 }

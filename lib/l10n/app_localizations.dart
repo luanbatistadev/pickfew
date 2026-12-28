@@ -240,6 +240,168 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'{count, plural, =1{1 vídeo} other{{count} vídeos}}, {size}'**
   String videosSelectionLabel(int count, String size);
+
+  /// No description provided for @homePro.
+  ///
+  /// In pt, this message translates to:
+  /// **'PRO'**
+  String get homePro;
+
+  /// No description provided for @homeDevicePhone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Celular'**
+  String get homeDevicePhone;
+
+  /// No description provided for @homeStorageOf.
+  ///
+  /// In pt, this message translates to:
+  /// **'de {total}'**
+  String homeStorageOf(String total);
+
+  /// No description provided for @homeLegendPhotos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotos'**
+  String get homeLegendPhotos;
+
+  /// No description provided for @homeLegendVideos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vídeos'**
+  String get homeLegendVideos;
+
+  /// No description provided for @homeLegendOther.
+  ///
+  /// In pt, this message translates to:
+  /// **'Outros'**
+  String get homeLegendOther;
+
+  /// No description provided for @homeFreeable.
+  ///
+  /// In pt, this message translates to:
+  /// **'Dá para liberar'**
+  String get homeFreeable;
+
+  /// No description provided for @homeTip.
+  ///
+  /// In pt, this message translates to:
+  /// **'Toque numa categoria para liberar espaço'**
+  String get homeTip;
+
+  /// No description provided for @homeTipOk.
+  ///
+  /// In pt, this message translates to:
+  /// **'OK'**
+  String get homeTipOk;
+
+  /// No description provided for @homeSectionClean.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpar'**
+  String get homeSectionClean;
+
+  /// No description provided for @homeSectionOthers.
+  ///
+  /// In pt, this message translates to:
+  /// **'Outras'**
+  String get homeSectionOthers;
+
+  /// No description provided for @homeSectionOnThisDay.
+  ///
+  /// In pt, this message translates to:
+  /// **'Neste dia'**
+  String get homeSectionOnThisDay;
+
+  /// No description provided for @homeSectionReview.
+  ///
+  /// In pt, this message translates to:
+  /// **'Revisar'**
+  String get homeSectionReview;
+
+  /// No description provided for @homeMostSpace.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mais espaço'**
+  String get homeMostSpace;
+
+  /// No description provided for @homeAllClean.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tudo limpo'**
+  String get homeAllClean;
+
+  /// No description provided for @homeReviewTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Revisar fotos uma a uma'**
+  String get homeReviewTitle;
+
+  /// No description provided for @homeReviewSubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Manter ou arquivar'**
+  String get homeReviewSubtitle;
+
+  /// No description provided for @categoryDuplicates.
+  ///
+  /// In pt, this message translates to:
+  /// **'Duplicadas'**
+  String get categoryDuplicates;
+
+  /// No description provided for @categoryBlurry.
+  ///
+  /// In pt, this message translates to:
+  /// **'Borradas'**
+  String get categoryBlurry;
+
+  /// No description provided for @categoryScreenshots.
+  ///
+  /// In pt, this message translates to:
+  /// **'Prints'**
+  String get categoryScreenshots;
+
+  /// No description provided for @homePhotosSize.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 foto} other{{count} fotos}} · {size}'**
+  String homePhotosSize(int count, String size);
+
+  /// No description provided for @homeVideosSize.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 vídeo} other{{count} vídeos}} · {size}'**
+  String homeVideosSize(int count, String size);
+
+  /// No description provided for @permissionTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Acesso às fotos'**
+  String get permissionTitle;
+
+  /// No description provided for @permissionBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'O Pickfew olha suas fotos no próprio celular para achar o que dá para liberar.'**
+  String get permissionBody;
+
+  /// No description provided for @permissionAllow.
+  ///
+  /// In pt, this message translates to:
+  /// **'Permitir acesso'**
+  String get permissionAllow;
+
+  /// No description provided for @permissionDeniedBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'O acesso às fotos está desligado. Ative nos Ajustes para o Pickfew achar o que dá para liberar.'**
+  String get permissionDeniedBody;
+
+  /// No description provided for @permissionOpenSettings.
+  ///
+  /// In pt, this message translates to:
+  /// **'Abrir Ajustes'**
+  String get permissionOpenSettings;
 }
 
 class _AppLocalizationsDelegate

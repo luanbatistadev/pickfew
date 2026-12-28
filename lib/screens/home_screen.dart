@@ -1,0 +1,313 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:photo_manager/photo_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/l10n_extension.dart';
+import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
+import '../services/device_info_channel.dart';
+import '../services/media_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
+import '../widgets/home/category_row.dart';
+import '../widgets/home/category_tile.dart';
+import '../widgets/home/home_tip.dart';
+import '../widgets/home/on_this_day_strip.dart';
+import '../widgets/home/permission_card.dart';
+import '../widgets/home/review_card.dart';
+import '../widgets/home/section_title.dart';
+import '../widgets/home/storage_card.dart';
+import 'blurry_photos_screen.dart';
+import 'duplicates_screen.dart';
+import 'large_videos_screen.dart';
+import 'screenshots_screen.dart';
+import 'swipe_screen.dart';
+
+const homeTipSeenKey = 'homeTipSeen';
+
+enum PhotoAccess { granted, notAsked, denied }
+
+Future<PermissionState> _currentPermission() => PhotoManager.getPermissionState(
+  requestOption: const PermissionRequestOption(),
+);
+
+Future<List<AssetEntity>> _onThisDay() => MediaService().loadOnThisDay();
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    this.device,
+    this.scanner,
+    this.permissionState = _currentPermission,
+    this.onThisDay = _onThisDay,
+  });
+
+  final DeviceInfoChannel? device;
+  final CategoryScanner? scanner;
+  final Future<PermissionState> Function() permissionState;
+  final Future<List<AssetEntity>> Function() onThisDay;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  late final DeviceInfoChannel _device = widget.device ?? DeviceInfoChannel();
+  late final CategoryScanner _scanner =
+      widget.scanner ?? CategoryScanner(device: _device);
+
+  final _storage = ValueNotifier<DeviceStorage?>(null);
+  final _gallery = ValueNotifier<({int photoBytes, int videoBytes})>((
+    photoBytes: 0,
+    videoBytes: 0,
+  ));
+  final _access = ValueNotifier<PhotoAccess?>(null);
+  final _showTip = ValueNotifier(false);
+  final _onThisDayAssets = ValueNotifier<List<AssetEntity>>(const []);
+  bool _onThisDayLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadTip();
+    _loadStorage();
+    _checkPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (widget.scanner == null) _scanner.dispose();
+    _storage.dispose();
+    _gallery.dispose();
+    _access.dispose();
+    _showTip.dispose();
+    _onThisDayAssets.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (_access.value != PhotoAccess.granted ||
+        _scanner.permissionDenied.value ||
+        !_onThisDayLoaded) {
+      _checkPermission();
+    }
+  }
+
+  Future<void> _loadTip() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) _showTip.value = !(prefs.getBool(homeTipSeenKey) ?? false);
+  }
+
+  Future<void> _dismissTip() async {
+    _showTip.value = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(homeTipSeenKey, true);
+  }
+
+  Future<void> _loadStorage() async {
+    final storage = await _device.storage();
+    if (mounted) _storage.value = storage;
+  }
+
+  Future<void> _loadGallery() async {
+    final gallery = await _device.galleryBytes();
+    if (mounted) _gallery.value = gallery;
+  }
+
+  Future<void> _loadOnThisDay() async {
+    _onThisDayLoaded = true;
+    final assets = await widget.onThisDay();
+    if (mounted) _onThisDayAssets.value = assets;
+  }
+
+  Future<void> _checkPermission() async {
+    PermissionState state;
+    try {
+      state = await widget.permissionState();
+    } catch (_) {
+      state = PermissionState.notDetermined;
+    }
+    if (!mounted) return;
+    if (!state.hasAccess) {
+      _access.value = state == PermissionState.notDetermined
+          ? PhotoAccess.notAsked
+          : PhotoAccess.denied;
+      return;
+    }
+    _onGranted();
+  }
+
+  void _onGranted() {
+    _access.value = PhotoAccess.granted;
+    _loadGallery();
+    _loadOnThisDay();
+    unawaited(_scanner.start());
+  }
+
+  void _onPermissionTap(bool denied) {
+    if (denied) {
+      PhotoManager.openSetting();
+      return;
+    }
+    _access.value = PhotoAccess.granted;
+    unawaited(_scanner.start());
+  }
+
+  Future<void> _refresh() async {
+    await _loadStorage();
+    if (_access.value == PhotoAccess.granted &&
+        !_scanner.permissionDenied.value) {
+      _onGranted();
+      return;
+    }
+    await _checkPermission();
+  }
+
+  void _open(CategoryId id) {
+    final screen = switch (id) {
+      CategoryId.duplicates => const DuplicatesScreen(),
+      CategoryId.blurry => const BlurryPhotosScreen(),
+      CategoryId.screenshots => const ScreenshotsScreen(),
+      CategoryId.largeVideos => LargeVideosScreen(load: _scanner.largeVideos),
+    };
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: _refresh,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              _scanner.summaries,
+              _scanner.permissionDenied,
+              _storage,
+              _gallery,
+              _access,
+              _showTip,
+              _onThisDayAssets,
+            ]),
+            builder: (context, _) {
+              final summaries = _scanner.summaries.value;
+              final found = summaries.values.where((s) => s.count > 0).toList()
+                ..sort((a, b) => b.bytes.compareTo(a.bytes));
+              final bentoIds = [
+                for (final summary in found) summary.id,
+                for (final id in CategoryId.values)
+                  if (!summaries.containsKey(id)) id,
+              ];
+              final cleanIds = [
+                for (final summary in summaries.values)
+                  if (summary.count == 0) summary.id,
+              ];
+              final freeable = summaries.values.fold(
+                0,
+                (sum, summary) => sum + summary.bytes,
+              );
+              final denied =
+                  _access.value == PhotoAccess.denied ||
+                  _scanner.permissionDenied.value;
+              final storage = _storage.value;
+              final onThisDay = _onThisDayAssets.value;
+
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 6, 2, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.l10n.appTitle,
+                            style: AppTextStyles.largeTitle.copyWith(
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              context.l10n.homePro,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.surface,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (storage != null)
+                    StorageCard(
+                      storage: storage,
+                      photoBytes: _gallery.value.photoBytes,
+                      videoBytes: _gallery.value.videoBytes,
+                      freeableBytes: freeable,
+                    ),
+                  if (_showTip.value)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 2),
+                      child: HomeTip(onDismiss: _dismissTip),
+                    ),
+                  if (denied || _access.value == PhotoAccess.notAsked)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: PermissionCard(
+                        denied: denied,
+                        onTap: () => _onPermissionTap(denied),
+                      ),
+                    ),
+                  if (bentoIds.isNotEmpty) ...[
+                    SectionTitle(context.l10n.homeSectionClean),
+                    CategoryBento(
+                      ids: bentoIds,
+                      summaries: summaries,
+                      onOpen: _open,
+                    ),
+                  ],
+                  if (cleanIds.isNotEmpty) ...[
+                    SectionTitle(context.l10n.homeSectionOthers),
+                    CleanCategoryList(ids: cleanIds),
+                  ],
+                  if (onThisDay.isNotEmpty) ...[
+                    SectionTitle(context.l10n.homeSectionOnThisDay),
+                    OnThisDayStrip(assets: onThisDay),
+                  ],
+                  SectionTitle(context.l10n.homeSectionReview),
+                  ReviewCard(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SwipeScreen()),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

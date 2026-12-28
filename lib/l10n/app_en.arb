@@ -61,5 +61,32 @@
         "type": "String"
       }
     }
-  }
+  },
+  "homePro": "PRO",
+  "homeDevicePhone": "Phone",
+  "homeStorageOf": "of {total}",
+  "homeLegendPhotos": "Photos",
+  "homeLegendVideos": "Videos",
+  "homeLegendOther": "Other",
+  "homeFreeable": "You can free up",
+  "homeTip": "Tap a category to free up space",
+  "homeTipOk": "OK",
+  "homeSectionClean": "Clean up",
+  "homeSectionOthers": "Others",
+  "homeSectionOnThisDay": "On this day",
+  "homeSectionReview": "Review",
+  "homeMostSpace": "Most space",
+  "homeAllClean": "All clean",
+  "homeReviewTitle": "Review photos one by one",
+  "homeReviewSubtitle": "Keep or archive",
+  "categoryDuplicates": "Duplicates",
+  "categoryBlurry": "Blurry",
+  "categoryScreenshots": "Screenshots",
+  "homePhotosSize": "{count, plural, =1{1 photo} other{{count} photos}} · {size}",
+  "homeVideosSize": "{count, plural, =1{1 video} other{{count} videos}} · {size}",
+  "permissionTitle": "Photo access",
+  "permissionBody": "Pickfew looks at your photos on this phone to find what you can free up.",
+  "permissionAllow": "Allow access",
+  "permissionDeniedBody": "Photo access is off. Turn it on in Settings so Pickfew can find what to free up.",
+  "permissionOpenSettings": "Open Settings"
 }

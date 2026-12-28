@@ -61,5 +61,32 @@
         "type": "String"
       }
     }
-  }
+  },
+  "homePro": "PRO",
+  "homeDevicePhone": "Teléfono",
+  "homeStorageOf": "de {total}",
+  "homeLegendPhotos": "Fotos",
+  "homeLegendVideos": "Videos",
+  "homeLegendOther": "Otros",
+  "homeFreeable": "Puedes liberar",
+  "homeTip": "Toca una categoría para liberar espacio",
+  "homeTipOk": "OK",
+  "homeSectionClean": "Limpiar",
+  "homeSectionOthers": "Otras",
+  "homeSectionOnThisDay": "Tal día como hoy",
+  "homeSectionReview": "Revisar",
+  "homeMostSpace": "Más espacio",
+  "homeAllClean": "Todo limpio",
+  "homeReviewTitle": "Revisar fotos una a una",
+  "homeReviewSubtitle": "Conservar o archivar",
+  "categoryDuplicates": "Duplicadas",
+  "categoryBlurry": "Borrosas",
+  "categoryScreenshots": "Capturas",
+  "homePhotosSize": "{count, plural, =1{1 foto} other{{count} fotos}} · {size}",
+  "homeVideosSize": "{count, plural, =1{1 video} other{{count} videos}} · {size}",
+  "permissionTitle": "Acceso a las fotos",
+  "permissionBody": "Pickfew mira tus fotos en el propio teléfono para encontrar lo que puedes liberar.",
+  "permissionAllow": "Permitir acceso",
+  "permissionDeniedBody": "El acceso a las fotos está desactivado. Actívalo en Ajustes para que Pickfew encuentre qué liberar.",
+  "permissionOpenSettings": "Abrir Ajustes"
 }

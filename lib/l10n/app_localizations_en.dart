@@ -107,4 +107,105 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0, $size';
   }
+
+  @override
+  String get homePro => 'PRO';
+
+  @override
+  String get homeDevicePhone => 'Phone';
+
+  @override
+  String homeStorageOf(String total) {
+    return 'of $total';
+  }
+
+  @override
+  String get homeLegendPhotos => 'Photos';
+
+  @override
+  String get homeLegendVideos => 'Videos';
+
+  @override
+  String get homeLegendOther => 'Other';
+
+  @override
+  String get homeFreeable => 'You can free up';
+
+  @override
+  String get homeTip => 'Tap a category to free up space';
+
+  @override
+  String get homeTipOk => 'OK';
+
+  @override
+  String get homeSectionClean => 'Clean up';
+
+  @override
+  String get homeSectionOthers => 'Others';
+
+  @override
+  String get homeSectionOnThisDay => 'On this day';
+
+  @override
+  String get homeSectionReview => 'Review';
+
+  @override
+  String get homeMostSpace => 'Most space';
+
+  @override
+  String get homeAllClean => 'All clean';
+
+  @override
+  String get homeReviewTitle => 'Review photos one by one';
+
+  @override
+  String get homeReviewSubtitle => 'Keep or archive';
+
+  @override
+  String get categoryDuplicates => 'Duplicates';
+
+  @override
+  String get categoryBlurry => 'Blurry';
+
+  @override
+  String get categoryScreenshots => 'Screenshots';
+
+  @override
+  String homePhotosSize(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String homeVideosSize(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String get permissionTitle => 'Photo access';
+
+  @override
+  String get permissionBody =>
+      'Pickfew looks at your photos on this phone to find what you can free up.';
+
+  @override
+  String get permissionAllow => 'Allow access';
+
+  @override
+  String get permissionDeniedBody =>
+      'Photo access is off. Turn it on in Settings so Pickfew can find what to free up.';
+
+  @override
+  String get permissionOpenSettings => 'Open Settings';
 }

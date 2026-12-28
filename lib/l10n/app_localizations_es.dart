@@ -113,4 +113,105 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0, $size';
   }
+
+  @override
+  String get homePro => 'PRO';
+
+  @override
+  String get homeDevicePhone => 'Teléfono';
+
+  @override
+  String homeStorageOf(String total) {
+    return 'de $total';
+  }
+
+  @override
+  String get homeLegendPhotos => 'Fotos';
+
+  @override
+  String get homeLegendVideos => 'Videos';
+
+  @override
+  String get homeLegendOther => 'Otros';
+
+  @override
+  String get homeFreeable => 'Puedes liberar';
+
+  @override
+  String get homeTip => 'Toca una categoría para liberar espacio';
+
+  @override
+  String get homeTipOk => 'OK';
+
+  @override
+  String get homeSectionClean => 'Limpiar';
+
+  @override
+  String get homeSectionOthers => 'Otras';
+
+  @override
+  String get homeSectionOnThisDay => 'Tal día como hoy';
+
+  @override
+  String get homeSectionReview => 'Revisar';
+
+  @override
+  String get homeMostSpace => 'Más espacio';
+
+  @override
+  String get homeAllClean => 'Todo limpio';
+
+  @override
+  String get homeReviewTitle => 'Revisar fotos una a una';
+
+  @override
+  String get homeReviewSubtitle => 'Conservar o archivar';
+
+  @override
+  String get categoryDuplicates => 'Duplicadas';
+
+  @override
+  String get categoryBlurry => 'Borrosas';
+
+  @override
+  String get categoryScreenshots => 'Capturas';
+
+  @override
+  String homePhotosSize(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos',
+      one: '1 foto',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String homeVideosSize(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String get permissionTitle => 'Acceso a las fotos';
+
+  @override
+  String get permissionBody =>
+      'Pickfew mira tus fotos en el propio teléfono para encontrar lo que puedes liberar.';
+
+  @override
+  String get permissionAllow => 'Permitir acceso';
+
+  @override
+  String get permissionDeniedBody =>
+      'El acceso a las fotos está desactivado. Actívalo en Ajustes para que Pickfew encuentre qué liberar.';
+
+  @override
+  String get permissionOpenSettings => 'Abrir Ajustes';
 }
