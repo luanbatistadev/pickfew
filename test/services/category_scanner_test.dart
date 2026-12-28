@@ -23,8 +23,13 @@ AssetEntity photo(String id, {bool favorite = false}) => AssetEntity(
   isFavorite: favorite,
 );
 
-AssetEntity video(String id) =>
-    AssetEntity(id: id, typeInt: 2, width: 10, height: 10);
+AssetEntity video(String id, {bool favorite = false}) => AssetEntity(
+  id: id,
+  typeInt: 2,
+  width: 10,
+  height: 10,
+  isFavorite: favorite,
+);
 
 MediaItem item(AssetEntity asset) => MediaItem.fromAsset(asset);
 
@@ -336,6 +341,99 @@ void main() {
     expect(cache.all()[CategoryId.duplicates], summary);
     scanner.dispose();
   });
+
+  test('favorites are never counted in any category', () async {
+    final calls = Calls();
+    final device = FakeDevice({
+      's': 1,
+      'sFav': 2,
+      'b': 3,
+      'bFav': 4,
+      'v': 200 * mb,
+      'vFav': 300 * mb,
+    });
+    final scanner = scannerWith(
+      device: device,
+      cache: await memoryCache(),
+      calls: calls,
+      screenshots: [photo('sFav', favorite: true), photo('s')],
+      blurry: [photo('bFav', favorite: true), photo('b')],
+      videos: () =>
+          videoStream([video('vFav', favorite: true), video('v')], calls),
+    );
+
+    await scanner.start();
+
+    final summaries = scanner.summaries.value;
+    expect(summaries[CategoryId.screenshots]!.count, 1);
+    expect(summaries[CategoryId.screenshots]!.bytes, 1);
+    expect(summaries[CategoryId.blurry]!.count, 1);
+    expect(summaries[CategoryId.blurry]!.bytes, 3);
+    expect(summaries[CategoryId.largeVideos]!.count, 1);
+    expect(summaries[CategoryId.largeVideos]!.bytes, 200 * mb);
+    expect(summaries[CategoryId.largeVideos]!.coverAssetId, 'v');
+    final list = await scanner.largeVideos();
+    expect(list.map((v) => v.asset.id), ['v']);
+    scanner.dispose();
+  });
+
+  test('a source that ends with an error publishes partial results but does '
+      'not overwrite the cache', () async {
+    final cache = await memoryCache();
+    Stream<ScreenshotScanProgress> failing() async* {
+      yield ScreenshotScanProgress(
+        current: 1,
+        total: 2,
+        groups: {
+          ScreenshotAge.lastWeek: ScreenshotGroup(
+            age: ScreenshotAge.lastWeek,
+            items: [item(photo('s1'))],
+          ),
+        },
+      );
+      yield const ScreenshotScanProgress(
+        current: 0,
+        total: 0,
+        groups: {},
+        isComplete: true,
+        error: 'boom',
+      );
+    }
+
+    final scanner = scannerWith(
+      device: FakeDevice({'s1': 5}),
+      cache: cache,
+      screenshotSource: failing,
+    );
+
+    await scanner.start();
+
+    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 5);
+    expect(cache.all()[CategoryId.screenshots], isNull);
+    expect(cache.all()[CategoryId.largeVideos], isNotNull);
+    scanner.dispose();
+  });
+
+  test(
+    'dispose while the owned cache opens does not touch notifiers',
+    () async {
+      final calls = Calls();
+      final scanner = CategoryScanner(
+        device: FakeDevice(),
+        requestPermission: () async => true,
+        screenshots: () => screenshotStream(const [], calls),
+        duplicates: () => duplicateStream(const [], calls),
+        blurry: () => blurryStream(const [], calls),
+        videoBatches: () => videoStream(const [], calls),
+      );
+
+      final run = scanner.start();
+      scanner.dispose();
+      await run;
+
+      expect(calls.names, isEmpty);
+    },
+  );
 
   test('denied permission flags it and scans nothing', () async {
     final calls = Calls();

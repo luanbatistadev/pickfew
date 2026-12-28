@@ -6,6 +6,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
 import 'kept_media_service.dart';
+import 'photo_source.dart';
 
 const _blurThreshold = 100.0;
 const _thumbnailSize = 100;
@@ -42,6 +43,10 @@ class BlurryScanProgress {
 
 class BlurDetectionService {
   final KeptMediaService _keptService = KeptMediaService();
+  final PhotoSource _source;
+
+  BlurDetectionService({PhotoSource? source})
+    : _source = source ?? DevicePhotoSource();
 
   Stream<BlurryScanProgress> detectBlurryPhotosStream() async* {
     final blurryPhotos = <BlurryPhoto>[];
@@ -49,19 +54,12 @@ class BlurDetectionService {
     try {
       yield BlurryScanProgress(current: 0, total: 0, blurryPhotos: blurryPhotos);
 
-      final albums = await PhotoManager.getAssetPathList(
-        type: RequestType.image,
-        hasAll: true,
-      );
+      final scanCount = await _source.count();
 
-      if (albums.isEmpty) {
+      if (scanCount == 0) {
         yield BlurryScanProgress(current: 0, total: 0, blurryPhotos: blurryPhotos, isComplete: true);
         return;
       }
-
-      final allPhotos = albums.first;
-      final totalCount = await allPhotos.assetCountAsync;
-      final scanCount = totalCount;
 
       yield BlurryScanProgress(current: 0, total: scanCount, blurryPhotos: blurryPhotos);
 
@@ -70,7 +68,7 @@ class BlurDetectionService {
 
       for (var start = 0; start < scanCount; start += batchSize) {
         final end = (start + batchSize).clamp(0, scanCount);
-        final assets = await allPhotos.getAssetListRange(start: start, end: end);
+        final assets = await _source.range(start, end);
 
         final candidates = <AssetEntity>[];
         for (final asset in assets) {
@@ -126,14 +124,14 @@ class BlurDetectionService {
 
   Future<double?> _calculateBlurScore(AssetEntity asset) async {
     try {
-      final thumbData = await asset.thumbnailDataWithSize(
+      final thumbData = await localThumbnailData(
+        asset,
         const ThumbnailSize(_thumbnailSize, _thumbnailSize),
-        quality: 60,
       );
 
       if (thumbData == null) return null;
 
-      return compute(_computeLaplacianVariance, thumbData);
+      return await compute(_computeLaplacianVariance, thumbData);
     } catch (e) {
       debugPrint('Failed to calculate blur score for ${asset.id}: $e');
       return null;

@@ -75,6 +75,7 @@ class CategoryScanner with WidgetsBindingObserver {
     StreamSubscription<ThermalLevel>? thermal;
     try {
       if (_ownsCache) await (_cacheReady ??= _cache.init());
+      if (_stopped) return;
       final cached = _cache.all();
       summaries.value = {...cached, ...summaries.value};
 
@@ -115,7 +116,7 @@ class CategoryScanner with WidgetsBindingObserver {
   Future<List<MediaItem>> largeVideos() async {
     final found = <_Found>[];
     await for (final batch in _videoBatches()) {
-      final items = _unkept(batch);
+      final items = _eligible(batch);
       final sizes = await _device.localFileSizes(_idsOf(items));
       for (final item in items) {
         final bytes = sizes[item.asset.id] ?? 0;
@@ -158,11 +159,15 @@ class CategoryScanner with WidgetsBindingObserver {
   Future<void> _scan(CategoryId id, bool hasCache) async {
     final found = <String, _Found>{};
     final done = _current = Completer<void>();
+    var failed = false;
     _subscription = _candidates(id)
         .asyncMap((items) => _absorb(id, items, found, hasCache))
         .listen(
           null,
-          onError: (Object e) => debugPrint('Category ${id.name} failed: $e'),
+          onError: (Object e) {
+            failed = true;
+            debugPrint('Category ${id.name} failed: $e');
+          },
           onDone: () {
             if (!done.isCompleted) done.complete();
           },
@@ -173,29 +178,37 @@ class CategoryScanner with WidgetsBindingObserver {
 
     final summary = _summaryOf(id, found);
     summaries.value = {...summaries.value, id: summary};
-    await _cache.save(summary);
+    if (!failed) await _cache.save(summary);
   }
 
   Stream<List<MediaItem>> _candidates(CategoryId id) {
     switch (id) {
       case CategoryId.screenshots:
         return _screenshots().map(
-          (progress) => [
+          (progress) => _unlessFailed(progress.error, [
             for (final group in progress.groups.values) ...group.items,
-          ],
+          ]),
         );
       case CategoryId.largeVideos:
-        return _videoBatches().map(_unkept);
+        return _videoBatches().map(_eligible);
       case CategoryId.duplicates:
         return _duplicates().map(_suggestedDeletions);
       case CategoryId.blurry:
         return _blurry().map(
-          (progress) => [for (final photo in progress.blurryPhotos) photo.item],
+          (progress) => _unlessFailed(progress.error, [
+            for (final photo in progress.blurryPhotos) photo.item,
+          ]),
         );
     }
   }
 
+  List<MediaItem> _unlessFailed(String? error, List<MediaItem> items) {
+    if (error != null) throw StateError(error);
+    return items;
+  }
+
   List<MediaItem> _suggestedDeletions(DuplicateScanProgress progress) {
+    _unlessFailed(progress.error, const []);
     final group = progress.newGroup;
     if (group == null) return const [];
     final ids = group.suggestedDeletions.toSet();
@@ -209,7 +222,9 @@ class CategoryScanner with WidgetsBindingObserver {
     bool hasCache,
   ) async {
     final fresh = items
-        .where((item) => !found.containsKey(item.asset.id))
+        .where(
+          (item) => !item.asset.isFavorite && !found.containsKey(item.asset.id),
+        )
         .toList();
     if (fresh.isNotEmpty) {
       final sizes = await _device.localFileSizes(_idsOf(fresh));
@@ -232,11 +247,7 @@ class CategoryScanner with WidgetsBindingObserver {
       entries.sort((a, b) => b.bytes.compareTo(a.bytes));
     }
     final cover = entries
-        .where(
-          (entry) =>
-              !entry.item.asset.isFavorite &&
-              !_kept.isKept(entry.item.asset.id),
-        )
+        .where((entry) => !_kept.isKept(entry.item.asset.id))
         .firstOrNull;
     return CategorySummary(
       id: id,
@@ -247,9 +258,10 @@ class CategoryScanner with WidgetsBindingObserver {
     );
   }
 
-  List<MediaItem> _unkept(List<AssetEntity> batch) => [
+  List<MediaItem> _eligible(List<AssetEntity> batch) => [
     for (final asset in batch)
-      if (!_kept.isKept(asset.id)) MediaItem.fromAsset(asset),
+      if (!asset.isFavorite && !_kept.isKept(asset.id))
+        MediaItem.fromAsset(asset),
   ];
 
   List<String> _idsOf(List<MediaItem> items) => [
