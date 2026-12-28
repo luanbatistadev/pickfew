@@ -1,6 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
+
+import '../l10n/app_localizations.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -11,18 +15,22 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  static const _cleanupChannel = AndroidNotificationDetails(
-    'cleanup_channel',
-    'Notificacoes de Limpeza',
-    channelDescription: 'Notificacoes sobre limpeza e organizacao de fotos',
-    importance: Importance.high,
-    priority: Priority.high,
-    showWhen: true,
-  );
+  AppLocalizations get _l10n {
+    final deviceLocale = PlatformDispatcher.instance.locale;
+    final supported = AppLocalizations.supportedLocales.any((locale) => locale.languageCode == deviceLocale.languageCode);
+    return lookupAppLocalizations(supported ? Locale(deviceLocale.languageCode) : AppLocalizations.supportedLocales.first);
+  }
 
-  static const _notificationDetails = NotificationDetails(
-    android: _cleanupChannel,
-    iOS: DarwinNotificationDetails(
+  NotificationDetails get _notificationDetails => NotificationDetails(
+    android: AndroidNotificationDetails(
+      'cleanup_channel',
+      _l10n.notifChannelCleanup,
+      channelDescription: _l10n.notifChannelCleanupDescription,
+      importance: Importance.high,
+      priority: Priority.high,
+      showWhen: true,
+    ),
+    iOS: const DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
       presentSound: true,
@@ -66,18 +74,17 @@ class NotificationService {
     required double estimatedSpaceGB,
   }) async {
     final items = <String>[
-      if (blurryCount > 0) '$blurryCount fotos desfocadas',
-      if (duplicatesCount > 0) '$duplicatesCount duplicatas',
-      if (screenshotsCount > 0) '$screenshotsCount screenshots',
+      if (blurryCount > 0) _l10n.notifBlurryCount(blurryCount),
+      if (duplicatesCount > 0) _l10n.notifDuplicatesCount(duplicatesCount),
+      if (screenshotsCount > 0) _l10n.groupPrintCount(screenshotsCount),
     ];
 
     if (items.isEmpty) return;
 
     await _show(
       id: 1,
-      title: 'Hora de Limpar!',
-      body:
-          '${items.join(', ')}. Libere ${estimatedSpaceGB.toStringAsFixed(1)}GB!',
+      title: _l10n.notifCleanupTitle,
+      body: _l10n.notifCleanupBody(items.join(', '), estimatedSpaceGB.toStringAsFixed(1)),
     );
   }
 
@@ -87,9 +94,8 @@ class NotificationService {
   }) async {
     await _show(
       id: 2,
-      title: 'Galeria Cheia!',
-      body:
-          'Voce tem $totalPhotos fotos. Organize e libere ${estimatedSpaceGB.toStringAsFixed(1)}GB',
+      title: _l10n.notifStorageTitle,
+      body: _l10n.notifStorageBody(totalPhotos, estimatedSpaceGB.toStringAsFixed(1)),
     );
   }
 
@@ -97,13 +103,10 @@ class NotificationService {
     required int yearsAgo,
     required int photoCount,
   }) async {
-    final yearText = yearsAgo == 1 ? 'ano' : 'anos';
-    final photoText = photoCount == 1 ? 'foto' : 'fotos';
-
     await _show(
       id: 3,
-      title: 'Memorias de $yearsAgo $yearText atras',
-      body: 'Voce tem $photoCount $photoText para revisar',
+      title: _l10n.notifMemoriesTitle(yearsAgo),
+      body: _l10n.notifMemoriesBody(photoCount),
     );
   }
 
@@ -113,27 +116,26 @@ class NotificationService {
   }) async {
     await _show(
       id: 4,
-      title: 'Fotos Antigas',
-      body: 'Voce tem $photoCount fotos de $year que nunca foram organizadas',
+      title: _l10n.notifOldPhotosTitle,
+      body: _l10n.notifOldPhotosBody(photoCount, year),
     );
   }
 
   Future<void> scheduleWeeklyCleanup() async {
     await _notifications.zonedSchedule(
       id: 100,
-      title: 'Bora dar aquela organizada?',
-      body: 'Sua galeria ta pedindo uma limpeza! Que tal dar uma olhada?',
+      title: _l10n.notifWeeklyTitle,
+      body: _l10n.notifWeeklyBody,
       scheduledDate: _nextWeekday(DateTime.monday, 10),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'weekly_cleanup',
-          'Limpeza Semanal',
-          channelDescription:
-              'Notificacoes semanais para limpeza de galeria',
+          _l10n.notifChannelWeekly,
+          channelDescription: _l10n.notifChannelWeeklyDescription,
           importance: Importance.high,
           priority: Priority.high,
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
@@ -143,18 +145,18 @@ class NotificationService {
   Future<void> scheduleOnThisDayDaily() async {
     await _notifications.zonedSchedule(
       id: 101,
-      title: 'Neste Dia',
-      body: 'Olha so que memorias legais de anos atras! Vem relembrar',
+      title: _l10n.homeSectionOnThisDay,
+      body: _l10n.notifOnThisDayBody,
       scheduledDate: _nextInstanceOfTime(9, 0),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'on_this_day',
-          'Neste Dia',
-          channelDescription: 'Notificacoes diarias de memorias',
+          _l10n.homeSectionOnThisDay,
+          channelDescription: _l10n.notifChannelOnThisDayDescription,
           importance: Importance.high,
           priority: Priority.high,
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,

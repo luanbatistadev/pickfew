@@ -77,9 +77,8 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
+        title: context.l10n.selectedFilesTitle(toDelete.length),
         sizeFuture: Future.value(_sizeOfIds(ids)),
-        itemLabel: context.l10n.selectedFilesLabel,
       ),
     );
     if (confirmed != true || !mounted) return;

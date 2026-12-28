@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_card_swiper/flutter_card_swiper.dart';
+import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
@@ -56,7 +58,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
   final List<MediaItem> _itemsToDelete = [];
   final List<_SwipeAction> _swipeHistory = [];
   final Map<String, int> _fileSizeCache = {};
-  String? _errorMessage;
   int _sessionDeletedCount = 0;
 
   GlobalKey<_MediaSwiperState> _swiperKey = GlobalKey();
@@ -95,7 +96,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
     final hasPermission = await _mediaService.requestPermission();
 
     if (!hasPermission) {
-      _errorMessage = 'Permissao de acesso a galeria negada';
       _screenStateNotifier.value = ScreenState.noPermission;
       return;
     }
@@ -223,7 +223,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$deletedCount arquivos apagados'),
+        content: Text(context.l10n.deletedSnack(deletedCount)),
         backgroundColor: AppColors.success,
       ),
     );
@@ -277,12 +277,11 @@ class _SwipeScreenState extends State<SwipeScreen> {
   }
 
   String get _title {
-    if (widget.selectedDate == null) return 'Todas as midias';
+    if (widget.selectedDate == null) return context.l10n.allMedia;
     if (widget.isOnThisDay) {
-      final yearsAgo = DateTime.now().year - widget.selectedDate!.year;
-      return '$yearsAgo ${yearsAgo == 1 ? 'ano' : 'anos'} atras';
+      return context.l10n.yearsAgo(DateTime.now().year - widget.selectedDate!.year);
     }
-    return '${fullMonthNames[widget.selectedDate!.month - 1]} / ${widget.selectedDate!.year}';
+    return toBeginningOfSentenceCase(DateFormat.yMMMM().format(widget.selectedDate!))!;
   }
 
   @override
@@ -324,7 +323,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
                     return const _LoadingWidget();
                   case ScreenState.noPermission:
                     return _PermissionError(
-                      errorMessage: _errorMessage,
                       onRetry: _initialize,
                     );
                   case ScreenState.empty:
@@ -545,10 +543,10 @@ class _Header extends StatelessWidget {
                   final totalCount = totalCountNotifier.value;
                   final current = currentIndexNotifier?.value;
                   final text = totalCount > 0 && current != null
-                      ? '${current + 1} de $totalCount'
+                      ? context.l10n.positionOfTotal(current + 1, totalCount)
                       : totalCount > 0
-                      ? '$totalCount arquivos'
-                      : 'Galeria';
+                      ? context.l10n.filesCount(totalCount)
+                      : context.l10n.gallery;
                   return Text(
                     text,
                     style: TextStyle(
@@ -602,7 +600,7 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Apagar',
+                context.l10n.delete,
                 style: TextStyle(
                   color: AppColors.danger.withValues(alpha: 0.7),
                   fontSize: 12,
@@ -610,7 +608,7 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(width: 20),
               Text(
-                'Manter',
+                context.l10n.keep,
                 style: TextStyle(
                   color: AppColors.success.withValues(alpha: 0.7),
                   fontSize: 12,
@@ -750,9 +748,9 @@ class _LoadingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 16),
-          const Text(
-            'Carregando arquivos...',
-            style: TextStyle(color: AppColors.textSecondary),
+          Text(
+            context.l10n.loadingFiles,
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -774,7 +772,7 @@ class _ProcessingWidget extends StatelessWidget {
           const GradientProgressIndicator(),
           const SizedBox(height: 16),
           Text(
-            'Apagando $count arquivos...',
+            context.l10n.deletingFilesCount(count),
             style: const TextStyle(color: AppColors.textSecondary),
           ),
         ],
@@ -784,10 +782,9 @@ class _ProcessingWidget extends StatelessWidget {
 }
 
 class _PermissionError extends StatelessWidget {
-  final String? errorMessage;
   final VoidCallback onRetry;
 
-  const _PermissionError({required this.errorMessage, required this.onRetry});
+  const _PermissionError({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -803,8 +800,8 @@ class _PermissionError extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
             const SizedBox(height: 24),
-            const Text(
-              'Permissao Necessaria',
+            Text(
+              context.l10n.permissionTitle,
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 24,
@@ -813,7 +810,7 @@ class _PermissionError extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              errorMessage ?? 'Precisamos de acesso a sua galeria.',
+              context.l10n.permissionDeniedBody,
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
             ),
@@ -821,7 +818,7 @@ class _PermissionError extends StatelessWidget {
             ElevatedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Tentar Novamente'),
+              label: Text(context.l10n.retry),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.surface,
@@ -864,8 +861,8 @@ class _FinishedScreen extends StatelessWidget {
           children: [
             Icon(Icons.celebration, size: 80, color: AppColors.textSecondary),
             const SizedBox(height: 24),
-            const Text(
-              'Tudo Limpo!',
+            Text(
+              context.l10n.homeAllClean,
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 24,
@@ -882,8 +879,8 @@ class _FinishedScreen extends StatelessWidget {
                 final deletedCount = deletedCountNotifier.value;
                 final keptCount = keptCountNotifier.value;
                 final message = deletedCount > 0
-                    ? '$deletedCount arquivos apagados\n$keptCount arquivos mantidos'
-                    : 'Voce nao tem mais fotos ou videos.';
+                    ? '${context.l10n.deletedSnack(deletedCount)}\n${context.l10n.keptFiles(keptCount)}'
+                    : context.l10n.nothingLeft;
                 return Text(
                   message,
                   textAlign: TextAlign.center,
@@ -898,7 +895,7 @@ class _FinishedScreen extends StatelessWidget {
             ElevatedButton.icon(
               onPressed: onRestart,
               icon: const Icon(Icons.refresh),
-              label: const Text('Revisar Novamente'),
+              label: Text(context.l10n.reviewAgain),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.surface,
@@ -917,7 +914,7 @@ class _FinishedScreen extends StatelessWidget {
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.textSecondary,
               ),
-              child: const Text('Escolher outro periodo'),
+              child: Text(context.l10n.chooseAnotherPeriod),
             ),
           ],
         ),
@@ -986,12 +983,12 @@ class _DeleteDialog extends StatelessWidget {
     final iconData = isFinal ? Icons.check_circle : Icons.delete_sweep;
     final iconColor = isFinal ? AppColors.success : AppColors.danger;
     final title = isFinal
-        ? 'Revisao concluida!'
-        : '$count arquivos selecionados';
+        ? context.l10n.reviewDone
+        : context.l10n.selectedFilesTitle(count);
     final subtitle = isFinal
-        ? '$count arquivos para apagar'
-        : 'Deseja apagar agora ou continuar?';
-    final cancelLabel = isFinal ? 'Cancelar' : 'Continuar';
+        ? context.l10n.filesToDelete(count)
+        : context.l10n.deleteNowOrContinue;
+    final cancelLabel = isFinal ? context.l10n.cancel : context.l10n.continueLabel;
 
     return Dialog(
       backgroundColor: AppColors.surface,
@@ -1039,7 +1036,7 @@ class _DeleteDialog extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Economize ~${MediaItem.formatSize(estimatedSize)}',
+                      context.l10n.estimatedSavings(MediaItem.formatSize(estimatedSize)),
                       style: const TextStyle(
                         color: AppColors.success,
                         fontWeight: FontWeight.w600,
@@ -1083,7 +1080,7 @@ class _DeleteDialog extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Apagar'),
+                    child: Text(context.l10n.delete),
                   ),
                 ),
               ],

@@ -23,7 +23,6 @@
       }
     }
   },
-  "selectedFilesLabel": "selected files",
   "summaryGroups": "groups",
   "summaryDuplicates": "duplicates",
   "summaryPhotos": "photos",
@@ -89,5 +88,249 @@
   "permissionAllow": "Allow access",
   "permissionDeniedBody": "Photo access is off. Turn it on in Settings so Pickfew can find what to free up.",
   "permissionOpenSettings": "Open Settings",
-  "homeStorageUnavailable": "Storage unavailable"
+  "homeStorageUnavailable": "Storage unavailable",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "continueLabel": "Continue",
+  "undo": "Undo",
+  "select": "Select",
+  "deselect": "Deselect",
+  "selectAll": "Select all",
+  "deselectAll": "Deselect all",
+  "estimatedSavings": "Frees up ~{size}",
+  "@estimatedSavings": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedFilesTitle": "{count, plural, =1{1 file selected} other{{count} files selected}}",
+  "@selectedFilesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPhotosTitle": "{count, plural, =1{1 photo selected} other{{count} photos selected}}",
+  "@selectedPhotosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPrintsTitle": "{count, plural, =1{1 screenshot selected} other{{count} screenshots selected}}",
+  "@selectedPrintsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPhotosSnack": "{count, plural, =1{1 photo deleted} other{{count} photos deleted}}",
+  "@deletedPhotosSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPrintsSnack": "{count, plural, =1{1 screenshot deleted} other{{count} screenshots deleted}}",
+  "@deletedPrintsSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keptFiles": "{count, plural, =1{1 file kept} other{{count} files kept}}",
+  "@keptFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesToDelete": "{count, plural, =1{1 file to delete} other{{count} files to delete}}",
+  "@filesToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletingFilesCount": "{count, plural, =1{Deleting 1 file...} other{Deleting {count} files...}}",
+  "@deletingFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "positionOfTotal": "{current} of {total}",
+  "@positionOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gallery": "Gallery",
+  "allMedia": "All media",
+  "yearsAgo": "{years, plural, =1{1 year ago} other{{years} years ago}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingFiles": "Loading files...",
+  "reviewAgain": "Review again",
+  "chooseAnotherPeriod": "Choose another period",
+  "nothingLeft": "You have no photos or videos left.",
+  "reviewDone": "Review complete!",
+  "deleteNowOrContinue": "Delete now or keep going?",
+  "printsScanError": "Could not look for screenshots",
+  "printsEmptyTitle": "No screenshots found",
+  "summaryPrints": "screenshots",
+  "summaryPeriods": "periods",
+  "scanningMorePrints": "Looking for more screenshots...",
+  "groupPrintCount": "{count, plural, =1{1 screenshot} other{{count} screenshots}}",
+  "@groupPrintCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ageLastWeek": "Last week",
+  "ageLastMonth": "Last month",
+  "ageLast3Months": "Last 3 months",
+  "ageLast6Months": "Last 6 months",
+  "ageOlderThan6Months": "Older than 6 months",
+  "blurryTitle": "Blurry photos",
+  "blurryEmptyTitle": "No blurry photos found",
+  "blurryEmptySubtitle": "Your photos are sharp!",
+  "blurryCount": "{count, plural, =1{1{plus} blurry photo} other{{count}{plus} blurry photos}}",
+  "@blurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "plus": {
+        "type": "String"
+      }
+    }
+  },
+  "blurryHint": "Photos that are not sharp",
+  "analyzingPhotos": "Analyzing photos...",
+  "infoName": "Name",
+  "infoDate": "Date",
+  "infoSize": "Size",
+  "infoCalculating": "Calculating...",
+  "infoDimensions": "Dimensions",
+  "infoDuration": "Duration",
+  "infoType": "Type",
+  "unknownTitle": "Untitled",
+  "unknownDate": "Unknown date",
+  "shareError": "Could not share: {error}",
+  "@shareError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "markToDelete": "Mark for deletion",
+  "markedToDelete": "Selected",
+  "notifChannelCleanup": "Cleanup notifications",
+  "notifChannelCleanupDescription": "Alerts about cleaning up and organizing photos",
+  "notifChannelWeekly": "Weekly cleanup",
+  "notifChannelWeeklyDescription": "Weekly reminders to clean up your gallery",
+  "notifChannelOnThisDayDescription": "Daily memory reminders",
+  "notifCleanupTitle": "Time to clean up!",
+  "notifCleanupBody": "{items}. Free up {size} GB!",
+  "@notifCleanupBody": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBlurryCount": "{count, plural, =1{1 blurry photo} other{{count} blurry photos}}",
+  "@notifBlurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDuplicatesCount": "{count, plural, =1{1 duplicate} other{{count} duplicates}}",
+  "@notifDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifStorageTitle": "Gallery full!",
+  "notifStorageBody": "You have {count, plural, =1{1 photo} other{{count} photos}}. Free up {size} GB.",
+  "@notifStorageBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMemoriesTitle": "{years, plural, =1{Memories from 1 year ago} other{Memories from {years} years ago}}",
+  "@notifMemoriesTitle": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "notifMemoriesBody": "You have {count, plural, =1{1 photo} other{{count} photos}} to review",
+  "@notifMemoriesBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifOldPhotosTitle": "Old photos",
+  "notifOldPhotosBody": "You have {count, plural, =1{1 photo} other{{count} photos}} from {year} that were never organized",
+  "@notifOldPhotosBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "notifWeeklyTitle": "Time to tidy up your gallery?",
+  "notifWeeklyBody": "Some photos are waiting to be cleaned up. Take a look!",
+  "notifOnThisDayBody": "There are memories from years ago waiting for you"
 }

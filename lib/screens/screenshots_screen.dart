@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/media_service.dart';
 import '../services/screenshot_detector_service.dart';
@@ -10,6 +12,14 @@ import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/image_viewer.dart';
+
+String screenshotAgeLabel(AppLocalizations l10n, ScreenshotAge age) => switch (age) {
+  ScreenshotAge.lastWeek => l10n.ageLastWeek,
+  ScreenshotAge.lastMonth => l10n.ageLastMonth,
+  ScreenshotAge.last3Months => l10n.ageLast3Months,
+  ScreenshotAge.last6Months => l10n.ageLast6Months,
+  ScreenshotAge.olderThan6Months => l10n.ageOlderThan6Months,
+};
 
 class ScreenshotsScreen extends StatefulWidget {
   const ScreenshotsScreen({super.key});
@@ -130,9 +140,8 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
+        title: context.l10n.selectedPrintsTitle(toDelete.length),
         sizeFuture: sizeFuture,
-        itemLabel: 'screenshots selecionados',
       ),
     );
 
@@ -146,7 +155,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$deleted screenshots apagados'),
+        content: Text(context.l10n.deletedPrintsSnack(deleted)),
         backgroundColor: AppColors.success,
       ),
     );
@@ -201,8 +210,8 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Screenshots Antigos',
+        title: Text(
+          context.l10n.categoryScreenshots,
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
@@ -216,7 +225,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
               onPressed: _deleteSelected,
               icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
-                'Apagar (${_selectedToDelete.length})',
+                context.l10n.deleteSelected(_selectedToDelete.length),
                 style: const TextStyle(color: AppColors.danger),
               ),
             ),
@@ -241,8 +250,8 @@ class _ErrorWidget extends StatelessWidget {
         children: [
           Icon(Icons.error_outline, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Erro ao procurar screenshots',
+          Text(
+            context.l10n.printsScanError,
             style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
@@ -258,8 +267,8 @@ class _ErrorWidget extends StatelessWidget {
           ElevatedButton(
             onPressed: onRetry,
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text(
-              'Tentar novamente',
+            child: Text(
+              context.l10n.retry,
               style: TextStyle(color: AppColors.surface),
             ),
           ),
@@ -280,13 +289,13 @@ class _EmptyWidget extends StatelessWidget {
         children: [
           Icon(Icons.screenshot, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Nenhum screenshot encontrado',
+          Text(
+            context.l10n.printsEmptyTitle,
             style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
-            'Sua galeria está limpa!',
+            context.l10n.emptySubtitle,
             style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
@@ -306,8 +315,8 @@ class _DeletingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 24),
-          const Text(
-            'Apagando screenshots...',
+          Text(
+            context.l10n.deleting,
             style: TextStyle(color: AppColors.textPrimary),
           ),
         ],
@@ -394,12 +403,12 @@ class _ScreenshotsSummary extends StatelessWidget {
           _SummaryItem(
             icon: Icons.screenshot,
             value: '$totalScreenshots${isScanning ? '+' : ''}',
-            label: 'screenshots',
+            label: context.l10n.summaryPrints,
           ),
           _SummaryItem(
             icon: Icons.folder,
             value: '${groups.length}${isScanning ? '+' : ''}',
-            label: 'períodos',
+            label: context.l10n.summaryPeriods,
           ),
         ],
       ),
@@ -435,8 +444,8 @@ class _ScanningIndicator extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Procurando mais screenshots...',
+                Text(
+                  context.l10n.scanningMorePrints,
                   style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
@@ -531,7 +540,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      group.label,
+                      screenshotAgeLabel(context.l10n, group.age),
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 16,
@@ -540,7 +549,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${group.items.length} screenshots',
+                      context.l10n.groupPrintCount(group.items.length),
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12,
@@ -552,7 +561,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                   onPressed: () =>
                       _allSelected ? onDeselectAll(group) : onSelectAll(group),
                   child: Text(
-                    _allSelected ? 'Desmarcar todos' : 'Selecionar todos',
+                    _allSelected ? context.l10n.deselectAll : context.l10n.selectAll,
                     style: const TextStyle(color: AppColors.primary),
                   ),
                 ),

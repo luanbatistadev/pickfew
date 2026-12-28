@@ -184,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(scaffold.backgroundColor, AppColors.background);
-    expect(find.text('Permissao Necessaria'), findsOneWidget);
+    expect(find.text('Acesso às fotos'), findsOneWidget);
   });
 
   testWidgets('media card asks for its display box times pixel ratio', (

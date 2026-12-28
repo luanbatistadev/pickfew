@@ -6,31 +6,12 @@ import 'package:photo_manager/photo_manager.dart';
 import '../models/media_item.dart';
 import 'kept_media_service.dart';
 
-const _shortMonthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-const fullMonthNames = [
-  'Janeiro',
-  'Fevereiro',
-  'Março',
-  'Abril',
-  'Maio',
-  'Junho',
-  'Julho',
-  'Agosto',
-  'Setembro',
-  'Outubro',
-  'Novembro',
-  'Dezembro',
-];
-
 class DateGroup {
   final DateTime date;
   final int count;
   final AssetPathEntity? album;
 
   DateGroup({required this.date, required this.count, this.album});
-
-  String get label => '${_shortMonthNames[date.month - 1]} ${date.year}';
 }
 
 class OnThisDayGroup {

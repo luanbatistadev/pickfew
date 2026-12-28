@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../theme/app_colors.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -104,8 +105,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               opacity: _word,
               child: SlideTransition(
                 position: Tween(begin: const Offset(0, 10 / 30), end: Offset.zero).animate(_word),
-                child: const Text(
-                  'Pickfew',
+                child: Text(
+                  context.l10n.appTitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.surface,

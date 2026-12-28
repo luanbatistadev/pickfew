@@ -23,7 +23,6 @@
       }
     }
   },
-  "selectedFilesLabel": "archivos seleccionados",
   "summaryGroups": "grupos",
   "summaryDuplicates": "duplicadas",
   "summaryPhotos": "fotos",
@@ -89,5 +88,249 @@
   "permissionAllow": "Permitir acceso",
   "permissionDeniedBody": "El acceso a las fotos está desactivado. Actívalo en Ajustes para que Pickfew encuentre qué liberar.",
   "permissionOpenSettings": "Abrir Ajustes",
-  "homeStorageUnavailable": "Almacenamiento no disponible"
+  "homeStorageUnavailable": "Almacenamiento no disponible",
+  "delete": "Eliminar",
+  "cancel": "Cancelar",
+  "continueLabel": "Continuar",
+  "undo": "Deshacer",
+  "select": "Seleccionar",
+  "deselect": "Deseleccionar",
+  "selectAll": "Seleccionar todos",
+  "deselectAll": "Deseleccionar todos",
+  "estimatedSavings": "Libera ~{size}",
+  "@estimatedSavings": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedFilesTitle": "{count, plural, =1{1 archivo seleccionado} other{{count} archivos seleccionados}}",
+  "@selectedFilesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPhotosTitle": "{count, plural, =1{1 foto seleccionada} other{{count} fotos seleccionadas}}",
+  "@selectedPhotosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPrintsTitle": "{count, plural, =1{1 captura seleccionada} other{{count} capturas seleccionadas}}",
+  "@selectedPrintsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPhotosSnack": "{count, plural, =1{1 foto eliminada} other{{count} fotos eliminadas}}",
+  "@deletedPhotosSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPrintsSnack": "{count, plural, =1{1 captura eliminada} other{{count} capturas eliminadas}}",
+  "@deletedPrintsSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keptFiles": "{count, plural, =1{1 archivo conservado} other{{count} archivos conservados}}",
+  "@keptFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =1{1 archivo} other{{count} archivos}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesToDelete": "{count, plural, =1{1 archivo para eliminar} other{{count} archivos para eliminar}}",
+  "@filesToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletingFilesCount": "{count, plural, =1{Eliminando 1 archivo...} other{Eliminando {count} archivos...}}",
+  "@deletingFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "positionOfTotal": "{current} de {total}",
+  "@positionOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gallery": "Galería",
+  "allMedia": "Todo el contenido",
+  "yearsAgo": "{years, plural, =1{Hace 1 año} other{Hace {years} años}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingFiles": "Cargando archivos...",
+  "reviewAgain": "Revisar de nuevo",
+  "chooseAnotherPeriod": "Elegir otro período",
+  "nothingLeft": "Ya no tienes fotos ni videos.",
+  "reviewDone": "¡Revisión completada!",
+  "deleteNowOrContinue": "¿Eliminar ahora o seguir?",
+  "printsScanError": "No se pudieron buscar las capturas",
+  "printsEmptyTitle": "No se encontraron capturas",
+  "summaryPrints": "capturas",
+  "summaryPeriods": "períodos",
+  "scanningMorePrints": "Buscando más capturas...",
+  "groupPrintCount": "{count, plural, =1{1 captura} other{{count} capturas}}",
+  "@groupPrintCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ageLastWeek": "Última semana",
+  "ageLastMonth": "Último mes",
+  "ageLast3Months": "Últimos 3 meses",
+  "ageLast6Months": "Últimos 6 meses",
+  "ageOlderThan6Months": "Más de 6 meses",
+  "blurryTitle": "Fotos borrosas",
+  "blurryEmptyTitle": "No se encontraron fotos borrosas",
+  "blurryEmptySubtitle": "¡Tus fotos se ven nítidas!",
+  "blurryCount": "{count, plural, =1{1{plus} foto borrosa} other{{count}{plus} fotos borrosas}}",
+  "@blurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "plus": {
+        "type": "String"
+      }
+    }
+  },
+  "blurryHint": "Fotos con poca nitidez",
+  "analyzingPhotos": "Analizando fotos...",
+  "infoName": "Nombre",
+  "infoDate": "Fecha",
+  "infoSize": "Tamaño",
+  "infoCalculating": "Calculando...",
+  "infoDimensions": "Dimensiones",
+  "infoDuration": "Duración",
+  "infoType": "Tipo",
+  "unknownTitle": "Sin título",
+  "unknownDate": "Fecha desconocida",
+  "shareError": "No se pudo compartir: {error}",
+  "@shareError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "markToDelete": "Marcar para eliminar",
+  "markedToDelete": "Seleccionada",
+  "notifChannelCleanup": "Notificaciones de limpieza",
+  "notifChannelCleanupDescription": "Avisos sobre la limpieza y organización de fotos",
+  "notifChannelWeekly": "Limpieza semanal",
+  "notifChannelWeeklyDescription": "Recordatorios semanales para limpiar la galería",
+  "notifChannelOnThisDayDescription": "Recordatorios diarios de recuerdos",
+  "notifCleanupTitle": "¡Hora de limpiar!",
+  "notifCleanupBody": "{items}. ¡Libera {size} GB!",
+  "@notifCleanupBody": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBlurryCount": "{count, plural, =1{1 foto borrosa} other{{count} fotos borrosas}}",
+  "@notifBlurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDuplicatesCount": "{count, plural, =1{1 duplicada} other{{count} duplicadas}}",
+  "@notifDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifStorageTitle": "¡Galería llena!",
+  "notifStorageBody": "Tienes {count, plural, =1{1 foto} other{{count} fotos}}. Libera {size} GB.",
+  "@notifStorageBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMemoriesTitle": "{years, plural, =1{Recuerdos de hace 1 año} other{Recuerdos de hace {years} años}}",
+  "@notifMemoriesTitle": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "notifMemoriesBody": "Tienes {count, plural, =1{1 foto} other{{count} fotos}} para revisar",
+  "@notifMemoriesBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifOldPhotosTitle": "Fotos antiguas",
+  "notifOldPhotosBody": "Tienes {count, plural, =1{1 foto} other{{count} fotos}} de {year} que nunca se organizaron",
+  "@notifOldPhotosBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "notifWeeklyTitle": "¿Organizamos la galería?",
+  "notifWeeklyBody": "Hay fotos esperando una limpieza. ¡Échales un vistazo!",
+  "notifOnThisDayBody": "Hay recuerdos de hace años esperándote"
 }

@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/photo_source.dart';
 import '../theme/app_colors.dart';
@@ -142,37 +144,39 @@ class _MediaCardState extends State<MediaCard> {
               ),
             ),
             const SizedBox(height: 20),
-            _InfoRow(icon: Icons.title, label: 'Nome', value: item.title),
+            _InfoRow(icon: Icons.title, label: context.l10n.infoName, value: item.title ?? context.l10n.unknownTitle),
             _InfoRow(
               icon: Icons.calendar_today,
-              label: 'Data',
-              value: item.formattedDate,
+              label: context.l10n.infoDate,
+              value: item.createDate == null
+                  ? context.l10n.unknownDate
+                  : DateFormat.yMd().format(item.createDate!),
             ),
             FutureBuilder<int>(
               future: fileSizeFuture,
               builder: (_, snapshot) => _InfoRow(
                 icon: Icons.storage,
-                label: 'Tamanho',
+                label: context.l10n.infoSize,
                 value: snapshot.hasData && snapshot.data! > 0
                     ? MediaItem.formatSize(snapshot.data!)
-                    : 'Calculando...',
+                    : context.l10n.infoCalculating,
               ),
             ),
             _InfoRow(
               icon: Icons.aspect_ratio,
-              label: 'Dimensoes',
+              label: context.l10n.infoDimensions,
               value: item.dimensions,
             ),
             if (item.isVideo)
               _InfoRow(
                 icon: Icons.timer,
-                label: 'Duracao',
+                label: context.l10n.infoDuration,
                 value: item.formattedDuration,
               ),
             if (item.isLivePhoto)
-              const _InfoRow(
+              _InfoRow(
                 icon: Icons.motion_photos_on,
-                label: 'Tipo',
+                label: context.l10n.infoType,
                 value: 'Live Photo',
               ),
           ],
@@ -240,7 +244,7 @@ class _MediaCardState extends State<MediaCard> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Erro ao compartilhar: $e')));
+        ).showSnackBar(SnackBar(content: Text(context.l10n.shareError('$e'))));
       }
     }
 

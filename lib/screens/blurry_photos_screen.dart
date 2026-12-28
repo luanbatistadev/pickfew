@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/blur_detection_service.dart';
 import '../services/media_service.dart';
@@ -125,9 +126,8 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
+        title: context.l10n.selectedPhotosTitle(toDelete.length),
         sizeFuture: sizeFuture,
-        itemLabel: 'fotos selecionadas',
       ),
     );
 
@@ -140,7 +140,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$deleted fotos apagadas'),
+          content: Text(context.l10n.deletedPhotosSnack(deleted)),
           backgroundColor: AppColors.success,
         ),
       );
@@ -186,8 +186,8 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Fotos Borradas',
+        title: Text(
+          context.l10n.blurryTitle,
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
@@ -201,7 +201,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
               onPressed: _deleteSelected,
               icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
-                'Apagar (${_selectedToDelete.length})',
+                context.l10n.deleteSelected(_selectedToDelete.length),
                 style: const TextStyle(color: AppColors.danger),
               ),
             ),
@@ -248,8 +248,8 @@ class _ErrorWidget extends StatelessWidget {
         children: [
           Icon(Icons.error_outline, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Erro ao analisar fotos',
+          Text(
+            context.l10n.scanError,
             style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
@@ -265,8 +265,8 @@ class _ErrorWidget extends StatelessWidget {
           ElevatedButton(
             onPressed: onRetry,
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text(
-              'Tentar novamente',
+            child: Text(
+              context.l10n.retry,
               style: TextStyle(color: AppColors.surface),
             ),
           ),
@@ -287,13 +287,13 @@ class _EmptyWidget extends StatelessWidget {
         children: [
           Icon(Icons.blur_off, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Nenhuma foto borrada encontrada',
+          Text(
+            context.l10n.blurryEmptyTitle,
             style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
-            'Suas fotos estão nítidas!',
+            context.l10n.blurryEmptySubtitle,
             style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
@@ -313,8 +313,8 @@ class _DeletingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 24),
-          const Text(
-            'Apagando fotos...',
+          Text(
+            context.l10n.deleting,
             style: TextStyle(color: AppColors.textPrimary),
           ),
         ],
@@ -443,7 +443,7 @@ class _BlurryPhotosHeader extends StatelessWidget {
                   const Icon(Icons.blur_on, color: AppColors.primary, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    '$photoCount${isScanning ? '+' : ''} fotos borradas',
+                    context.l10n.blurryCount(photoCount, isScanning ? '+' : ''),
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 16,
@@ -454,7 +454,7 @@ class _BlurryPhotosHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Fotos com pouca nitidez',
+                context.l10n.blurryHint,
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ],
@@ -463,7 +463,7 @@ class _BlurryPhotosHeader extends StatelessWidget {
             TextButton(
               onPressed: allSelected ? onDeselectAll : onSelectAll,
               child: Text(
-                allSelected ? 'Desmarcar' : 'Selecionar',
+                allSelected ? context.l10n.deselect : context.l10n.select,
                 style: const TextStyle(color: AppColors.primary),
               ),
             ),
@@ -501,8 +501,8 @@ class _ScanningIndicator extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Analisando fotos...',
+                Text(
+                  context.l10n.analyzingPhotos,
                   style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                 ),
                 const SizedBox(height: 2),

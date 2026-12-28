@@ -151,12 +151,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 arquivo apagado} other{{count} arquivos apagados}}'**
   String deletedSnack(int count);
 
-  /// No description provided for @selectedFilesLabel.
-  ///
-  /// In pt, this message translates to:
-  /// **'arquivos selecionados'**
-  String get selectedFilesLabel;
-
   /// No description provided for @summaryGroups.
   ///
   /// In pt, this message translates to:
@@ -408,6 +402,456 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Armazenamento indisponível'**
   String get homeStorageUnavailable;
+
+  /// No description provided for @delete.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar'**
+  String get delete;
+
+  /// No description provided for @cancel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Cancelar'**
+  String get cancel;
+
+  /// No description provided for @continueLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'Continuar'**
+  String get continueLabel;
+
+  /// No description provided for @undo.
+  ///
+  /// In pt, this message translates to:
+  /// **'Voltar'**
+  String get undo;
+
+  /// No description provided for @select.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecionar'**
+  String get select;
+
+  /// No description provided for @deselect.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desmarcar'**
+  String get deselect;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecionar todos'**
+  String get selectAll;
+
+  /// No description provided for @deselectAll.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desmarcar todos'**
+  String get deselectAll;
+
+  /// No description provided for @estimatedSavings.
+  ///
+  /// In pt, this message translates to:
+  /// **'Libera ~{size}'**
+  String estimatedSavings(String size);
+
+  /// No description provided for @selectedFilesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 arquivo selecionado} other{{count} arquivos selecionados}}'**
+  String selectedFilesTitle(int count);
+
+  /// No description provided for @selectedPhotosTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 foto selecionada} other{{count} fotos selecionadas}}'**
+  String selectedPhotosTitle(int count);
+
+  /// No description provided for @selectedPrintsTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 print selecionado} other{{count} prints selecionados}}'**
+  String selectedPrintsTitle(int count);
+
+  /// No description provided for @deletedPhotosSnack.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 foto apagada} other{{count} fotos apagadas}}'**
+  String deletedPhotosSnack(int count);
+
+  /// No description provided for @deletedPrintsSnack.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 print apagado} other{{count} prints apagados}}'**
+  String deletedPrintsSnack(int count);
+
+  /// No description provided for @keptFiles.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 arquivo mantido} other{{count} arquivos mantidos}}'**
+  String keptFiles(int count);
+
+  /// No description provided for @filesCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 arquivo} other{{count} arquivos}}'**
+  String filesCount(int count);
+
+  /// No description provided for @filesToDelete.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 arquivo para apagar} other{{count} arquivos para apagar}}'**
+  String filesToDelete(int count);
+
+  /// No description provided for @deletingFilesCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{Apagando 1 arquivo...} other{Apagando {count} arquivos...}}'**
+  String deletingFilesCount(int count);
+
+  /// No description provided for @positionOfTotal.
+  ///
+  /// In pt, this message translates to:
+  /// **'{current} de {total}'**
+  String positionOfTotal(int current, int total);
+
+  /// No description provided for @gallery.
+  ///
+  /// In pt, this message translates to:
+  /// **'Galeria'**
+  String get gallery;
+
+  /// No description provided for @allMedia.
+  ///
+  /// In pt, this message translates to:
+  /// **'Todas as mídias'**
+  String get allMedia;
+
+  /// No description provided for @yearsAgo.
+  ///
+  /// In pt, this message translates to:
+  /// **'{years, plural, =1{1 ano atrás} other{{years} anos atrás}}'**
+  String yearsAgo(int years);
+
+  /// No description provided for @loadingFiles.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando arquivos...'**
+  String get loadingFiles;
+
+  /// No description provided for @reviewAgain.
+  ///
+  /// In pt, this message translates to:
+  /// **'Revisar de novo'**
+  String get reviewAgain;
+
+  /// No description provided for @chooseAnotherPeriod.
+  ///
+  /// In pt, this message translates to:
+  /// **'Escolher outro período'**
+  String get chooseAnotherPeriod;
+
+  /// No description provided for @nothingLeft.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você não tem mais fotos nem vídeos.'**
+  String get nothingLeft;
+
+  /// No description provided for @reviewDone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Revisão concluída!'**
+  String get reviewDone;
+
+  /// No description provided for @deleteNowOrContinue.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar agora ou continuar?'**
+  String get deleteNowOrContinue;
+
+  /// No description provided for @printsScanError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Erro ao procurar prints'**
+  String get printsScanError;
+
+  /// No description provided for @printsEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhum print encontrado'**
+  String get printsEmptyTitle;
+
+  /// No description provided for @summaryPrints.
+  ///
+  /// In pt, this message translates to:
+  /// **'prints'**
+  String get summaryPrints;
+
+  /// No description provided for @summaryPeriods.
+  ///
+  /// In pt, this message translates to:
+  /// **'períodos'**
+  String get summaryPeriods;
+
+  /// No description provided for @scanningMorePrints.
+  ///
+  /// In pt, this message translates to:
+  /// **'Procurando mais prints...'**
+  String get scanningMorePrints;
+
+  /// No description provided for @groupPrintCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 print} other{{count} prints}}'**
+  String groupPrintCount(int count);
+
+  /// No description provided for @ageLastWeek.
+  ///
+  /// In pt, this message translates to:
+  /// **'Última semana'**
+  String get ageLastWeek;
+
+  /// No description provided for @ageLastMonth.
+  ///
+  /// In pt, this message translates to:
+  /// **'Último mês'**
+  String get ageLastMonth;
+
+  /// No description provided for @ageLast3Months.
+  ///
+  /// In pt, this message translates to:
+  /// **'Últimos 3 meses'**
+  String get ageLast3Months;
+
+  /// No description provided for @ageLast6Months.
+  ///
+  /// In pt, this message translates to:
+  /// **'Últimos 6 meses'**
+  String get ageLast6Months;
+
+  /// No description provided for @ageOlderThan6Months.
+  ///
+  /// In pt, this message translates to:
+  /// **'Mais de 6 meses'**
+  String get ageOlderThan6Months;
+
+  /// No description provided for @blurryTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotos borradas'**
+  String get blurryTitle;
+
+  /// No description provided for @blurryEmptyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhuma foto borrada encontrada'**
+  String get blurryEmptyTitle;
+
+  /// No description provided for @blurryEmptySubtitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Suas fotos estão nítidas!'**
+  String get blurryEmptySubtitle;
+
+  /// No description provided for @blurryCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}'**
+  String blurryCount(int count, String plus);
+
+  /// No description provided for @blurryHint.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotos com pouca nitidez'**
+  String get blurryHint;
+
+  /// No description provided for @analyzingPhotos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Analisando fotos...'**
+  String get analyzingPhotos;
+
+  /// No description provided for @infoName.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nome'**
+  String get infoName;
+
+  /// No description provided for @infoDate.
+  ///
+  /// In pt, this message translates to:
+  /// **'Data'**
+  String get infoDate;
+
+  /// No description provided for @infoSize.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tamanho'**
+  String get infoSize;
+
+  /// No description provided for @infoCalculating.
+  ///
+  /// In pt, this message translates to:
+  /// **'Calculando...'**
+  String get infoCalculating;
+
+  /// No description provided for @infoDimensions.
+  ///
+  /// In pt, this message translates to:
+  /// **'Dimensões'**
+  String get infoDimensions;
+
+  /// No description provided for @infoDuration.
+  ///
+  /// In pt, this message translates to:
+  /// **'Duração'**
+  String get infoDuration;
+
+  /// No description provided for @infoType.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tipo'**
+  String get infoType;
+
+  /// No description provided for @unknownTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Sem título'**
+  String get unknownTitle;
+
+  /// No description provided for @unknownDate.
+  ///
+  /// In pt, this message translates to:
+  /// **'Data desconhecida'**
+  String get unknownDate;
+
+  /// No description provided for @shareError.
+  ///
+  /// In pt, this message translates to:
+  /// **'Erro ao compartilhar: {error}'**
+  String shareError(String error);
+
+  /// No description provided for @markToDelete.
+  ///
+  /// In pt, this message translates to:
+  /// **'Marcar para apagar'**
+  String get markToDelete;
+
+  /// No description provided for @markedToDelete.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecionada'**
+  String get markedToDelete;
+
+  /// No description provided for @notifChannelCleanup.
+  ///
+  /// In pt, this message translates to:
+  /// **'Notificações de limpeza'**
+  String get notifChannelCleanup;
+
+  /// No description provided for @notifChannelCleanupDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Avisos sobre limpeza e organização de fotos'**
+  String get notifChannelCleanupDescription;
+
+  /// No description provided for @notifChannelWeekly.
+  ///
+  /// In pt, this message translates to:
+  /// **'Limpeza semanal'**
+  String get notifChannelWeekly;
+
+  /// No description provided for @notifChannelWeeklyDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lembretes semanais para limpar a galeria'**
+  String get notifChannelWeeklyDescription;
+
+  /// No description provided for @notifChannelOnThisDayDescription.
+  ///
+  /// In pt, this message translates to:
+  /// **'Lembretes diários de memórias'**
+  String get notifChannelOnThisDayDescription;
+
+  /// No description provided for @notifCleanupTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Hora de limpar!'**
+  String get notifCleanupTitle;
+
+  /// No description provided for @notifCleanupBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'{items}. Libere {size} GB!'**
+  String notifCleanupBody(String items, String size);
+
+  /// No description provided for @notifBlurryCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 foto borrada} other{{count} fotos borradas}}'**
+  String notifBlurryCount(int count);
+
+  /// No description provided for @notifDuplicatesCount.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 duplicada} other{{count} duplicadas}}'**
+  String notifDuplicatesCount(int count);
+
+  /// No description provided for @notifStorageTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Galeria cheia!'**
+  String get notifStorageTitle;
+
+  /// No description provided for @notifStorageBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}}. Libere {size} GB.'**
+  String notifStorageBody(int count, String size);
+
+  /// No description provided for @notifMemoriesTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'{years, plural, =1{Memórias de 1 ano atrás} other{Memórias de {years} anos atrás}}'**
+  String notifMemoriesTitle(int years);
+
+  /// No description provided for @notifMemoriesBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}} para revisar'**
+  String notifMemoriesBody(int count);
+
+  /// No description provided for @notifOldPhotosTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fotos antigas'**
+  String get notifOldPhotosTitle;
+
+  /// No description provided for @notifOldPhotosBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}} de {year} que nunca foram organizadas'**
+  String notifOldPhotosBody(int count, int year);
+
+  /// No description provided for @notifWeeklyTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Que tal organizar a galeria?'**
+  String get notifWeeklyTitle;
+
+  /// No description provided for @notifWeeklyBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tem fotos esperando por uma limpeza. Dá uma olhada!'**
+  String get notifWeeklyBody;
+
+  /// No description provided for @notifOnThisDayBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tem memórias de anos atrás esperando por você'**
+  String get notifOnThisDayBody;
 }
 
 class _AppLocalizationsDelegate

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
 
@@ -29,7 +30,7 @@ class ActionButtons extends StatelessWidget {
           _ActionButton(
             onTap: isLoading ? null : onDelete,
             icon: Icons.delete_outline,
-            label: 'Apagar',
+            label: context.l10n.delete,
             primaryColor: AppColors.danger,
             secondaryColor: AppColors.danger,
             isLoading: isLoading,
@@ -41,7 +42,7 @@ class ActionButtons extends StatelessWidget {
           _ActionButton(
             onTap: isLoading ? null : onKeep,
             icon: Icons.favorite_outline,
-            label: 'Manter',
+            label: context.l10n.keep,
             primaryColor: AppColors.success,
             secondaryColor: AppColors.success,
             isLoading: isLoading,
@@ -83,8 +84,8 @@ class _UndoButton extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Voltar',
+            Text(
+              context.l10n.undo,
               style: TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 12,

@@ -7,14 +7,14 @@ class MediaItem {
   final AssetEntity asset;
   final bool isVideo;
   final bool isLivePhoto;
-  final String title;
+  final String? title;
   final DateTime? createDate;
 
   const MediaItem({
     required this.asset,
     required this.isVideo,
     this.isLivePhoto = false,
-    required this.title,
+    this.title,
     this.createDate,
   });
 
@@ -23,7 +23,7 @@ class MediaItem {
       asset: asset,
       isVideo: asset.type == AssetType.video,
       isLivePhoto: asset.isLivePhoto,
-      title: (asset.title != null && asset.title!.isNotEmpty) ? asset.title! : asset.relativePath ?? 'Sem titulo',
+      title: (asset.title != null && asset.title!.isNotEmpty) ? asset.title : asset.relativePath,
       createDate: asset.createDateTime,
     );
   }
@@ -43,12 +43,6 @@ class MediaItem {
     if (bytes >= mb) return '${decimal.format(bytes / mb)} MB';
     if (bytes >= kb) return '${decimal.format(bytes / kb)} KB';
     return '$bytes B';
-  }
-
-  String get formattedDate {
-    if (createDate == null) return 'Data desconhecida';
-    final d = createDate!;
-    return '${_pad(d.day)}/${_pad(d.month)}/${d.year}';
   }
 
   String get formattedDuration {

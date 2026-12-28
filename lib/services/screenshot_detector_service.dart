@@ -33,21 +33,6 @@ class ScreenshotGroup {
   final List<MediaItem> items;
 
   const ScreenshotGroup({required this.age, required this.items});
-
-  String get label {
-    switch (age) {
-      case ScreenshotAge.lastWeek:
-        return 'Ultima semana';
-      case ScreenshotAge.lastMonth:
-        return 'Ultimo mes';
-      case ScreenshotAge.last3Months:
-        return 'Ultimos 3 meses';
-      case ScreenshotAge.last6Months:
-        return 'Ultimos 6 meses';
-      case ScreenshotAge.olderThan6Months:
-        return 'Mais de 6 meses';
-    }
-  }
 }
 
 class ScreenshotScanProgress {

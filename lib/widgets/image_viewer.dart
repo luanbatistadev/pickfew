@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
@@ -64,7 +65,7 @@ class _ImageViewerState extends State<ImageViewer> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          '${_currentIndex + 1} de ${widget.items.length}',
+          context.l10n.positionOfTotal(_currentIndex + 1, widget.items.length),
           style: const TextStyle(color: AppColors.textPrimary),
         ),
         actions: [
@@ -161,7 +162,7 @@ class ViewerBottomBar extends StatelessWidget {
                       color: isSelected ? AppColors.success : AppColors.danger,
                     ),
                     label: Text(
-                      isSelected ? 'Selecionada' : 'Marcar p/ apagar',
+                      isSelected ? context.l10n.markedToDelete : context.l10n.markToDelete,
                       style: TextStyle(
                         color: isSelected
                             ? AppColors.success
@@ -190,8 +191,8 @@ class ViewerBottomBar extends StatelessWidget {
                         horizontal: 16,
                       ),
                     ),
-                    child: const Text(
-                      'Desmarcar',
+                    child: Text(
+                      context.l10n.deselect,
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),

@@ -46,9 +46,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get selectedFilesLabel => 'selected files';
-
-  @override
   String get summaryGroups => 'groups';
 
   @override
@@ -211,4 +208,385 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeStorageUnavailable => 'Storage unavailable';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get continueLabel => 'Continue';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get select => 'Select';
+
+  @override
+  String get deselect => 'Deselect';
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get deselectAll => 'Deselect all';
+
+  @override
+  String estimatedSavings(String size) {
+    return 'Frees up ~$size';
+  }
+
+  @override
+  String selectedFilesTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files selected',
+      one: '1 file selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectedPhotosTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos selected',
+      one: '1 photo selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectedPrintsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count screenshots selected',
+      one: '1 screenshot selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deletedPhotosSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos deleted',
+      one: '1 photo deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deletedPrintsSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count screenshots deleted',
+      one: '1 screenshot deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String keptFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files kept',
+      one: '1 file kept',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filesToDelete(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files to delete',
+      one: '1 file to delete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deletingFilesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleting $count files...',
+      one: 'Deleting 1 file...',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String positionOfTotal(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String get gallery => 'Gallery';
+
+  @override
+  String get allMedia => 'All media';
+
+  @override
+  String yearsAgo(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years years ago',
+      one: '1 year ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get loadingFiles => 'Loading files...';
+
+  @override
+  String get reviewAgain => 'Review again';
+
+  @override
+  String get chooseAnotherPeriod => 'Choose another period';
+
+  @override
+  String get nothingLeft => 'You have no photos or videos left.';
+
+  @override
+  String get reviewDone => 'Review complete!';
+
+  @override
+  String get deleteNowOrContinue => 'Delete now or keep going?';
+
+  @override
+  String get printsScanError => 'Could not look for screenshots';
+
+  @override
+  String get printsEmptyTitle => 'No screenshots found';
+
+  @override
+  String get summaryPrints => 'screenshots';
+
+  @override
+  String get summaryPeriods => 'periods';
+
+  @override
+  String get scanningMorePrints => 'Looking for more screenshots...';
+
+  @override
+  String groupPrintCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count screenshots',
+      one: '1 screenshot',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ageLastWeek => 'Last week';
+
+  @override
+  String get ageLastMonth => 'Last month';
+
+  @override
+  String get ageLast3Months => 'Last 3 months';
+
+  @override
+  String get ageLast6Months => 'Last 6 months';
+
+  @override
+  String get ageOlderThan6Months => 'Older than 6 months';
+
+  @override
+  String get blurryTitle => 'Blurry photos';
+
+  @override
+  String get blurryEmptyTitle => 'No blurry photos found';
+
+  @override
+  String get blurryEmptySubtitle => 'Your photos are sharp!';
+
+  @override
+  String blurryCount(int count, String plus) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count$plus blurry photos',
+      one: '1$plus blurry photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get blurryHint => 'Photos that are not sharp';
+
+  @override
+  String get analyzingPhotos => 'Analyzing photos...';
+
+  @override
+  String get infoName => 'Name';
+
+  @override
+  String get infoDate => 'Date';
+
+  @override
+  String get infoSize => 'Size';
+
+  @override
+  String get infoCalculating => 'Calculating...';
+
+  @override
+  String get infoDimensions => 'Dimensions';
+
+  @override
+  String get infoDuration => 'Duration';
+
+  @override
+  String get infoType => 'Type';
+
+  @override
+  String get unknownTitle => 'Untitled';
+
+  @override
+  String get unknownDate => 'Unknown date';
+
+  @override
+  String shareError(String error) {
+    return 'Could not share: $error';
+  }
+
+  @override
+  String get markToDelete => 'Mark for deletion';
+
+  @override
+  String get markedToDelete => 'Selected';
+
+  @override
+  String get notifChannelCleanup => 'Cleanup notifications';
+
+  @override
+  String get notifChannelCleanupDescription =>
+      'Alerts about cleaning up and organizing photos';
+
+  @override
+  String get notifChannelWeekly => 'Weekly cleanup';
+
+  @override
+  String get notifChannelWeeklyDescription =>
+      'Weekly reminders to clean up your gallery';
+
+  @override
+  String get notifChannelOnThisDayDescription => 'Daily memory reminders';
+
+  @override
+  String get notifCleanupTitle => 'Time to clean up!';
+
+  @override
+  String notifCleanupBody(String items, String size) {
+    return '$items. Free up $size GB!';
+  }
+
+  @override
+  String notifBlurryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count blurry photos',
+      one: '1 blurry photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notifDuplicatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count duplicates',
+      one: '1 duplicate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notifStorageTitle => 'Gallery full!';
+
+  @override
+  String notifStorageBody(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return 'You have $_temp0. Free up $size GB.';
+  }
+
+  @override
+  String notifMemoriesTitle(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'Memories from $years years ago',
+      one: 'Memories from 1 year ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notifMemoriesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return 'You have $_temp0 to review';
+  }
+
+  @override
+  String get notifOldPhotosTitle => 'Old photos';
+
+  @override
+  String notifOldPhotosBody(int count, int year) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return 'You have $_temp0 from $year that were never organized';
+  }
+
+  @override
+  String get notifWeeklyTitle => 'Time to tidy up your gallery?';
+
+  @override
+  String get notifWeeklyBody =>
+      'Some photos are waiting to be cleaned up. Take a look!';
+
+  @override
+  String get notifOnThisDayBody =>
+      'There are memories from years ago waiting for you';
 }

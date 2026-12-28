@@ -153,9 +153,8 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
+        title: context.l10n.selectedFilesTitle(toDelete.length),
         sizeFuture: sizeFuture,
-        itemLabel: context.l10n.selectedFilesLabel,
       ),
     );
 

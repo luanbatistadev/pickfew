@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../theme/app_colors.dart';
 
 class DeleteConfirmDialog extends StatelessWidget {
-  final int count;
+  final String title;
   final Future<int>? sizeFuture;
-  final String itemLabel;
 
   const DeleteConfirmDialog({
     super.key,
-    required this.count,
+    required this.title,
     this.sizeFuture,
-    this.itemLabel = 'arquivos selecionados',
   });
 
   @override
@@ -39,7 +38,7 @@ class DeleteConfirmDialog extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              '$count $itemLabel',
+              title,
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 20,
@@ -73,7 +72,7 @@ class DeleteConfirmDialog extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Economize ~${MediaItem.formatSize(snapshot.data!)}',
+                          context.l10n.estimatedSavings(MediaItem.formatSize(snapshot.data!)),
                           style: const TextStyle(
                             color: AppColors.success,
                             fontWeight: FontWeight.w600,
@@ -98,7 +97,7 @@ class DeleteConfirmDialog extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Cancelar'),
+                    child: Text(context.l10n.cancel),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -113,7 +112,7 @@ class DeleteConfirmDialog extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text('Apagar'),
+                    child: Text(context.l10n.delete),
                   ),
                 ),
               ],
