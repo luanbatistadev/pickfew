@@ -48,5 +48,18 @@
   },
   "keep": "Keep",
   "deleteCopies": "Delete copies",
-  "copyLabel": "Copy"
+  "copyLabel": "Copy",
+  "largeVideosTitle": "Large videos",
+  "allClean": "All clean here",
+  "videosSelectionLabel": "{count, plural, =1{1 video} other{{count} videos}}, {size}",
+  "@videosSelectionLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  }
 }

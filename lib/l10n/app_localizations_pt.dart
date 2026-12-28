@@ -96,4 +96,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get copyLabel => 'Cópia';
+
+  @override
+  String get largeVideosTitle => 'Vídeos grandes';
+
+  @override
+  String get allClean => 'Tudo limpo por aqui';
+
+  @override
+  String videosSelectionLabel(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos',
+      one: '1 vídeo',
+    );
+    return '$_temp0, $size';
+  }
 }

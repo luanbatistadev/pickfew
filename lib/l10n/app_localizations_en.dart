@@ -90,4 +90,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copyLabel => 'Copy';
+
+  @override
+  String get largeVideosTitle => 'Large videos';
+
+  @override
+  String get allClean => 'All clean here';
+
+  @override
+  String videosSelectionLabel(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0, $size';
+  }
 }

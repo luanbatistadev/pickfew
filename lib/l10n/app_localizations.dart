@@ -222,6 +222,24 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Cópia'**
   String get copyLabel;
+
+  /// No description provided for @largeVideosTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vídeos grandes'**
+  String get largeVideosTitle;
+
+  /// No description provided for @allClean.
+  ///
+  /// In pt, this message translates to:
+  /// **'Tudo limpo por aqui'**
+  String get allClean;
+
+  /// No description provided for @videosSelectionLabel.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{1 vídeo} other{{count} vídeos}}, {size}'**
+  String videosSelectionLabel(int count, String size);
 }
 
 class _AppLocalizationsDelegate
