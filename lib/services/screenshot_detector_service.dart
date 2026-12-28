@@ -51,8 +51,16 @@ class ScreenshotScanProgress {
   });
 }
 
+Future<List<AssetPathEntity>> _deviceImageAlbums() =>
+    PhotoManager.getAssetPathList(type: RequestType.image, hasAll: true);
+
 class ScreenshotDetectorService {
+  ScreenshotDetectorService({
+    Future<List<AssetPathEntity>> Function() albums = _deviceImageAlbums,
+  }) : _albums = albums;
+
   final KeptMediaService _keptService = KeptMediaService();
+  final Future<List<AssetPathEntity>> Function() _albums;
 
   static const _batchSize = 100;
 
@@ -62,10 +70,7 @@ class ScreenshotDetectorService {
     try {
       yield ScreenshotScanProgress(current: 0, total: 0, groups: groups);
 
-      final albums = await PhotoManager.getAssetPathList(
-        type: RequestType.image,
-        hasAll: true,
-      );
+      final albums = await _albums();
 
       if (albums.isEmpty) {
         yield ScreenshotScanProgress(
@@ -121,7 +126,7 @@ class ScreenshotDetectorService {
       final assets = await album.getAssetListRange(start: start, end: end);
 
       for (final asset in assets) {
-        if (_keptService.isKept(asset.id)) continue;
+        if (asset.isFavorite || _keptService.isKept(asset.id)) continue;
         if (filterByTitle && !_isScreenshotByTitle(asset.title)) continue;
 
         final age = _determineAge(asset.createDateTime, now);

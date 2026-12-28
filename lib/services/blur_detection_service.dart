@@ -72,7 +72,7 @@ class BlurDetectionService {
 
         final candidates = <AssetEntity>[];
         for (final asset in assets) {
-          if (_keptService.isKept(asset.id)) continue;
+          if (asset.isFavorite || _keptService.isKept(asset.id)) continue;
           if (asset.type != AssetType.image) continue;
           candidates.add(asset);
         }

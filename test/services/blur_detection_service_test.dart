@@ -25,8 +25,13 @@ class ListPhotoSource implements PhotoSource {
   Future<Uint8List?> verificationThumbnail(AssetEntity asset) async => null;
 }
 
-AssetEntity photo(String id) =>
-    AssetEntity(id: id, typeInt: 1, width: 100, height: 100);
+AssetEntity photo(String id, {bool favorite = false}) => AssetEntity(
+  id: id,
+  typeInt: 1,
+  width: 100,
+  height: 100,
+  isFavorite: favorite,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,5 +66,26 @@ void main() {
     expect(thumbnailCalls, ['local']);
     expect(last.blurryPhotos.map((p) => p.item.asset.id), ['local']);
     expect(last.isComplete, isTrue);
+  });
+
+  test('never suggests a favorite photo', () async {
+    final thumbnailCalls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final id = (call.arguments as Map)['id'] as String;
+      if (call.method == 'isLocallyAvailable') return true;
+      if (call.method == 'getThumb') {
+        thumbnailCalls.add(id);
+        return flatPng;
+      }
+      return null;
+    });
+
+    final service = BlurDetectionService(
+      source: ListPhotoSource([photo('fav', favorite: true), photo('plain')]),
+    );
+    final last = await service.detectBlurryPhotosStream().last;
+
+    expect(thumbnailCalls, ['plain']);
+    expect(last.blurryPhotos.map((p) => p.item.asset.id), ['plain']);
   });
 }
