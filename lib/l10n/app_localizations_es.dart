@@ -26,7 +26,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get retry => 'Intentar de nuevo';
 
   @override
-  String get emptyTitle => 'No se encontraron duplicadas';
+  String get emptyTitle => 'No se encontraron fotos duplicadas';
 
   @override
   String get emptySubtitle => 'Tus fotos están organizadas.';
@@ -61,7 +61,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get phaseLoading => 'Cargando fotos';
 
   @override
-  String get phaseGrouping => 'Agrupando por hora';
+  String get phaseGrouping => 'Comparando fotos';
 
   @override
   String get phaseHashing => 'Comparando imágenes';

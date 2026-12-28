@@ -28,7 +28,7 @@
   "summaryDuplicates": "duplicates",
   "summaryPhotos": "photos",
   "phaseLoading": "Loading photos",
-  "phaseGrouping": "Grouping by time",
+  "phaseGrouping": "Comparing photos",
   "phaseHashing": "Comparing images",
   "groupPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
   "@groupPhotoCount": {

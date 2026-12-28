@@ -61,7 +61,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get phaseLoading => 'Carregando fotos';
 
   @override
-  String get phaseGrouping => 'Agrupando por horário';
+  String get phaseGrouping => 'Comparando fotos';
 
   @override
   String get phaseHashing => 'Comparando imagens';

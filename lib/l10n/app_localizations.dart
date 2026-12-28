@@ -184,7 +184,7 @@ abstract class AppLocalizations {
   /// No description provided for @phaseGrouping.
   ///
   /// In pt, this message translates to:
-  /// **'Agrupando por horário'**
+  /// **'Comparando fotos'**
   String get phaseGrouping;
 
   /// No description provided for @phaseHashing.

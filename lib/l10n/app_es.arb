@@ -12,7 +12,7 @@
   },
   "scanError": "Error al analizar las fotos",
   "retry": "Intentar de nuevo",
-  "emptyTitle": "No se encontraron duplicadas",
+  "emptyTitle": "No se encontraron fotos duplicadas",
   "emptySubtitle": "Tus fotos están organizadas.",
   "deleting": "Borrando archivos",
   "deletedSnack": "{count, plural, =1{1 archivo borrado} other{{count} archivos borrados}}",
@@ -28,7 +28,7 @@
   "summaryDuplicates": "duplicadas",
   "summaryPhotos": "fotos",
   "phaseLoading": "Cargando fotos",
-  "phaseGrouping": "Agrupando por hora",
+  "phaseGrouping": "Comparando fotos",
   "phaseHashing": "Comparando imágenes",
   "groupPhotoCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
   "@groupPhotoCount": {
