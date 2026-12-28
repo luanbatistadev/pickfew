@@ -1,0 +1,79 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:swipe/services/image_hash.dart';
+
+img.Image circleAt(int x) {
+  final image = img.Image(width: 64, height: 64);
+  img.fillCircle(
+    image,
+    x: x,
+    y: 30,
+    radius: 15,
+    color: img.ColorRgb8(200, 80, 20),
+  );
+  return image;
+}
+
+void main() {
+  test('mesma imagem reencodada tem distancia ate 2', () {
+    final base = circleAt(20);
+    final copy = img.decodeJpg(img.encodeJpg(base, quality: 60))!;
+    expect(
+      hammingDistance(differenceHash(base), differenceHash(copy)),
+      lessThanOrEqualTo(2),
+    );
+  });
+
+  test('imagens diferentes tem distancia maior que 10', () {
+    expect(
+      hammingDistance(
+        differenceHash(circleAt(20)),
+        differenceHash(circleAt(44)),
+      ),
+      greaterThan(10),
+    );
+  });
+
+  test('differenceHashFromBytes decodifica e retorna null para lixo', () {
+    final base = circleAt(20);
+    expect(differenceHashFromBytes(img.encodePng(base)), differenceHash(base));
+    expect(differenceHashFromBytes(Uint8List.fromList([1, 2, 3])), isNull);
+  });
+
+  test('hammingDistance conta bits', () {
+    expect(hammingDistance(0, 0), 0);
+    expect(hammingDistance(0, 0xF), 4);
+    expect(hammingDistance(-1, 0), 64);
+  });
+
+  test('agrupa iguais, separa parecidas e proporcao diferente', () {
+    final groups = groupDuplicates([
+      HashedPhoto(id: 'a', hash: 0x0F0F, width: 4000, height: 3000),
+      HashedPhoto(id: 'b', hash: 0x0F0E, width: 4000, height: 3000),
+      HashedPhoto(id: 'c', hash: 0x0F0F ^ 0x3FF, width: 4000, height: 3000),
+      HashedPhoto(id: 'd', hash: 0x0F0F, width: 3000, height: 3000),
+    ]);
+    expect(groups, [
+      ['a', 'b'],
+    ]);
+  });
+
+  test('50 mil hashes agrupam em menos de 3 segundos', () {
+    final random = Random(1);
+    final photos = List.generate(
+      50000,
+      (index) => HashedPhoto(
+        id: '$index',
+        hash: (random.nextInt(1 << 32) << 32) | random.nextInt(1 << 32),
+        width: 4000,
+        height: 3000,
+      ),
+    );
+    final stopwatch = Stopwatch()..start();
+    groupDuplicates(photos);
+    expect(stopwatch.elapsedMilliseconds, lessThan(3000));
+  });
+}
