@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../models/media_item.dart';
 import '../theme/app_colors.dart';
+import 'asset_thumbnail.dart';
 import 'gradient_progress_indicator.dart';
 import 'media_card.dart';
 
@@ -14,10 +15,14 @@ class VideoPreview extends StatefulWidget {
   final MediaItem mediaItem;
   final Uint8List? thumbnail;
   final bool isFrontCard;
+  final Size boxSize;
+  final ThumbnailLoader loader;
 
   const VideoPreview({
     super.key,
     required this.mediaItem,
+    required this.boxSize,
+    this.loader = localThumbnailLoader,
     this.thumbnail,
     this.isFrontCard = false,
   });
@@ -55,13 +60,25 @@ class VideoPreviewState extends State<VideoPreview> {
   void initState() {
     super.initState();
     _thumbnailNotifier = ValueNotifier<Uint8List?>(widget.thumbnail);
-    if (widget.thumbnail == null) _loadThumbnail();
     if (widget.isFrontCard) _togglePlay();
+  }
+
+  bool _posterRequested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_posterRequested || widget.thumbnail != null) return;
+    _posterRequested = true;
+    _loadThumbnail();
   }
 
   @override
   void didUpdateWidget(VideoPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.thumbnail != null && widget.thumbnail != oldWidget.thumbnail) {
+      _thumbnailNotifier.value = widget.thumbnail;
+    }
     if (oldWidget.mediaItem.asset.id != widget.mediaItem.asset.id) {
       _cancelDownload();
       _controller?.dispose();
@@ -72,7 +89,11 @@ class VideoPreviewState extends State<VideoPreview> {
       _downloadProgressNotifier.value = null;
       _initializing = false;
       _thumbnailNotifier.value = widget.thumbnail;
-      if (widget.thumbnail == null) _loadThumbnail();
+      _posterRequested = widget.thumbnail != null;
+      if (widget.thumbnail == null) {
+        _posterRequested = true;
+        _loadThumbnail();
+      }
       return;
     }
   }
@@ -84,7 +105,12 @@ class VideoPreviewState extends State<VideoPreview> {
 
   Future<void> _loadThumbnail() async {
     try {
-      final thumb = await loadCardThumbnail(context, widget.mediaItem.asset);
+      final thumb = await loadCardThumbnail(
+        context,
+        widget.mediaItem.asset,
+        widget.boxSize,
+        loader: widget.loader,
+      );
       if (!_disposed && mounted) {
         _thumbnailNotifier.value = thumb;
       }

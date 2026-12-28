@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -22,10 +21,16 @@ Future<Uint8List?> localThumbnailLoader(
 }
 
 class ThumbnailMemoryCache {
-  ThumbnailMemoryCache._();
+  ThumbnailMemoryCache._(this.maxBytes);
 
-  static final instance = ThumbnailMemoryCache._();
-  static const maxEntries = 300;
+  @visibleForTesting
+  ThumbnailMemoryCache.withBudget(int maxBytes) : this._(maxBytes);
+
+  static final instance = ThumbnailMemoryCache._(defaultMaxBytes);
+  static const defaultMaxBytes = 50 * 1024 * 1024;
+
+  final int maxBytes;
+  var _bytes = 0;
 
   final _entries = <String, Uint8List>{};
 
@@ -39,9 +44,15 @@ class ThumbnailMemoryCache {
   }
 
   void put(String key, Uint8List data) {
-    _entries.remove(key);
+    final old = _entries.remove(key);
+    if (old != null) _bytes -= old.lengthInBytes;
+    if (data.lengthInBytes > maxBytes) return;
     _entries[key] = data;
-    if (_entries.length > maxEntries) _entries.remove(_entries.keys.first);
+    _bytes += data.lengthInBytes;
+    while (_bytes > maxBytes) {
+      final oldest = _entries.keys.first;
+      _bytes -= _entries.remove(oldest)!.lengthInBytes;
+    }
   }
 
   final _inFlight = <String, Future<Uint8List?>>{};
@@ -89,6 +100,7 @@ class ThumbnailMemoryCache {
   void clear() {
     _generation++;
     _entries.clear();
+    _bytes = 0;
     _inFlight.clear();
   }
 }

@@ -187,16 +187,22 @@ void main() {
     expect(find.text('Permissao Necessaria'), findsOneWidget);
   });
 
-  testWidgets('media card asks for screen width times pixel ratio', (
+  testWidgets('media card asks for its display box times pixel ratio', (
     tester,
   ) async {
     _phone(tester, dpr: 2);
     ThumbnailMemoryCache.instance.put(
-      ThumbnailMemoryCache.keyFor('card', 720, 720),
+      ThumbnailMemoryCache.keyFor('card', 720, 1200),
       _png,
     );
     await tester.pumpWidget(
-      _app(MediaCard(mediaItem: _photo('card'), isFrontCard: true)),
+      _app(
+        MediaCard(
+          mediaItem: _photo('card'),
+          boxSize: const Size(360, 600),
+          isFrontCard: true,
+        ),
+      ),
     );
     await tester.pump();
 

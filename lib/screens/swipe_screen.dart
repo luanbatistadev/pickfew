@@ -9,7 +9,6 @@ import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/action_buttons.dart';
-import '../widgets/asset_thumbnail.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/media_card.dart';
 
@@ -71,7 +70,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
   @override
   void dispose() {
     _keptService.flushPendingKept();
-    ThumbnailMemoryCache.instance.clear();
     _screenStateNotifier.dispose();
     _deletedCountNotifier.dispose();
     _keptCountNotifier.dispose();
@@ -127,8 +125,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
       return;
     }
 
-    if (!mounted) return;
-    prefetchCardThumbnails(context, _mediaItems, 0, 5);
     _screenStateNotifier.value = ScreenState.swiping;
   }
 
@@ -351,8 +347,8 @@ class _SwipeScreenState extends State<SwipeScreen> {
                       onToggleFavorite: _onToggleFavorite,
                       onSwipe: _onSwipe,
                       onUndo: _onUndo,
-                      onNeedMoreItems: (i) {
-                        prefetchCardThumbnails(context, _mediaItems, i, 5);
+                      onNeedMoreItems: (i, box) {
+                        prefetchCardThumbnails(context, _mediaItems, i, 5, box);
                       },
                       onFinished: _onFinished,
                     );
@@ -394,7 +390,7 @@ class _MediaSwiper extends StatefulWidget {
   final void Function(MediaItem item) onToggleFavorite;
   final void Function(CardSwiperDirection direction, MediaItem item) onSwipe;
   final void Function(CardSwiperDirection direction, MediaItem item) onUndo;
-  final void Function(int currentIndex) onNeedMoreItems;
+  final void Function(int currentIndex, Size box) onNeedMoreItems;
   final VoidCallback onFinished;
 
   const _MediaSwiper({
@@ -416,6 +412,7 @@ class _MediaSwiper extends StatefulWidget {
 class _MediaSwiperState extends State<_MediaSwiper> {
   final CardSwiperController _controller = CardSwiperController();
   int _currentIndex = 0;
+  Size _box = Size.zero;
 
   void swipeLeft() => _controller.swipe(CardSwiperDirection.left);
   void swipeRight() => _controller.swipe(CardSwiperDirection.right);
@@ -427,66 +424,88 @@ class _MediaSwiperState extends State<_MediaSwiper> {
     super.dispose();
   }
 
+  static const _bottomPadding = 40.0;
+
+  void _useBox(Size box) {
+    if (box == _box) return;
+    _box = box;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onNeedMoreItems(_currentIndex, box);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return CardSwiper(
-      allowedSwipeDirection: const AllowedSwipeDirection.only(
-        left: true,
-        right: true,
-      ),
-      controller: _controller,
-      cardsCount: widget.mediaItems.length,
-      numberOfCardsDisplayed: widget.mediaItems.length >= 3
-          ? 3
-          : widget.mediaItems.length,
-      padding: const EdgeInsets.only(bottom: 40),
-      backCardOffset: Offset(0, 38),
-      isLoop: false,
-      duration: const Duration(milliseconds: 200),
-      onSwipe: (previousIndex, currentIndex, direction) {
-        if (previousIndex < widget.mediaItems.length) {
-          widget.onSwipe(direction, widget.mediaItems[previousIndex]);
-        }
-        if (currentIndex != null && currentIndex < widget.mediaItems.length) {
-          _currentIndex = currentIndex;
-          widget.currentIndexNotifier.value = currentIndex;
-          widget.onNeedMoreItems(currentIndex);
-        }
-        return true;
-      },
-      onUndo: (previousIndex, currentIndex, direction) {
-        _currentIndex = currentIndex;
-        widget.currentIndexNotifier.value = currentIndex;
-        if (currentIndex < widget.mediaItems.length) {
-          widget.onUndo(direction, widget.mediaItems[currentIndex]);
-        }
-        return true;
-      },
-      onEnd: widget.onFinished,
-      cardBuilder: (context, index, horizontalThreshold, verticalThreshold) {
-        if (index >= widget.mediaItems.length) {
-          return const SizedBox.shrink();
-        }
-        final item = widget.mediaItems[index];
-        return RepaintBoundary(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ValueListenableBuilder<Set<String>>(
-              valueListenable: widget.favoritedIdsNotifier,
-              builder: (context, favoritedIds, _) {
-                final isFav =
-                    favoritedIds.contains(item.asset.id) !=
-                    item.asset.isFavorite;
-                return MediaCard(
-                  key: ValueKey(item.asset.id),
-                  mediaItem: item,
-                  isFrontCard: index == _currentIndex,
-                  isFavorited: isFav,
-                  onFavorite: () => widget.onToggleFavorite(item),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final box = Size(
+          constraints.maxWidth,
+          constraints.maxHeight - _bottomPadding,
+        );
+        _useBox(box);
+        return CardSwiper(
+          allowedSwipeDirection: const AllowedSwipeDirection.only(
+            left: true,
+            right: true,
+          ),
+          controller: _controller,
+          cardsCount: widget.mediaItems.length,
+          numberOfCardsDisplayed: widget.mediaItems.length >= 3
+              ? 3
+              : widget.mediaItems.length,
+          padding: const EdgeInsets.only(bottom: _bottomPadding),
+          backCardOffset: Offset(0, 38),
+          isLoop: false,
+          duration: const Duration(milliseconds: 200),
+          onSwipe: (previousIndex, currentIndex, direction) {
+            if (previousIndex < widget.mediaItems.length) {
+              widget.onSwipe(direction, widget.mediaItems[previousIndex]);
+            }
+            if (currentIndex != null &&
+                currentIndex < widget.mediaItems.length) {
+              _currentIndex = currentIndex;
+              widget.currentIndexNotifier.value = currentIndex;
+              widget.onNeedMoreItems(currentIndex, _box);
+            }
+            return true;
+          },
+          onUndo: (previousIndex, currentIndex, direction) {
+            _currentIndex = currentIndex;
+            widget.currentIndexNotifier.value = currentIndex;
+            if (currentIndex < widget.mediaItems.length) {
+              widget.onUndo(direction, widget.mediaItems[currentIndex]);
+            }
+            return true;
+          },
+          onEnd: widget.onFinished,
+          cardBuilder:
+              (context, index, horizontalThreshold, verticalThreshold) {
+                if (index >= widget.mediaItems.length) {
+                  return const SizedBox.shrink();
+                }
+                final item = widget.mediaItems[index];
+                return RepaintBoundary(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: ValueListenableBuilder<Set<String>>(
+                      valueListenable: widget.favoritedIdsNotifier,
+                      builder: (context, favoritedIds, _) {
+                        final isFav =
+                            favoritedIds.contains(item.asset.id) !=
+                            item.asset.isFavorite;
+                        return MediaCard(
+                          key: ValueKey(item.asset.id),
+                          mediaItem: item,
+                          boxSize: box,
+                          isFrontCard: index == _currentIndex,
+                          isFavorited: isFav,
+                          onFavorite: () => widget.onToggleFavorite(item),
+                        );
+                      },
+                    ),
+                  ),
                 );
               },
-            ),
-          ),
         );
       },
     );

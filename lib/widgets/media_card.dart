@@ -13,17 +13,33 @@ import 'live_photo_preview.dart';
 import 'media_zoom_page.dart';
 import 'video_preview.dart';
 
-int cardThumbnailSide(BuildContext context) =>
-    (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
-        .round();
-
-Future<Uint8List?> loadCardThumbnail(BuildContext context, AssetEntity asset) {
-  final side = cardThumbnailSide(context);
+Future<Uint8List?> loadCardThumbnail(
+  BuildContext context,
+  AssetEntity asset,
+  Size box, {
+  ThumbnailLoader loader = localThumbnailLoader,
+}) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
   return ThumbnailMemoryCache.instance.load(
     asset,
-    side,
-    side,
-    localThumbnailLoader,
+    (box.width * dpr).round(),
+    (box.height * dpr).round(),
+    loader,
+  );
+}
+
+Uint8List? cachedCardThumbnail(
+  BuildContext context,
+  AssetEntity asset,
+  Size box,
+) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  return ThumbnailMemoryCache.instance.get(
+    ThumbnailMemoryCache.keyFor(
+      asset.id,
+      (box.width * dpr).round(),
+      (box.height * dpr).round(),
+    ),
   );
 }
 
@@ -32,13 +48,13 @@ void prefetchCardThumbnails(
   List<MediaItem> items,
   int start,
   int count,
+  Size box,
 ) {
-  final width = MediaQuery.sizeOf(context).width;
   final end = (start + count).clamp(0, items.length);
   if (start >= end) return;
   prefetchThumbnails(
     [for (final item in items.sublist(start, end)) item.asset],
-    Size.square(width),
+    box,
     MediaQuery.devicePixelRatioOf(context),
   );
 }
@@ -48,10 +64,12 @@ class MediaCard extends StatefulWidget {
   final bool isFrontCard;
   final bool isFavorited;
   final VoidCallback? onFavorite;
+  final Size boxSize;
 
   const MediaCard({
     super.key,
     required this.mediaItem,
+    required this.boxSize,
     this.isFrontCard = false,
     this.isFavorited = false,
     this.onFavorite,
@@ -77,7 +95,10 @@ class _MediaCardState extends State<MediaCard> {
   @override
   void didUpdateWidget(MediaCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.mediaItem.asset.id == widget.mediaItem.asset.id) return;
+    if (oldWidget.mediaItem.asset.id == widget.mediaItem.asset.id &&
+        oldWidget.boxSize == widget.boxSize) {
+      return;
+    }
 
     _thumbnailNotifier.value = null;
     _loadData();
@@ -85,15 +106,12 @@ class _MediaCardState extends State<MediaCard> {
 
   void _loadData() {
     final asset = widget.mediaItem.asset;
-    final side = cardThumbnailSide(context);
-    final cached = ThumbnailMemoryCache.instance.get(
-      ThumbnailMemoryCache.keyFor(asset.id, side, side),
-    );
+    final cached = cachedCardThumbnail(context, asset, widget.boxSize);
     if (cached != null) {
       _thumbnailNotifier.value = cached;
       return;
     }
-    loadCardThumbnail(context, asset).then((data) {
+    loadCardThumbnail(context, asset, widget.boxSize).then((data) {
       if (!mounted || data == null) return;
       if (widget.mediaItem.asset.id != asset.id) return;
       _thumbnailNotifier.value = data;
@@ -171,10 +189,13 @@ class _MediaCardState extends State<MediaCard> {
     final imageData = _thumbnailNotifier.value;
     if (imageData == null || !mounted) return;
 
-    final side = (cardThumbnailSide(context) * mediaZoomScale).round();
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final fullResLoader = localZoomData(
       widget.mediaItem.asset,
-      ThumbnailSize(side, side),
+      ThumbnailSize(
+        (widget.boxSize.width * dpr * mediaZoomScale).round(),
+        (widget.boxSize.height * dpr * mediaZoomScale).round(),
+      ),
     );
 
     await Navigator.of(context).push(
@@ -257,6 +278,7 @@ class _MediaCardState extends State<MediaCard> {
                   return VideoPreview(
                     key: _videoKey,
                     mediaItem: widget.mediaItem,
+                    boxSize: widget.boxSize,
                     thumbnail: thumbnail,
                     isFrontCard: widget.isFrontCard,
                   );

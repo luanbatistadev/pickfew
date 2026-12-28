@@ -225,26 +225,18 @@ class _FullImagePageState extends State<FullImagePage> {
 
   bool _started = false;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    _loadImage();
-  }
-
-  Future<void> _loadImage() async {
+  Future<void> _loadImage(Size box) async {
     try {
       final data = await loadCardThumbnail(
         context,
         widget.item.asset,
+        box,
       ).timeout(const Duration(seconds: 10), onTimeout: () => null);
-      if (mounted && data != null) {
-        setState(() {
-          _imageData = data;
-          _loading = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _imageData = data;
+        _loading = false;
+      });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -252,20 +244,35 @@ class _FullImagePageState extends State<FullImagePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Center(child: const GradientProgressIndicator());
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!_started && constraints.biggest.isFinite) {
+          _started = true;
+          final box = constraints.biggest;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _loadImage(box);
+          });
+        }
+        if (_loading) {
+          return const Center(child: GradientProgressIndicator());
+        }
 
-    if (_imageData == null) {
-      return Center(
-        child: Icon(Icons.broken_image, size: 64, color: AppColors.separator),
-      );
-    }
+        if (_imageData == null) {
+          return const Center(
+            child: Icon(
+              Icons.broken_image,
+              size: 64,
+              color: AppColors.separator,
+            ),
+          );
+        }
 
-    return InteractiveViewer(
-      minScale: 0.5,
-      maxScale: 4.0,
-      child: Center(child: Image.memory(_imageData!, fit: BoxFit.contain)),
+        return InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 4.0,
+          child: Center(child: Image.memory(_imageData!, fit: BoxFit.contain)),
+        );
+      },
     );
   }
 }

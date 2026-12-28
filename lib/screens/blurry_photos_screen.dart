@@ -362,23 +362,40 @@ class _BlurryPhotosList extends StatelessWidget {
         ),
         if (isScanning) _ScanningIndicator(progress: progress, total: total),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1,
-            ),
-            itemCount: photos.length,
-            itemBuilder: (context, index) {
-              final photo = photos[index];
-              final isSelected = selectedToDelete.contains(photo.item.asset.id);
-              return _BlurryPhotoThumb(
-                photo: photo,
-                isSelected: isSelected,
-                onTap: () => onToggleSelection(photo),
-                onOpenViewer: () => onOpenViewer(index),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cell = (constraints.maxWidth - 32 - 16) / 3 - 6;
+              return GridView.builder(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1,
+                ),
+                itemCount: photos.length,
+                itemBuilder: (context, index) {
+                  final photo = photos[index];
+                  final isSelected = selectedToDelete.contains(
+                    photo.item.asset.id,
+                  );
+                  if (index % 3 == 0) {
+                    prefetchThumbnails(
+                      [
+                        for (final next in photos.skip(index + 3).take(3))
+                          next.item.asset,
+                      ],
+                      Size.square(cell),
+                      MediaQuery.devicePixelRatioOf(context),
+                    );
+                  }
+                  return _BlurryPhotoThumb(
+                    photo: photo,
+                    isSelected: isSelected,
+                    onTap: () => onToggleSelection(photo),
+                    onOpenViewer: () => onOpenViewer(index),
+                  );
+                },
               );
             },
           ),

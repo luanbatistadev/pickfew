@@ -698,6 +698,14 @@ class _DuplicateGroupCard extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = group.items[index];
                 final isSelected = selectedToDelete.contains(item.asset.id);
+                prefetchThumbnails(
+                  [
+                    for (final next in group.items.skip(index + 1).take(3))
+                      next.asset,
+                  ],
+                  const Size(114, 154),
+                  MediaQuery.devicePixelRatioOf(context),
+                );
                 return _DuplicateThumb(
                   item: item,
                   isSelected: isSelected,
@@ -753,8 +761,6 @@ class _DuplicateThumb extends StatelessWidget {
     return Colors.transparent;
   }
 
-  double get _borderWidth => isSelected || isFirst ? 3 : 0;
-
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -766,7 +772,7 @@ class _DuplicateThumb extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _borderColor, width: _borderWidth),
+          border: Border.all(color: _borderColor, width: 3),
           boxShadow: isSelected
               ? [
                   BoxShadow(

@@ -568,6 +568,14 @@ class _ScreenshotGroupCard extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = group.items[index];
                 final isSelected = selectedToDelete.contains(item.asset.id);
+                prefetchThumbnails(
+                  [
+                    for (final next in group.items.skip(index + 1).take(3))
+                      next.asset,
+                  ],
+                  const Size(74, 114),
+                  MediaQuery.devicePixelRatioOf(context),
+                );
                 return _ScreenshotThumb(
                   item: item,
                   isSelected: isSelected,

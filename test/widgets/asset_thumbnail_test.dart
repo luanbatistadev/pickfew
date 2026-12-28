@@ -184,6 +184,24 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  test('byte budget evicts least recently used and skips oversized data', () {
+    final cache = ThumbnailMemoryCache.withBudget(100);
+    cache.put('a', Uint8List(40));
+    cache.put('b', Uint8List(40));
+    expect(cache.get('a'), isNotNull);
+    cache.put('c', Uint8List(40));
+    expect(cache.get('b'), isNull);
+    expect(cache.get('a'), isNotNull);
+    expect(cache.get('c'), isNotNull);
+    cache.put('huge', Uint8List(101));
+    expect(cache.get('huge'), isNull);
+    expect(cache.get('a'), isNotNull);
+    cache.put('a', Uint8List(10));
+    cache.put('d', Uint8List(80));
+    expect(cache.get('c'), isNull);
+    expect(cache.get('a'), isNotNull);
+  });
+
   test('prefetch continues past a throwing asset', () async {
     final bad = AssetEntity(id: 'b1', typeInt: 1, width: 10, height: 10);
     final good = AssetEntity(id: 'b2', typeInt: 1, width: 10, height: 10);
