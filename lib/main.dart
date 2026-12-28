@@ -16,6 +16,7 @@ import 'l10n/app_localizations.dart';
 import 'screens/splash_screen.dart';
 import 'services/kept_media_service.dart';
 import 'services/notification_service.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   runZonedGuarded<Future<void>>(
@@ -53,8 +54,8 @@ Future<void> main() async {
       SystemChrome.setSystemUIOverlayStyle(
         const SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
         ),
       );
 
@@ -81,19 +82,7 @@ class SwipeCleanerApp extends StatelessWidget {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0f0f1a),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF6C5CE7),
-          secondary: Color(0xFFA29BFE),
-          surface: Color(0xFF1a1a2e),
-          error: Color(0xFFFF4757),
-        ),
-        fontFamily: 'SF Pro Display',
-        appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0),
-      ),
+      theme: buildAppTheme(),
       home: const SplashScreen(),
     );
   }
