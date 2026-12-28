@@ -7,6 +7,7 @@ const _hashHeight = 8;
 const _blockCount = 4;
 const _blockBits = 16;
 const _blockMask = 0xFFFF;
+const _maxBucketSize = 2000;
 const _flatHashMaxBits = 2;
 const _hashBits = 64;
 const _maxAspectRatioDifference = 0.01;
@@ -94,31 +95,54 @@ List<List<String>> groupDuplicates(
   }
 
   for (final bucket in buckets.values) {
+    if (bucket.length > _maxBucketSize) continue;
     for (var i = 0; i < bucket.length; i++) {
       for (var j = i + 1; j < bucket.length; j++) {
-        final first = photos[bucket[i]];
-        final second = photos[bucket[j]];
-        if (hammingDistance(first.hash, second.hash) > maxDistance) continue;
-        if (!_similarAspectRatio(first, second)) continue;
-        parents[find(bucket[i])] = find(bucket[j]);
+        final rootI = find(bucket[i]);
+        final rootJ = find(bucket[j]);
+        if (rootI == rootJ) continue;
+        if (!_isDuplicate(photos[bucket[i]], photos[bucket[j]], maxDistance)) {
+          continue;
+        }
+        parents[rootI] = rootJ;
       }
     }
   }
 
-  final groupsByRoot = <int, List<String>>{};
+  final componentsByRoot = <int, List<int>>{};
   for (var index = 0; index < photos.length; index++) {
-    groupsByRoot.putIfAbsent(find(index), () => []).add(photos[index].id);
+    if (!eligible[index]) continue;
+    componentsByRoot.putIfAbsent(find(index), () => []).add(index);
   }
-  final firstIndexByRoot = <int, int>{};
-  for (var index = 0; index < photos.length; index++) {
-    firstIndexByRoot.putIfAbsent(find(index), () => index);
+
+  final groups = <List<int>>[];
+  for (final component in componentsByRoot.values) {
+    if (component.length < 2) continue;
+    var remaining = component;
+    while (remaining.length > 1) {
+      final anchor = photos[remaining.first];
+      final group = [remaining.first];
+      final others = <int>[];
+      for (final index in remaining.skip(1)) {
+        if (_isDuplicate(anchor, photos[index], maxDistance)) {
+          group.add(index);
+        } else {
+          others.add(index);
+        }
+      }
+      if (group.length > 1) groups.add(group);
+      remaining = others;
+    }
   }
-  final roots = groupsByRoot.keys.toList()
-    ..sort((a, b) => firstIndexByRoot[a]!.compareTo(firstIndexByRoot[b]!));
+  groups.sort((a, b) => a.first.compareTo(b.first));
   return [
-    for (final root in roots)
-      if (groupsByRoot[root]!.length > 1) groupsByRoot[root]!,
+    for (final group in groups) [for (final index in group) photos[index].id],
   ];
+}
+
+bool _isDuplicate(HashedPhoto a, HashedPhoto b, int maxDistance) {
+  return hammingDistance(a.hash, b.hash) <= maxDistance &&
+      _similarAspectRatio(a, b);
 }
 
 bool _isFlatHash(int hash) {

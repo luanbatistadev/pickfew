@@ -103,4 +103,38 @@ void main() {
     groupDuplicates(photos);
     expect(stopwatch.elapsedMilliseconds, lessThan(3000));
   });
+
+  test('nao encadeia membros alem da distancia maxima do primeiro', () {
+    const base = 0x0F0F0F0F;
+    final groups = groupDuplicates([
+      HashedPhoto(id: 'a', hash: base, width: 4000, height: 3000),
+      HashedPhoto(id: 'b', hash: base ^ 0x3, width: 4000, height: 3000),
+      HashedPhoto(id: 'c', hash: base ^ 0xF, width: 4000, height: 3000),
+    ]);
+    expect(groups, [
+      ['a', 'b'],
+    ]);
+  });
+
+  test(
+    '50 mil hashes com um bloco em comum agrupam em menos de 3 segundos',
+    () {
+      final random = Random(1);
+      final photos = List.generate(
+        50000,
+        (index) => HashedPhoto(
+          id: '$index',
+          hash:
+              (random.nextInt(1 << 32) << 32) |
+              (random.nextInt(1 << 16) << 16) |
+              0xABCD,
+          width: 4000,
+          height: 3000,
+        ),
+      );
+      final stopwatch = Stopwatch()..start();
+      groupDuplicates(photos);
+      expect(stopwatch.elapsedMilliseconds, lessThan(3000));
+    },
+  );
 }
