@@ -26,6 +26,7 @@ class MediaItem {
   }
 
   Future<int> get fileSizeAsync async {
+    if (!await asset.isLocallyAvailable()) return 0;
     final file = await asset.file;
     if (file != null) return await file.length();
     return 0;
