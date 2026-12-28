@@ -17,6 +17,9 @@ import flutter_local_notifications
     }
 
     GeneratedPluginRegistrant.register(with: self)
+    if let registrar = registrar(forPlugin: "DeviceChannel") {
+      DeviceChannel.register(with: registrar)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

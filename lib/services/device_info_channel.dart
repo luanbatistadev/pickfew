@@ -1,0 +1,64 @@
+import 'package:flutter/services.dart';
+
+class DeviceStorage {
+  final int totalBytes;
+  final int freeBytes;
+
+  const DeviceStorage({required this.totalBytes, required this.freeBytes});
+
+  int get usedBytes => totalBytes - freeBytes;
+}
+
+enum ThermalLevel { nominal, fair, serious, critical }
+
+class DeviceInfoChannel {
+  static const _methods = MethodChannel('pickfew/device');
+  static const _thermalEvents = EventChannel('pickfew/device/thermal');
+
+  Future<T?> _invoke<T>(String method, [Object? arguments]) async {
+    try {
+      return await _methods.invokeMethod<T>(method, arguments);
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  Future<DeviceStorage> storage() async {
+    final result = await _invoke<Map<Object?, Object?>>('storage');
+    return DeviceStorage(
+      totalBytes: (result?['total'] as num?)?.toInt() ?? 0,
+      freeBytes: (result?['free'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
+    if (assetIds.isEmpty) return {};
+    final result =
+        await _invoke<Map<Object?, Object?>>('localFileSizes', assetIds);
+    return {
+      for (final entry in (result ?? {}).entries)
+        entry.key as String: (entry.value as num).toInt(),
+    };
+  }
+
+  Future<({int photoBytes, int videoBytes})> galleryBytes() async {
+    final result = await _invoke<Map<Object?, Object?>>('galleryBytes');
+    return (
+      photoBytes: (result?['photos'] as num?)?.toInt() ?? 0,
+      videoBytes: (result?['videos'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<ThermalLevel> thermalLevel() async =>
+      _parseThermal(await _invoke<String>('thermalLevel'));
+
+  Stream<ThermalLevel> thermalChanges() =>
+      _thermalEvents.receiveBroadcastStream().map(_parseThermal);
+
+  ThermalLevel _parseThermal(Object? value) => ThermalLevel.values.firstWhere(
+        (level) => level.name == value,
+        orElse: () => ThermalLevel.nominal,
+      );
+}

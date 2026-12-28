@@ -1,0 +1,90 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swipe/services/device_info_channel.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('pickfew/device');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final deviceInfo = DeviceInfoChannel();
+
+  void mockMethods(Object? Function(MethodCall call) handler) {
+    messenger.setMockMethodCallHandler(channel, (call) async => handler(call));
+  }
+
+  tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('storage parses total and free', () async {
+    mockMethods((_) => {'total': 256000000000, 'free': 58000000000});
+
+    final storage = await deviceInfo.storage();
+
+    expect(storage.totalBytes, 256000000000);
+    expect(storage.freeBytes, 58000000000);
+    expect(storage.usedBytes, 198000000000);
+  });
+
+  test('localFileSizes casts values to int and keeps only returned ids',
+      () async {
+    Object? sentArgs;
+    mockMethods((call) {
+      sentArgs = call.arguments;
+      return {'a': 1200, 'c': 3400};
+    });
+
+    final sizes = await deviceInfo.localFileSizes(['a', 'b', 'c']);
+
+    expect(sentArgs, ['a', 'b', 'c']);
+    expect(sizes, {'a': 1200, 'c': 3400});
+    expect(sizes.containsKey('b'), isFalse);
+  });
+
+  test('galleryBytes reads photos and videos', () async {
+    mockMethods((_) => {'photos': 1000, 'videos': 5000});
+
+    final bytes = await deviceInfo.galleryBytes();
+
+    expect(bytes.photoBytes, 1000);
+    expect(bytes.videoBytes, 5000);
+  });
+
+  test(
+      'thermalLevel maps serious to ThermalLevel.serious and unknown strings to nominal',
+      () async {
+    mockMethods((_) => 'serious');
+    expect(await deviceInfo.thermalLevel(), ThermalLevel.serious);
+
+    mockMethods((_) => 'melting');
+    expect(await deviceInfo.thermalLevel(), ThermalLevel.nominal);
+  });
+
+  test('storage falls back to zeros on PlatformException', () async {
+    mockMethods((_) => throw PlatformException(code: 'boom'));
+
+    final storage = await deviceInfo.storage();
+
+    expect(storage.totalBytes, 0);
+    expect(storage.freeBytes, 0);
+    expect(storage.usedBytes, 0);
+  });
+
+  test('thermalChanges maps events from the event channel', () async {
+    messenger.setMockStreamHandler(
+      const EventChannel('pickfew/device/thermal'),
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          sink.success('fair');
+          sink.success('critical');
+          sink.endOfStream();
+        },
+      ),
+    );
+
+    expect(
+      await deviceInfo.thermalChanges().toList(),
+      [ThermalLevel.fair, ThermalLevel.critical],
+    );
+  });
+}
