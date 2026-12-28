@@ -7,7 +7,8 @@ const _hashHeight = 8;
 const _blockCount = 4;
 const _blockBits = 16;
 const _blockMask = 0xFFFF;
-const _luminanceStep = 4;
+const _flatHashMaxBits = 2;
+const _hashBits = 64;
 const _maxAspectRatioDifference = 0.01;
 
 class HashedPhoto {
@@ -35,9 +36,9 @@ int differenceHash(img.Image image) {
   for (var y = 0; y < _hashHeight; y++) {
     for (var x = 0; x < _hashWidth - 1; x++) {
       hash <<= 1;
-      final left = small.getPixel(x, y).luminance ~/ _luminanceStep;
-      final right = small.getPixel(x + 1, y).luminance ~/ _luminanceStep;
-      if (left > right) hash |= 1;
+      if (small.getPixel(x, y).luminance > small.getPixel(x + 1, y).luminance) {
+        hash |= 1;
+      }
     }
   }
   return hash;
@@ -68,6 +69,7 @@ List<List<String>> groupDuplicates(
   int maxDistance = 2,
 }) {
   final parents = List<int>.generate(photos.length, (index) => index);
+  final eligible = [for (final photo in photos) !_isFlatHash(photo.hash)];
 
   int find(int index) {
     var root = index;
@@ -84,6 +86,7 @@ List<List<String>> groupDuplicates(
 
   final buckets = <int, List<int>>{};
   for (var index = 0; index < photos.length; index++) {
+    if (!eligible[index]) continue;
     for (var block = 0; block < _blockCount; block++) {
       final value = (photos[index].hash >>> (block * _blockBits)) & _blockMask;
       buckets.putIfAbsent((block << _blockBits) | value, () => []).add(index);
@@ -116,6 +119,11 @@ List<List<String>> groupDuplicates(
     for (final root in roots)
       if (groupsByRoot[root]!.length > 1) groupsByRoot[root]!,
   ];
+}
+
+bool _isFlatHash(int hash) {
+  final bits = hammingDistance(hash, 0);
+  return bits <= _flatHashMaxBits || bits >= _hashBits - _flatHashMaxBits;
 }
 
 bool _similarAspectRatio(HashedPhoto a, HashedPhoto b) {

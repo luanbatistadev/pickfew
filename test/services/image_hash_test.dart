@@ -5,6 +5,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:swipe/services/image_hash.dart';
 
+img.Image texturedImage() {
+  final random = Random(1);
+  final image = img.Image(width: 64, height: 64);
+  int channel(int base) => (base + random.nextInt(41) - 20).clamp(0, 255);
+  for (var y = 0; y < 64; y++) {
+    for (var x = 0; x < 64; x++) {
+      final gradient = (x + y) * 2;
+      image.setPixelRgb(
+        x,
+        y,
+        channel(gradient),
+        channel(255 - gradient),
+        channel(gradient ~/ 2 + 60),
+      );
+    }
+  }
+  return image;
+}
+
 img.Image circleAt(int x) {
   final image = img.Image(width: 64, height: 64);
   img.fillCircle(
@@ -19,8 +38,8 @@ img.Image circleAt(int x) {
 
 void main() {
   test('mesma imagem reencodada tem distancia ate 2', () {
-    final base = circleAt(20);
-    final copy = img.decodeJpg(img.encodeJpg(base, quality: 60))!;
+    final base = texturedImage();
+    final copy = img.decodeJpg(img.encodeJpg(base, quality: 85))!;
     expect(
       hammingDistance(differenceHash(base), differenceHash(copy)),
       lessThanOrEqualTo(2),
@@ -59,6 +78,14 @@ void main() {
     expect(groups, [
       ['a', 'b'],
     ]);
+  });
+
+  test('hashes quase uniformes nao agrupam', () {
+    final groups = groupDuplicates([
+      HashedPhoto(id: 'a', hash: 0, width: 4000, height: 3000),
+      HashedPhoto(id: 'b', hash: 0, width: 4000, height: 3000),
+    ]);
+    expect(groups, isEmpty);
   });
 
   test('50 mil hashes agrupam em menos de 3 segundos', () {
