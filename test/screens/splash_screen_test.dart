@@ -35,8 +35,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<BloomPainter>().single;
-    final farthestCorner = painter.center.dy < 874 / 2 ? Offset(402, 874) - painter.center : painter.center;
-    expect(painter.radius, greaterThanOrEqualTo(farthestCorner.distance));
+    final corners = [const Offset(0, 0), const Offset(402, 0), const Offset(0, 874), const Offset(402, 874)];
+    final farthestDistance = corners.map((c) => (c - painter.center).distance).reduce((a, b) => a > b ? a : b);
+    expect(painter.radius, greaterThanOrEqualTo(farthestDistance));
     expect(tester.getSize(find.byKey(const Key('splashStack'))).width, closeTo(402 * 0.52, 0.01));
     expect((tester.getCenter(find.byKey(const Key('splashStack'))) - painter.center).distance, lessThan(0.01));
     await tester.pumpAndSettle();
