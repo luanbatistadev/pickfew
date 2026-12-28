@@ -217,9 +217,9 @@ void main() {
   test('app lifecycle pauses and resumes the scan', () async {
     var produced = 0;
     Stream<ScreenshotScanProgress> batches() async* {
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 20; i++) {
         produced++;
-        yield ScreenshotScanProgress(current: i, total: 4, groups: const {});
+        yield ScreenshotScanProgress(current: i, total: 20, groups: const {});
       }
     }
 
@@ -239,10 +239,11 @@ void main() {
     final whilePaused = produced;
     await Future.delayed(const Duration(milliseconds: 150));
     expect(produced, whilePaused);
+    expect(produced, lessThan(20));
 
     scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await run;
-    expect(produced, 4);
+    expect(produced, 20);
     scanner.dispose();
   });
 
