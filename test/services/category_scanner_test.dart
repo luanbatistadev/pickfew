@@ -1,0 +1,355 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:photo_manager/photo_manager.dart';
+import 'package:swipe/models/media_item.dart';
+import 'package:swipe/services/blur_detection_service.dart';
+import 'package:swipe/services/category_scanner.dart';
+import 'package:swipe/services/category_summary.dart';
+import 'package:swipe/services/category_summary_cache.dart';
+import 'package:swipe/services/device_info_channel.dart';
+import 'package:swipe/services/duplicate_detector_service.dart';
+import 'package:swipe/services/kept_media_service.dart';
+import 'package:swipe/services/screenshot_detector_service.dart';
+
+const mb = 1024 * 1024;
+
+AssetEntity photo(String id, {bool favorite = false}) => AssetEntity(
+  id: id,
+  typeInt: 1,
+  width: 10,
+  height: 10,
+  isFavorite: favorite,
+);
+
+AssetEntity video(String id) =>
+    AssetEntity(id: id, typeInt: 2, width: 10, height: 10);
+
+MediaItem item(AssetEntity asset) => MediaItem.fromAsset(asset);
+
+class FakeDevice extends DeviceInfoChannel {
+  final Map<String, int> sizes;
+  final StreamController<ThermalLevel> thermal = StreamController();
+  final List<List<String>> sizeCalls = [];
+
+  FakeDevice([this.sizes = const {}]);
+
+  @override
+  Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
+    sizeCalls.add(assetIds);
+    return {
+      for (final id in assetIds)
+        if (sizes.containsKey(id)) id: sizes[id]!,
+    };
+  }
+
+  @override
+  Stream<ThermalLevel> thermalChanges() => thermal.stream;
+}
+
+class Calls {
+  final List<String> names = [];
+}
+
+Stream<ScreenshotScanProgress> screenshotStream(
+  List<AssetEntity> assets,
+  Calls calls,
+) async* {
+  calls.names.add('screenshots');
+  yield ScreenshotScanProgress(
+    current: assets.length,
+    total: assets.length,
+    groups: {
+      ScreenshotAge.lastWeek: ScreenshotGroup(
+        age: ScreenshotAge.lastWeek,
+        items: assets.map(item).toList(),
+      ),
+    },
+    isComplete: true,
+  );
+}
+
+Stream<DuplicateScanProgress> duplicateStream(
+  List<DuplicateGroup> groups,
+  Calls calls,
+) async* {
+  calls.names.add('duplicates');
+  for (final group in groups) {
+    yield DuplicateScanProgress(current: 0, total: 0, newGroup: group);
+  }
+  yield const DuplicateScanProgress(current: 0, total: 0, isComplete: true);
+}
+
+Stream<BlurryScanProgress> blurryStream(
+  List<AssetEntity> assets,
+  Calls calls,
+) async* {
+  calls.names.add('blurry');
+  yield BlurryScanProgress(
+    current: assets.length,
+    total: assets.length,
+    blurryPhotos: [
+      for (final asset in assets) BlurryPhoto(item: item(asset), blurScore: 1),
+    ],
+    isComplete: true,
+  );
+}
+
+Stream<List<AssetEntity>> videoStream(
+  List<AssetEntity> assets,
+  Calls calls,
+) async* {
+  calls.names.add('videos');
+  yield assets;
+}
+
+CategoryScanner scannerWith({
+  required FakeDevice device,
+  required CategorySummaryCache cache,
+  Calls? calls,
+  List<AssetEntity> screenshots = const [],
+  List<DuplicateGroup> duplicates = const [],
+  List<AssetEntity> blurry = const [],
+  Stream<List<AssetEntity>> Function()? videos,
+  Stream<ScreenshotScanProgress> Function()? screenshotSource,
+  bool permission = true,
+}) {
+  final log = calls ?? Calls();
+  return CategoryScanner(
+    device: device,
+    cache: cache,
+    requestPermission: () async => permission,
+    screenshots: screenshotSource ?? () => screenshotStream(screenshots, log),
+    duplicates: () => duplicateStream(duplicates, log),
+    blurry: () => blurryStream(blurry, log),
+    videoBatches: videos ?? () => videoStream(const [], log),
+  );
+}
+
+Future<CategorySummaryCache> memoryCache() async => CategorySummaryCache();
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(KeptMediaService.resetInstance);
+
+  test('publishes cached summaries before scanning', () async {
+    final cache = await memoryCache();
+    final cached = CategorySummary(
+      id: CategoryId.screenshots,
+      count: 5,
+      bytes: 500,
+      updatedAt: DateTime(2026),
+    );
+    await cache.save(cached);
+    final calls = Calls();
+    final scanner = scannerWith(
+      device: FakeDevice(),
+      cache: cache,
+      calls: calls,
+    );
+
+    final run = scanner.start();
+
+    expect(scanner.summaries.value[CategoryId.screenshots], cached);
+    expect(calls.names, isEmpty);
+    await run;
+    scanner.dispose();
+  });
+
+  test('pause stops between batches and resume continues without repeating '
+      'work', () async {
+    var produced = 0;
+    Stream<ScreenshotScanProgress> batches() async* {
+      final items = <MediaItem>[];
+      for (var i = 0; i < 6; i++) {
+        produced++;
+        items.add(item(photo('s$i')));
+        yield ScreenshotScanProgress(
+          current: i + 1,
+          total: 6,
+          groups: {
+            ScreenshotAge.lastWeek: ScreenshotGroup(
+              age: ScreenshotAge.lastWeek,
+              items: List.of(items),
+            ),
+          },
+        );
+      }
+    }
+
+    final device = FakeDevice({for (var i = 0; i < 6; i++) 's$i': 10});
+    final scanner = scannerWith(
+      device: device,
+      cache: await memoryCache(),
+      screenshotSource: batches,
+    );
+
+    final run = scanner.start();
+    while (produced < 1) {
+      await Future.delayed(const Duration(milliseconds: 5));
+    }
+    scanner.pause();
+    await Future.delayed(const Duration(milliseconds: 100));
+    final whilePaused = produced;
+    await Future.delayed(const Duration(milliseconds: 200));
+
+    expect(produced, whilePaused);
+    expect(produced, lessThan(6));
+    expect(scanner.isScanning.value, isTrue);
+
+    scanner.resume();
+    await run;
+
+    expect(produced, 6);
+    final summary = scanner.summaries.value[CategoryId.screenshots]!;
+    expect(summary.count, 6);
+    expect(summary.bytes, 60);
+    expect(
+      device.sizeCalls.expand((ids) => ids).where((id) => id.startsWith('s')),
+      hasLength(6),
+    );
+    expect(scanner.isScanning.value, isFalse);
+    scanner.dispose();
+  });
+
+  test('app lifecycle pauses and resumes the scan', () async {
+    var produced = 0;
+    Stream<ScreenshotScanProgress> batches() async* {
+      for (var i = 0; i < 4; i++) {
+        produced++;
+        yield ScreenshotScanProgress(current: i, total: 4, groups: const {});
+      }
+    }
+
+    final scanner = scannerWith(
+      device: FakeDevice(),
+      cache: await memoryCache(),
+      screenshotSource: batches,
+    );
+
+    final run = scanner.start();
+    while (produced < 1) {
+      await Future.delayed(const Duration(milliseconds: 5));
+    }
+    scanner.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    scanner.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await Future.delayed(const Duration(milliseconds: 100));
+    final whilePaused = produced;
+    await Future.delayed(const Duration(milliseconds: 150));
+    expect(produced, whilePaused);
+
+    scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await run;
+    expect(produced, 4);
+    scanner.dispose();
+  });
+
+  test('serious thermal stops the scan and keeps partial results', () async {
+    final calls = Calls();
+    final videoGate = Completer<void>();
+    final device = FakeDevice({'s1': 7, 'v1': 200 * mb});
+    Stream<List<AssetEntity>> videos() async* {
+      calls.names.add('videos');
+      yield [video('v1')];
+      await videoGate.future;
+      yield [video('v2')];
+    }
+
+    final scanner = scannerWith(
+      device: device,
+      cache: await memoryCache(),
+      calls: calls,
+      screenshots: [photo('s1')],
+      videos: videos,
+    );
+
+    final run = scanner.start();
+    while (scanner.summaries.value[CategoryId.largeVideos] == null) {
+      await Future.delayed(const Duration(milliseconds: 5));
+    }
+    device.thermal.add(ThermalLevel.serious);
+    await run;
+    videoGate.complete();
+
+    expect(scanner.isScanning.value, isFalse);
+    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 7);
+    expect(scanner.summaries.value[CategoryId.largeVideos]!.count, 1);
+    expect(calls.names, ['screenshots', 'videos']);
+    scanner.dispose();
+  });
+
+  test('large videos only counts videos of 100 MB or more', () async {
+    final device = FakeDevice({
+      'small': 99 * mb,
+      'edge': 100 * mb,
+      'big': 300 * mb,
+    });
+    final calls = Calls();
+    final scanner = scannerWith(
+      device: device,
+      cache: await memoryCache(),
+      videos: () => videoStream([
+        video('small'),
+        video('edge'),
+        video('big'),
+        video('cloud'),
+      ], calls),
+    );
+
+    await scanner.start();
+
+    final summary = scanner.summaries.value[CategoryId.largeVideos]!;
+    expect(summary.count, 2);
+    expect(summary.bytes, 400 * mb);
+    expect(summary.coverAssetId, 'big');
+    final list = await scanner.largeVideos();
+    expect(list.map((v) => v.asset.id), ['big', 'edge']);
+    scanner.dispose();
+  });
+
+  test('duplicates bytes counts only suggested deletions', () async {
+    final device = FakeDevice({'keep': 10, 'copy': 20, 'fav': 30});
+    final cache = await memoryCache();
+    final scanner = scannerWith(
+      device: device,
+      cache: cache,
+      duplicates: [
+        DuplicateGroup(
+          items: [
+            item(photo('keep')),
+            item(photo('copy')),
+            item(photo('fav', favorite: true)),
+          ],
+        ),
+      ],
+    );
+
+    await scanner.start();
+
+    final summary = scanner.summaries.value[CategoryId.duplicates]!;
+    expect(summary.count, 1);
+    expect(summary.bytes, 20);
+    expect(summary.coverAssetId, 'copy');
+    expect(cache.all()[CategoryId.duplicates], summary);
+    scanner.dispose();
+  });
+
+  test('denied permission flags it and scans nothing', () async {
+    final calls = Calls();
+    final scanner = scannerWith(
+      device: FakeDevice(),
+      cache: await memoryCache(),
+      calls: calls,
+      permission: false,
+    );
+
+    await scanner.start();
+
+    expect(scanner.permissionDenied.value, isTrue);
+    expect(calls.names, isEmpty);
+    expect(scanner.isScanning.value, isFalse);
+    scanner.dispose();
+  });
+}
