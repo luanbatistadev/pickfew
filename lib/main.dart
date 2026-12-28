@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:intl/intl.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -82,6 +83,10 @@ class SwipeCleanerApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) {
+        Intl.defaultLocale = Localizations.localeOf(context).toString();
+        return child!;
+      },
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: SplashScreen(next: (_) => const HomeScreen()),

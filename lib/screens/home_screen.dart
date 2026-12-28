@@ -111,13 +111,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadStorage() async {
-    final storage = await _device.storage();
+    var storage = const DeviceStorage(totalBytes: 0, freeBytes: 0);
+    try {
+      storage = await _device.storage();
+    } catch (e) {
+      debugPrint('Storage failed: $e');
+    }
     if (mounted) _storage.value = storage;
   }
 
   Future<void> _loadGallery() async {
-    final gallery = await _device.galleryBytes();
-    if (mounted) _gallery.value = gallery;
+    try {
+      final gallery = await _device.galleryBytes();
+      if (mounted) _gallery.value = gallery;
+    } catch (e) {
+      debugPrint('Gallery bytes failed: $e');
+    }
   }
 
   Future<void> _loadOnThisDay() async {
@@ -176,135 +185,143 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       CategoryId.screenshots => const ScreenshotsScreen(),
       CategoryId.largeVideos => LargeVideosScreen(load: _scanner.largeVideos),
     };
-    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    _push(screen);
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) await _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: _refresh,
-          child: ListenableBuilder(
-            listenable: Listenable.merge([
-              _scanner.summaries,
-              _scanner.permissionDenied,
-              _storage,
-              _gallery,
-              _access,
-              _showTip,
-              _onThisDayAssets,
-            ]),
-            builder: (context, _) {
-              final summaries = _scanner.summaries.value;
-              final found = summaries.values.where((s) => s.count > 0).toList()
-                ..sort((a, b) => b.bytes.compareTo(a.bytes));
-              final bentoIds = [
-                for (final summary in found) summary.id,
-                for (final id in CategoryId.values)
-                  if (!summaries.containsKey(id)) id,
-              ];
-              final cleanIds = [
-                for (final summary in summaries.values)
-                  if (summary.count == 0) summary.id,
-              ];
-              final freeable = summaries.values.fold(
-                0,
-                (sum, summary) => sum + summary.bytes,
-              );
-              final denied =
-                  _access.value == PhotoAccess.denied ||
-                  _scanner.permissionDenied.value;
-              final storage = _storage.value;
-              final onThisDay = _onThisDayAssets.value;
+      body: DefaultTextStyle.merge(
+        style: const TextStyle(letterSpacing: -0.2, height: 1.2),
+        child: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: _refresh,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _scanner.summaries,
+                _scanner.permissionDenied,
+                _storage,
+                _gallery,
+                _access,
+                _showTip,
+                _onThisDayAssets,
+              ]),
+              builder: (context, _) {
+                final denied =
+                    _access.value == PhotoAccess.denied ||
+                    _scanner.permissionDenied.value;
+                final granted = _access.value == PhotoAccess.granted && !denied;
+                final summaries = granted
+                    ? _scanner.summaries.value
+                    : const <CategoryId, CategorySummary>{};
+                final found =
+                    summaries.values.where((s) => s.count > 0).toList()
+                      ..sort((a, b) => b.bytes.compareTo(a.bytes));
+                final bentoIds = [
+                  for (final summary in found) summary.id,
+                  if (granted)
+                    for (final id in CategoryId.values)
+                      if (!summaries.containsKey(id)) id,
+                ];
+                final cleanIds = [
+                  for (final summary in summaries.values)
+                    if (summary.count == 0) summary.id,
+                ];
+                final freeable = summaries.values.fold(
+                  0,
+                  (sum, summary) => sum + summary.bytes,
+                );
+                final storage = _storage.value;
+                final onThisDay = _onThisDayAssets.value;
 
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 6, 2, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.l10n.appTitle,
-                            style: AppTextStyles.largeTitle.copyWith(
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                        ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 6, 2, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
                             child: Text(
-                              context.l10n.homePro,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.surface,
-                                fontWeight: FontWeight.w700,
+                              context.l10n.appTitle,
+                              style: AppTextStyles.largeTitle.copyWith(
+                                letterSpacing: -0.4,
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (storage != null)
-                    StorageCard(
-                      storage: storage,
-                      photoBytes: _gallery.value.photoBytes,
-                      videoBytes: _gallery.value.videoBytes,
-                      freeableBytes: freeable,
-                    ),
-                  if (_showTip.value)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 2),
-                      child: HomeTip(onDismiss: _dismissTip),
-                    ),
-                  if (denied || _access.value == PhotoAccess.notAsked)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: PermissionCard(
-                        denied: denied,
-                        onTap: () => _onPermissionTap(denied),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              child: Text(
+                                context.l10n.homePro,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.surface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  if (bentoIds.isNotEmpty) ...[
-                    SectionTitle(context.l10n.homeSectionClean),
-                    CategoryBento(
-                      ids: bentoIds,
-                      summaries: summaries,
-                      onOpen: _open,
-                    ),
+                    if (storage != null)
+                      StorageCard(
+                        storage: storage,
+                        photoBytes: _gallery.value.photoBytes,
+                        videoBytes: _gallery.value.videoBytes,
+                        freeableBytes: freeable,
+                      ),
+                    if (_showTip.value)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 2),
+                        child: HomeTip(onDismiss: _dismissTip),
+                      ),
+                    if (denied || _access.value == PhotoAccess.notAsked)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: PermissionCard(
+                          denied: denied,
+                          onTap: () => _onPermissionTap(denied),
+                        ),
+                      ),
+                    if (bentoIds.isNotEmpty) ...[
+                      SectionTitle(context.l10n.homeSectionClean),
+                      CategoryBento(
+                        ids: bentoIds,
+                        summaries: summaries,
+                        onOpen: _open,
+                      ),
+                    ],
+                    if (cleanIds.isNotEmpty) ...[
+                      SectionTitle(context.l10n.homeSectionOthers),
+                      CleanCategoryList(ids: cleanIds),
+                    ],
+                    if (onThisDay.isNotEmpty) ...[
+                      SectionTitle(context.l10n.homeSectionOnThisDay),
+                      OnThisDayStrip(assets: onThisDay),
+                    ],
+                    SectionTitle(context.l10n.homeSectionReview),
+                    ReviewCard(onTap: () => _push(const SwipeScreen())),
                   ],
-                  if (cleanIds.isNotEmpty) ...[
-                    SectionTitle(context.l10n.homeSectionOthers),
-                    CleanCategoryList(ids: cleanIds),
-                  ],
-                  if (onThisDay.isNotEmpty) ...[
-                    SectionTitle(context.l10n.homeSectionOnThisDay),
-                    OnThisDayStrip(assets: onThisDay),
-                  ],
-                  SectionTitle(context.l10n.homeSectionReview),
-                  ReviewCard(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SwipeScreen()),
-                    ),
-                  ),
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

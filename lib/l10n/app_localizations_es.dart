@@ -214,4 +214,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get permissionOpenSettings => 'Abrir Ajustes';
+
+  @override
+  String get homeStorageUnavailable => 'Almacenamiento no disponible';
 }

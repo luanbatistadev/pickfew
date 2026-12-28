@@ -9,6 +9,8 @@ import '../../services/device_info_channel.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 
+const _minSegmentWidth = 3.0;
+
 String formatStorageGb(int bytes) => '${(bytes / 1e9).round()} GB';
 
 class StorageCard extends StatelessWidget {
@@ -49,25 +51,34 @@ class StorageCard extends StatelessWidget {
                   : context.l10n.homeDevicePhone,
               style: AppTextStyles.caption,
             ),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: 5,
-              children: [
-                Text(formatStorageGb(used), style: AppTextStyles.number),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(
-                    context.l10n.homeStorageOf(
-                      formatStorageGb(storage.totalBytes),
-                    ),
-                    style: AppTextStyles.body.copyWith(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w600,
+            if (storage.totalBytes <= 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  context.l10n.homeStorageUnavailable,
+                  style: AppTextStyles.title,
+                ),
+              )
+            else
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 5,
+                children: [
+                  Text(formatStorageGb(used), style: AppTextStyles.number),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      context.l10n.homeStorageOf(
+                        formatStorageGb(storage.totalBytes),
+                      ),
+                      style: AppTextStyles.body.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 8),
               child: ClipRRect(
@@ -86,7 +97,12 @@ class StorageCard extends StatelessWidget {
                             (other, AppColors.other),
                           ])
                             SizedBox(
-                              width: constraints.maxWidth * bytes / total,
+                              width: bytes <= 0
+                                  ? 0
+                                  : math.max(
+                                      _minSegmentWidth,
+                                      constraints.maxWidth * bytes / total,
+                                    ),
                               child: ColoredBox(color: color),
                             ),
                         ],

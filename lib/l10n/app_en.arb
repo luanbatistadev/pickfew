@@ -88,5 +88,6 @@
   "permissionBody": "Pickfew looks at your photos on this phone to find what you can free up.",
   "permissionAllow": "Allow access",
   "permissionDeniedBody": "Photo access is off. Turn it on in Settings so Pickfew can find what to free up.",
-  "permissionOpenSettings": "Open Settings"
+  "permissionOpenSettings": "Open Settings",
+  "homeStorageUnavailable": "Storage unavailable"
 }

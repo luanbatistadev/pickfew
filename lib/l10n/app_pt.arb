@@ -115,5 +115,6 @@
   "permissionBody": "O Pickfew olha suas fotos no próprio celular para achar o que dá para liberar.",
   "permissionAllow": "Permitir acesso",
   "permissionDeniedBody": "O acesso às fotos está desligado. Ative nos Ajustes para o Pickfew achar o que dá para liberar.",
-  "permissionOpenSettings": "Abrir Ajustes"
+  "permissionOpenSettings": "Abrir Ajustes",
+  "homeStorageUnavailable": "Armazenamento indisponível"
 }

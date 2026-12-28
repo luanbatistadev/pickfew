@@ -17,17 +17,23 @@ class HomeTip extends StatelessWidget {
         color: AppColors.textPrimary,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 12),
-        child: Row(
-          children: [
-            Expanded(child: Text(context.l10n.homeTip, style: style)),
-            TextButton(
-              onPressed: onDismiss,
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
+              child: Text(context.l10n.homeTip, style: style),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onDismiss,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
               child: Text(context.l10n.homeTipOk, style: style),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

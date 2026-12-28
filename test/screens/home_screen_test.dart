@@ -19,15 +19,21 @@ const _mb = 1024 * 1024;
 const _gb = 1000 * 1000 * 1000;
 
 class FakeDevice extends DeviceInfoChannel {
+  FakeDevice({this.fails = false});
+
+  final bool fails;
   int galleryCalls = 0;
 
   @override
-  Future<DeviceStorage> storage() async =>
-      const DeviceStorage(totalBytes: 256 * _gb, freeBytes: 58 * _gb);
+  Future<DeviceStorage> storage() async {
+    if (fails) throw StateError('storage');
+    return const DeviceStorage(totalBytes: 256 * _gb, freeBytes: 58 * _gb);
+  }
 
   @override
   Future<({int photoBytes, int videoBytes})> galleryBytes() async {
     galleryCalls++;
+    if (fails) throw StateError('gallery');
     return (photoBytes: 90 * _gb, videoBytes: 50 * _gb);
   }
 
@@ -98,6 +104,7 @@ Future<FakeScanner> _pump(
   bool denied = false,
   PermissionState permission = PermissionState.authorized,
   Map<String, Object> prefs = const {'homeTipSeen': true},
+  FakeDevice? device,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final scanner = FakeScanner(result: result, denied: denied);
@@ -105,7 +112,7 @@ Future<FakeScanner> _pump(
   await tester.pumpWidget(
     _app(
       HomeScreen(
-        device: FakeDevice(),
+        device: device ?? FakeDevice(),
         scanner: scanner,
         permissionState: () async => permission,
         onThisDay: () async => const [],
@@ -267,5 +274,50 @@ void main() {
 
     expect(scanner.starts, 1);
     expect(find.byType(PermissionCard), findsNothing);
+  });
+
+  testWidgets('returning from a category screen restarts the scan', (
+    tester,
+  ) async {
+    final scanner = await _pump(tester, result: _full);
+    expect(scanner.starts, 1);
+
+    await tester.tap(find.text('Vídeos grandes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tudo limpo por aqui'), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(scanner.starts, 2);
+  });
+
+  testWidgets('no category tiles while access is not determined', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      result: _full,
+      permission: PermissionState.notDetermined,
+    );
+
+    expect(find.byType(CategoryTile), findsNothing);
+    expect(find.text('Limpar'), findsNothing);
+  });
+
+  testWidgets('no category tiles while access is denied', (tester) async {
+    await _pump(tester, denied: true);
+
+    expect(find.byType(CategoryTile), findsNothing);
+    expect(find.text('Limpar'), findsNothing);
+    expect(find.text('Outras'), findsNothing);
+  });
+
+  testWidgets('storage failure shows a neutral storage card', (tester) async {
+    await _pump(tester, result: _full, device: FakeDevice(fails: true));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StorageCard), findsOneWidget);
+    expect(find.text('Armazenamento indisponível'), findsOneWidget);
+    expect(find.byType(CategoryTile), findsNWidgets(4));
   });
 }

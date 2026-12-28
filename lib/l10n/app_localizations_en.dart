@@ -208,4 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permissionOpenSettings => 'Open Settings';
+
+  @override
+  String get homeStorageUnavailable => 'Storage unavailable';
 }

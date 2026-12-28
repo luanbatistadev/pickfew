@@ -88,5 +88,6 @@
   "permissionBody": "Pickfew mira tus fotos en el propio teléfono para encontrar lo que puedes liberar.",
   "permissionAllow": "Permitir acceso",
   "permissionDeniedBody": "El acceso a las fotos está desactivado. Actívalo en Ajustes para que Pickfew encuentre qué liberar.",
-  "permissionOpenSettings": "Abrir Ajustes"
+  "permissionOpenSettings": "Abrir Ajustes",
+  "homeStorageUnavailable": "Almacenamiento no disponible"
 }

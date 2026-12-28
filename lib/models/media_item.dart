@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../services/device_info_channel.dart';
@@ -37,9 +38,10 @@ class MediaItem {
     const mb = kb * 1024;
     const gb = mb * 1024;
 
-    if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
-    if (bytes >= mb) return '${(bytes / mb).toStringAsFixed(1)} MB';
-    if (bytes >= kb) return '${(bytes / kb).toStringAsFixed(1)} KB';
+    final decimal = NumberFormat('0.0');
+    if (bytes >= gb) return '${decimal.format(bytes / gb)} GB';
+    if (bytes >= mb) return '${decimal.format(bytes / mb)} MB';
+    if (bytes >= kb) return '${decimal.format(bytes / kb)} KB';
     return '$bytes B';
   }
 

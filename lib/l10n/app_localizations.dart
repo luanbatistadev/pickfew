@@ -402,6 +402,12 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Abrir Ajustes'**
   String get permissionOpenSettings;
+
+  /// No description provided for @homeStorageUnavailable.
+  ///
+  /// In pt, this message translates to:
+  /// **'Armazenamento indisponível'**
+  String get homeStorageUnavailable;
 }
 
 class _AppLocalizationsDelegate
