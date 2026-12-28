@@ -1,11 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-ThemeData buildAppTheme() {
+ThemeData buildAppTheme({TargetPlatform? platform}) {
+  final typography = Typography.material2021(
+    platform: platform ?? defaultTargetPlatform,
+  );
+  final textTheme = typography.black.apply(
+    bodyColor: AppColors.textPrimary,
+    displayColor: AppColors.textPrimary,
+  );
+
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
+    platform: platform,
+    typography: typography,
+    textTheme: textTheme,
     scaffoldBackgroundColor: AppColors.background,
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.primary,
@@ -15,10 +27,6 @@ ThemeData buildAppTheme() {
       secondary: AppColors.primaryLight,
       surface: AppColors.surface,
       error: AppColors.danger,
-    ),
-    textTheme: Typography.englishLike2021.apply(
-      bodyColor: AppColors.textPrimary,
-      displayColor: AppColors.textPrimary,
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
