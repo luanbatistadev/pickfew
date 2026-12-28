@@ -28,13 +28,15 @@ Widget _app(Widget home) => MaterialApp(
 Future<void> _pump(
   WidgetTester tester,
   List<MediaItem> items,
-  Map<String, int> sizes,
-) async {
+  Map<String, int> sizes, {
+  Future<Map<String, int>> Function(List<String>)? sizesOf,
+  Future<List<MediaItem>> Function()? load,
+}) async {
   await tester.pumpWidget(
     _app(
       LargeVideosScreen(
-        load: () async => items,
-        sizeOf: (item) async => sizes[item.asset.id] ?? 0,
+        load: load ?? () async => items,
+        sizesOf: sizesOf ?? (ids) async => sizes,
       ),
     ),
   );
@@ -88,6 +90,27 @@ void main() {
     await _pump(tester, [], {});
     expect(find.text('Tudo limpo por aqui'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
+  });
+
+  testWidgets('throwing load shows the empty state', (tester) async {
+    await _pump(tester, [], {}, load: () async => throw StateError('x'));
+    expect(find.text('Tudo limpo por aqui'), findsOneWidget);
+  });
+
+  testWidgets('throwing sizesOf still shows the grid', (tester) async {
+    await _pump(
+      tester,
+      [_video('a', 65)],
+      {},
+      sizesOf: (_) async => throw StateError('x'),
+    );
+    expect(find.text('01:05'), findsOneWidget);
+    expect(find.byType(LargeVideoCell), findsOneWidget);
+  });
+
+  testWidgets('missing size hides the size badge', (tester) async {
+    await _pump(tester, [_video('a', 65)], {});
+    expect(find.text('0 B'), findsNothing);
   });
 
   testWidgets('no overflow at 360 px wide', (tester) async {

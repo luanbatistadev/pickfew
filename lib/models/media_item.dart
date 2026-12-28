@@ -1,5 +1,7 @@
 import 'package:photo_manager/photo_manager.dart';
 
+import '../services/device_info_channel.dart';
+
 class MediaItem {
   final AssetEntity asset;
   final bool isVideo;
@@ -26,10 +28,8 @@ class MediaItem {
   }
 
   Future<int> get fileSizeAsync async {
-    if (!await asset.isLocallyAvailable()) return 0;
-    final file = await asset.file;
-    if (file != null) return await file.length();
-    return 0;
+    final sizes = await DeviceInfoChannel().localFileSizes([asset.id]);
+    return sizes[asset.id] ?? 0;
   }
 
   static String formatSize(int bytes) {

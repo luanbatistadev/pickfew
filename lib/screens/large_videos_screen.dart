@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/device_info_channel.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -9,17 +10,18 @@ import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 
-Future<int> _fileSize(MediaItem item) => item.fileSizeAsync;
+Future<Map<String, int>> _localFileSizes(List<String> ids) =>
+    DeviceInfoChannel().localFileSizes(ids);
 
 class LargeVideosScreen extends StatefulWidget {
   const LargeVideosScreen({
     super.key,
     required this.load,
-    this.sizeOf = _fileSize,
+    this.sizesOf = _localFileSizes,
   });
 
   final Future<List<MediaItem>> Function() load;
-  final Future<int> Function(MediaItem item) sizeOf;
+  final Future<Map<String, int>> Function(List<String> ids) sizesOf;
 
   @override
   State<LargeVideosScreen> createState() => _LargeVideosScreenState();
@@ -44,14 +46,16 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   }
 
   Future<void> _load() async {
-    final items = await widget.load();
-    final sizes = await Future.wait(items.map(widget.sizeOf));
+    var items = <MediaItem>[];
+    var sizes = <String, int>{};
+    try {
+      items = await widget.load();
+      sizes = await widget.sizesOf([for (final i in items) i.asset.id]);
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _items = items;
-      _sizes = {
-        for (var i = 0; i < items.length; i++) items[i].asset.id: sizes[i],
-      };
+      _sizes = sizes;
     });
   }
 
@@ -81,18 +85,20 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _isDeleting = true);
-    final deletedCount = await MediaService().deleteMultipleMedia(toDelete);
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.deletedSnack(deletedCount)),
-        backgroundColor: AppColors.success,
-      ),
-    );
-    _selected.value = {};
-    await _load();
-    if (mounted) setState(() => _isDeleting = false);
+    try {
+      final deletedCount = await MediaService().deleteMultipleMedia(toDelete);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.deletedSnack(deletedCount)),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      _selected.value = {};
+      await _load();
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
   }
 
   @override
@@ -199,11 +205,12 @@ class LargeVideoCell extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   LargeVideoBadge(text: item.formattedDuration),
-                  Flexible(
-                    child: LargeVideoBadge(
-                      text: MediaItem.formatSize(sizeBytes),
+                  if (sizeBytes > 0)
+                    Flexible(
+                      child: LargeVideoBadge(
+                        text: MediaItem.formatSize(sizeBytes),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -247,9 +254,8 @@ class LargeVideoBadge extends StatelessWidget {
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
+          style: AppTextStyles.caption.copyWith(
             color: AppColors.surface,
-            fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
