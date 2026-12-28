@@ -45,6 +45,7 @@ class ThumbnailMemoryCache {
   }
 
   final _inFlight = <String, Future<Uint8List?>>{};
+  var _generation = 0;
 
   Future<Uint8List?> load(
     AssetEntity asset,
@@ -55,7 +56,16 @@ class ThumbnailMemoryCache {
     final key = keyFor(asset.id, widthPx, heightPx);
     final cached = get(key);
     if (cached != null) return Future.value(cached);
-    return _inFlight[key] ??= _fetch(key, asset, widthPx, heightPx, loader);
+    final running = _inFlight[key];
+    if (running != null) return running;
+    final generation = _generation;
+    late final Future<Uint8List?> future;
+    future = _fetch(key, asset, widthPx, heightPx, loader, generation)
+        .whenComplete(() {
+          if (identical(_inFlight[key], future)) _inFlight.remove(key);
+        });
+    _inFlight[key] = future;
+    return future;
   }
 
   Future<Uint8List?> _fetch(
@@ -64,19 +74,20 @@ class ThumbnailMemoryCache {
     int widthPx,
     int heightPx,
     ThumbnailLoader loader,
+    int generation,
   ) async {
+    await Future<void>.value();
     try {
       final data = await loader(asset, widthPx, heightPx);
-      if (data != null) put(key, data);
+      if (data != null && generation == _generation) put(key, data);
       return data;
     } catch (_) {
       return null;
-    } finally {
-      _inFlight.remove(key);
     }
   }
 
   void clear() {
+    _generation++;
     _entries.clear();
     _inFlight.clear();
   }

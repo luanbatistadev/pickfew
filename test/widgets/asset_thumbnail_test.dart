@@ -219,4 +219,18 @@ void main() {
     await tester.pump();
     expect(calls, 1);
   });
+
+  test('a synchronously throwing loader is retried on the next load', () async {
+    var calls = 0;
+    final asset = AssetEntity(id: 'd1', typeInt: 1, width: 10, height: 10);
+    Future<Uint8List?> loader(AssetEntity a, int w, int h) {
+      calls++;
+      throw StateError('x');
+    }
+
+    final cache = ThumbnailMemoryCache.instance;
+    expect(await cache.load(asset, 10, 10, loader), isNull);
+    expect(await cache.load(asset, 10, 10, loader), isNull);
+    expect(calls, 2);
+  });
 }
