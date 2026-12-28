@@ -44,7 +44,13 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     if (!mounted) return;
     if (!MediaQuery.of(context).disableAnimations) await _controller.forward();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: widget.next));
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (context, _, __) => widget.next(context),
+        transitionDuration: const Duration(milliseconds: 250),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+      ),
+    );
   }
 
   @override
@@ -56,41 +62,32 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final bloomDiameter = 2 * math.sqrt(size.width * size.width + size.height * size.height);
+    final bloomCenter = Offset(size.width / 2, size.height * 0.42);
+    final stackSize = size.width * 0.52;
+    final unit = stackSize / 100;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: Stack(
         children: [
-          Align(
-            alignment: const Alignment(0, -0.16),
-            child: ScaleTransition(
-              scale: _bloom,
-              child: Container(
-                width: bloomDiameter,
-                height: bloomDiameter,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.primaryLight, AppColors.primaryDark],
-                  ),
-                ),
-              ),
-            ),
+          Positioned.fill(
+            child: CustomPaint(painter: BloomPainter(progress: _bloom, center: bloomCenter, screen: size)),
           ),
-          Align(
-            alignment: const Alignment(0, -0.16),
+          Positioned(
+            left: bloomCenter.dx - stackSize / 2,
+            top: bloomCenter.dy - stackSize / 2,
             child: SizedBox(
-              width: 120,
-              height: 120,
+              key: const Key('splashStack'),
+              width: stackSize,
+              height: stackSize,
               child: Stack(
                 children: [
-                  SplashCard(left: 25.2, top: 36, opacity: 0.35, scale: _backCards),
-                  SplashCard(left: 32.4, top: 30, opacity: 0.6, scale: _backCards),
+                  SplashCard(left: 21 * unit, top: 30 * unit, unit: unit, opacity: 0.35, scale: _backCards),
+                  SplashCard(left: 27 * unit, top: 25 * unit, unit: unit, opacity: 0.6, scale: _backCards),
                   SplashCard(
-                    left: 44.4,
-                    top: 24,
+                    left: 37 * unit,
+                    top: 20 * unit,
+                    unit: unit,
                     opacity: 1,
                     scale: _backCards,
                     rotation: Tween(begin: -30 / 360, end: 12 / 360).animate(_backCards),
@@ -129,6 +126,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 class SplashCard extends StatelessWidget {
   final double left;
   final double top;
+  final double unit;
   final double opacity;
   final Animation<double> scale;
   final Animation<double>? rotation;
@@ -137,6 +135,7 @@ class SplashCard extends StatelessWidget {
     super.key,
     required this.left,
     required this.top,
+    required this.unit,
     required this.opacity,
     required this.scale,
     this.rotation,
@@ -147,15 +146,47 @@ class SplashCard extends StatelessWidget {
     Widget card = ScaleTransition(
       scale: scale,
       child: Container(
-        width: 50.4,
-        height: 60,
+        width: 42 * unit,
+        height: 50 * unit,
         decoration: BoxDecoration(
           color: AppColors.surface.withValues(alpha: opacity),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10 * unit),
         ),
       ),
     );
     if (rotation != null) card = RotationTransition(turns: rotation!, child: card);
     return Positioned(left: left, top: top, child: card);
   }
+}
+
+class BloomPainter extends CustomPainter {
+  final Animation<double> progress;
+  final Offset center;
+  final Size screen;
+
+  BloomPainter({required this.progress, required this.center, required this.screen}) : super(repaint: progress);
+
+  double get maxRadius => [
+        center.distance,
+        (center - Offset(screen.width, 0)).distance,
+        (center - Offset(0, screen.height)).distance,
+        (center - Offset(screen.width, screen.height)).distance,
+      ].reduce(math.max);
+
+  double get radius => maxRadius * progress.value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress.value == 0) return;
+    final paint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.primaryLight, AppColors.primaryDark],
+      ).createShader(Offset.zero & size);
+    canvas.drawCircle(center, radius, paint);
+  }
+
+  @override
+  bool shouldRepaint(BloomPainter oldDelegate) => oldDelegate.center != center || oldDelegate.screen != screen;
 }

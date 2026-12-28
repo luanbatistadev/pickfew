@@ -25,4 +25,20 @@ void main() {
     expect(find.text('Pickfew'), findsOneWidget);
     await tester.pumpAndSettle();
   });
+
+  testWidgets('bloom covers every corner and the stack scales with width', (tester) async {
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: SplashScreen(next: (_) => const Text('home'))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final painter = tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((c) => c.painter).whereType<BloomPainter>().single;
+    final farthestCorner = painter.center.dy < 874 / 2 ? Offset(402, 874) - painter.center : painter.center;
+    expect(painter.radius, greaterThanOrEqualTo(farthestCorner.distance));
+    expect(tester.getSize(find.byKey(const Key('splashStack'))).width, closeTo(402 * 0.52, 0.01));
+    expect((tester.getCenter(find.byKey(const Key('splashStack'))) - painter.center).distance, lessThan(0.01));
+    await tester.pumpAndSettle();
+  });
 }
