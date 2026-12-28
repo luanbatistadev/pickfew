@@ -2,6 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
+const mediaZoomScale = 2.5;
+
 class MediaZoomPage extends StatefulWidget {
   final Uint8List imageData;
   final String heroTag;
@@ -26,8 +30,6 @@ class _MediaZoomPageState extends State<MediaZoomPage>
   Animation<Matrix4>? _zoomAnimation;
   TapDownDetails? _doubleTapDetails;
 
-  static const _zoomScale = 2.5;
-
   bool get _isZoomed {
     final value = _transformationController.value;
     return value.getMaxScaleOnAxis() > 1.01;
@@ -37,14 +39,15 @@ class _MediaZoomPageState extends State<MediaZoomPage>
   void initState() {
     super.initState();
     _imageNotifier = ValueNotifier(widget.imageData);
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    )..addListener(() {
-        if (_zoomAnimation != null) {
-          _transformationController.value = _zoomAnimation!.value;
-        }
-      });
+    _animationController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 250),
+        )..addListener(() {
+          if (_zoomAnimation != null) {
+            _transformationController.value = _zoomAnimation!.value;
+          }
+        });
     _loadFullRes();
   }
 
@@ -75,25 +78,41 @@ class _MediaZoomPageState extends State<MediaZoomPage>
     }
 
     final position = _doubleTapDetails?.localPosition ?? Offset.zero;
-    final tx = position.dx * (1 - _zoomScale);
-    final ty = position.dy * (1 - _zoomScale);
+    final tx = position.dx * (1 - mediaZoomScale);
+    final ty = position.dy * (1 - mediaZoomScale);
     final matrix = Matrix4(
-      _zoomScale, 0, 0, 0,
-      0, _zoomScale, 0, 0,
-      0, 0, 1, 0,
-      tx, ty, 0, 1,
+      mediaZoomScale,
+      0,
+      0,
+      0,
+      0,
+      mediaZoomScale,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      tx,
+      ty,
+      0,
+      1,
     );
 
     _animateTo(matrix);
   }
 
   void _animateTo(Matrix4 target) {
-    _zoomAnimation = Matrix4Tween(
-      begin: _transformationController.value,
-      end: target,
-    ).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeOutCubic),
-    );
+    _zoomAnimation =
+        Matrix4Tween(
+          begin: _transformationController.value,
+          end: target,
+        ).animate(
+          CurvedAnimation(
+            parent: _animationController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
     _animationController.forward(from: 0);
   }
 
@@ -108,7 +127,7 @@ class _MediaZoomPageState extends State<MediaZoomPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.textPrimary,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -145,10 +164,14 @@ class _MediaZoomPageState extends State<MediaZoomPage>
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
+                  color: AppColors.textPrimary.withValues(alpha: 0.5),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.close, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.close,
+                  color: AppColors.surface,
+                  size: 24,
+                ),
               ),
             ),
           ),

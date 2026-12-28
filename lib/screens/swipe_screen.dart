@@ -7,14 +7,11 @@ import 'package:photo_manager/photo_manager.dart';
 import '../models/media_item.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/action_buttons.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/media_card.dart';
-
-const _backgroundColor = Color(0xFF0f0f1a);
-const _accentColor = Color(0xFF6C5CE7);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
 
 class _SwipeAction {
   final MediaItem item;
@@ -28,7 +25,12 @@ class SwipeScreen extends StatefulWidget {
   final AssetPathEntity? album;
   final bool isOnThisDay;
 
-  const SwipeScreen({super.key, this.selectedDate, this.album, this.isOnThisDay = false});
+  const SwipeScreen({
+    super.key,
+    this.selectedDate,
+    this.album,
+    this.isOnThisDay = false,
+  });
 
   @override
   State<SwipeScreen> createState() => _SwipeScreenState();
@@ -40,7 +42,9 @@ class _SwipeScreenState extends State<SwipeScreen> {
   final _mediaService = MediaService();
   final _keptService = KeptMediaService();
 
-  final ValueNotifier<ScreenState> _screenStateNotifier = ValueNotifier(ScreenState.loading);
+  final ValueNotifier<ScreenState> _screenStateNotifier = ValueNotifier(
+    ScreenState.loading,
+  );
   final ValueNotifier<int> _deletedCountNotifier = ValueNotifier(0);
   final ValueNotifier<int> _keptCountNotifier = ValueNotifier(0);
   final ValueNotifier<int> _totalCountNotifier = ValueNotifier(0);
@@ -67,7 +71,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
   @override
   void dispose() {
     _keptService.flushPendingKept();
-    ThumbnailCache.clear();
+    ThumbnailMemoryCache.instance.clear();
     _screenStateNotifier.dispose();
     _deletedCountNotifier.dispose();
     _keptCountNotifier.dispose();
@@ -123,7 +127,8 @@ class _SwipeScreenState extends State<SwipeScreen> {
       return;
     }
 
-    ThumbnailCache.preloadThumbnails(_mediaItems, 0, 5);
+    if (!mounted) return;
+    prefetchCardThumbnails(context, _mediaItems, 0, 5);
     _screenStateNotifier.value = ScreenState.swiping;
   }
 
@@ -143,7 +148,10 @@ class _SwipeScreenState extends State<SwipeScreen> {
       case CardSwiperDirection.left:
         _itemsToDelete.add(item);
         _deletedCountNotifier.value++;
-        Future.delayed(const Duration(milliseconds: 300), () => _cacheFileSize(item));
+        Future.delayed(
+          const Duration(milliseconds: 300),
+          () => _cacheFileSize(item),
+        );
       case CardSwiperDirection.right:
         _keptService.trackKept(item.asset.id);
         _keptCountNotifier.value++;
@@ -160,7 +168,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
     } catch (_) {}
   }
 
-
   Future<void> _showDeleteDialog({required bool isFinal}) async {
     final result = await showDialog<bool>(
       context: context,
@@ -171,7 +178,6 @@ class _SwipeScreenState extends State<SwipeScreen> {
         isFinal: isFinal,
       ),
     );
-
 
     if (result == true) {
       if (isFinal) {
@@ -220,7 +226,10 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$deletedCount arquivos apagados'), backgroundColor: _successColor),
+      SnackBar(
+        content: Text('$deletedCount arquivos apagados'),
+        backgroundColor: AppColors.success,
+      ),
     );
   }
 
@@ -283,18 +292,22 @@ class _SwipeScreenState extends State<SwipeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context, _buildSwipeResult()),
         ),
         centerTitle: false,
         title: Text(
           _title,
-          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: Column(
@@ -314,14 +327,18 @@ class _SwipeScreenState extends State<SwipeScreen> {
                   case ScreenState.loading:
                     return const _LoadingWidget();
                   case ScreenState.noPermission:
-                    return _PermissionError(errorMessage: _errorMessage, onRetry: _initialize);
+                    return _PermissionError(
+                      errorMessage: _errorMessage,
+                      onRetry: _initialize,
+                    );
                   case ScreenState.empty:
                   case ScreenState.finished:
                     return _FinishedScreen(
                       deletedCountNotifier: _deletedCountNotifier,
                       keptCountNotifier: _keptCountNotifier,
                       onRestart: _initialize,
-                      onClose: () => Navigator.pop(context, _buildSwipeResult()),
+                      onClose: () =>
+                          Navigator.pop(context, _buildSwipeResult()),
                     );
                   case ScreenState.processing:
                     return _ProcessingWidget(count: _itemsToDelete.length);
@@ -335,7 +352,7 @@ class _SwipeScreenState extends State<SwipeScreen> {
                       onSwipe: _onSwipe,
                       onUndo: _onUndo,
                       onNeedMoreItems: (i) {
-                        ThumbnailCache.preloadThumbnails(_mediaItems, i, 5);
+                        prefetchCardThumbnails(context, _mediaItems, i, 5);
                       },
                       onFinished: _onFinished,
                     );
@@ -413,10 +430,15 @@ class _MediaSwiperState extends State<_MediaSwiper> {
   @override
   Widget build(BuildContext context) {
     return CardSwiper(
-      allowedSwipeDirection: const AllowedSwipeDirection.only(left: true, right: true),
+      allowedSwipeDirection: const AllowedSwipeDirection.only(
+        left: true,
+        right: true,
+      ),
       controller: _controller,
       cardsCount: widget.mediaItems.length,
-      numberOfCardsDisplayed: widget.mediaItems.length >= 3 ? 3 : widget.mediaItems.length,
+      numberOfCardsDisplayed: widget.mediaItems.length >= 3
+          ? 3
+          : widget.mediaItems.length,
       padding: const EdgeInsets.only(bottom: 40),
       backCardOffset: Offset(0, 38),
       isLoop: false,
@@ -452,7 +474,9 @@ class _MediaSwiperState extends State<_MediaSwiper> {
             child: ValueListenableBuilder<Set<String>>(
               valueListenable: widget.favoritedIdsNotifier,
               builder: (context, favoritedIds, _) {
-                final isFav = favoritedIds.contains(item.asset.id) != item.asset.isFavorite;
+                final isFav =
+                    favoritedIds.contains(item.asset.id) !=
+                    item.asset.isFavorite;
                 return MediaCard(
                   key: ValueKey(item.asset.id),
                   mediaItem: item,
@@ -504,11 +528,14 @@ class _Header extends StatelessWidget {
                   final text = totalCount > 0 && current != null
                       ? '${current + 1} de $totalCount'
                       : totalCount > 0
-                          ? '$totalCount arquivos'
-                          : 'Galeria';
+                      ? '$totalCount arquivos'
+                      : 'Galeria';
                   return Text(
                     text,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 14),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 14,
+                    ),
                   );
                 },
               ),
@@ -521,7 +548,7 @@ class _Header extends StatelessWidget {
                       child: _StatBadge(
                         icon: Icons.delete,
                         count: count,
-                        color: _deleteColor,
+                        color: AppColors.danger,
                         isClickable: count > 0 && onDeleteTap != null,
                       ),
                     ),
@@ -529,8 +556,11 @@ class _Header extends StatelessWidget {
                   const SizedBox(width: 12),
                   ValueListenableBuilder<int>(
                     valueListenable: keptCountNotifier,
-                    builder: (context, count, _) =>
-                        _StatBadge(icon: Icons.favorite, count: count, color: _successColor),
+                    builder: (context, count, _) => _StatBadge(
+                      icon: Icons.favorite,
+                      count: count,
+                      color: AppColors.success,
+                    ),
                   ),
                 ],
               ),
@@ -546,19 +576,33 @@ class _Header extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.arrow_back, color: Colors.red.withValues(alpha: 0.7), size: 16),
+              Icon(
+                Icons.arrow_back,
+                color: AppColors.danger.withValues(alpha: 0.7),
+                size: 16,
+              ),
               const SizedBox(width: 4),
               Text(
                 'Apagar',
-                style: TextStyle(color: Colors.red.withValues(alpha: 0.7), fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.danger.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(width: 20),
               Text(
                 'Manter',
-                style: TextStyle(color: Colors.green.withValues(alpha: 0.7), fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.success.withValues(alpha: 0.7),
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.arrow_forward, color: Colors.green.withValues(alpha: 0.7), size: 16),
+              Icon(
+                Icons.arrow_forward,
+                color: AppColors.success.withValues(alpha: 0.7),
+                size: 16,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -583,7 +627,8 @@ class _SwipeProgressBar extends StatefulWidget {
   State<_SwipeProgressBar> createState() => _SwipeProgressBarState();
 }
 
-class _SwipeProgressBarState extends State<_SwipeProgressBar> with SingleTickerProviderStateMixin {
+class _SwipeProgressBarState extends State<_SwipeProgressBar>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _animController;
   late Animation<double> _deletedAnimation;
   late Animation<double> _keptAnimation;
@@ -593,7 +638,10 @@ class _SwipeProgressBarState extends State<_SwipeProgressBar> with SingleTickerP
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
     _deletedAnimation = AlwaysStoppedAnimation(0.0);
     _keptAnimation = AlwaysStoppedAnimation(0.0);
     widget.deletedCountNotifier.addListener(_onChanged);
@@ -608,15 +656,14 @@ class _SwipeProgressBarState extends State<_SwipeProgressBar> with SingleTickerP
     final newDeleted = widget.deletedCountNotifier.value / total;
     final newKept = widget.keptCountNotifier.value / total;
 
-    _deletedAnimation = Tween<double>(
-      begin: _currentDeleted,
-      end: newDeleted,
-    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic));
+    _deletedAnimation = Tween<double>(begin: _currentDeleted, end: newDeleted)
+        .animate(
+          CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+        );
 
-    _keptAnimation = Tween<double>(
-      begin: _currentKept,
-      end: newKept,
-    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic));
+    _keptAnimation = Tween<double>(begin: _currentKept, end: newKept).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+    );
 
     _currentDeleted = newDeleted;
     _currentKept = newKept;
@@ -645,26 +692,18 @@ class _SwipeProgressBarState extends State<_SwipeProgressBar> with SingleTickerP
           child: SizedBox(
             height: 3,
             child: Container(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: AppColors.separator,
               child: Row(
                 children: [
                   if (deleted > 0)
                     Flexible(
                       flex: (deleted * 1000).round(),
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(colors: [Color(0xFFFF6B81), Color(0xFFFF4757)]),
-                        ),
-                      ),
+                      child: const ColoredBox(color: AppColors.danger),
                     ),
                   if (kept > 0)
                     Flexible(
                       flex: (kept * 1000).round(),
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(colors: [Color(0xFF7BED9F), Color(0xFF2ED573)]),
-                        ),
-                      ),
+                      child: const ColoredBox(color: AppColors.success),
                     ),
                   if ((1 - deleted - kept) > 0.001)
                     Flexible(
@@ -692,7 +731,10 @@ class _LoadingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 16),
-          const Text('Carregando arquivos...', style: TextStyle(color: Colors.white70)),
+          const Text(
+            'Carregando arquivos...',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ],
       ),
     );
@@ -712,7 +754,10 @@ class _ProcessingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 16),
-          Text('Apagando $count arquivos...', style: const TextStyle(color: Colors.white70)),
+          Text(
+            'Apagando $count arquivos...',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
         ],
       ),
     );
@@ -736,18 +781,22 @@ class _PermissionError extends StatelessWidget {
             Icon(
               Icons.photo_library_outlined,
               size: 80,
-              color: Colors.white.withValues(alpha: 0.3),
+              color: AppColors.textSecondary,
             ),
             const SizedBox(height: 24),
             const Text(
               'Permissao Necessaria',
-              style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
               errorMessage ?? 'Precisamos de acesso a sua galeria.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 16),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
             ),
             const SizedBox(height: 32),
             ElevatedButton.icon(
@@ -755,10 +804,15 @@ class _PermissionError extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               label: const Text('Tentar Novamente'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.surface,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
               ),
             ),
           ],
@@ -789,15 +843,22 @@ class _FinishedScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.celebration, size: 80, color: Colors.white.withValues(alpha: 0.3)),
+            Icon(Icons.celebration, size: 80, color: AppColors.textSecondary),
             const SizedBox(height: 24),
             const Text(
               'Tudo Limpo!',
-              style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 12),
             ListenableBuilder(
-              listenable: Listenable.merge([deletedCountNotifier, keptCountNotifier]),
+              listenable: Listenable.merge([
+                deletedCountNotifier,
+                keptCountNotifier,
+              ]),
               builder: (context, _) {
                 final deletedCount = deletedCountNotifier.value;
                 final keptCount = keptCountNotifier.value;
@@ -807,7 +868,10 @@ class _FinishedScreen extends StatelessWidget {
                 return Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 16),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                  ),
                 );
               },
             ),
@@ -817,16 +881,23 @@ class _FinishedScreen extends StatelessWidget {
               icon: const Icon(Icons.refresh),
               label: const Text('Revisar Novamente'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.surface,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
               ),
             ),
             const SizedBox(height: 16),
             TextButton(
               onPressed: onClose,
-              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textSecondary,
+              ),
               child: const Text('Escolher outro periodo'),
             ),
           ],
@@ -868,7 +939,11 @@ class _StatBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             count.toString(),
-            style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16),
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
         ],
       ),
@@ -881,18 +956,26 @@ class _DeleteDialog extends StatelessWidget {
   final int estimatedSize;
   final bool isFinal;
 
-  const _DeleteDialog({required this.count, required this.estimatedSize, required this.isFinal});
+  const _DeleteDialog({
+    required this.count,
+    required this.estimatedSize,
+    required this.isFinal,
+  });
 
   @override
   Widget build(BuildContext context) {
     final iconData = isFinal ? Icons.check_circle : Icons.delete_sweep;
-    final iconColor = isFinal ? _successColor : _deleteColor;
-    final title = isFinal ? 'Revisao concluida!' : '$count arquivos selecionados';
-    final subtitle = isFinal ? '$count arquivos para apagar' : 'Deseja apagar agora ou continuar?';
+    final iconColor = isFinal ? AppColors.success : AppColors.danger;
+    final title = isFinal
+        ? 'Revisao concluida!'
+        : '$count arquivos selecionados';
+    final subtitle = isFinal
+        ? '$count arquivos para apagar'
+        : 'Deseja apagar agora ou continuar?';
     final cancelLabel = isFinal ? 'Cancelar' : 'Continuar';
 
     return Dialog(
-      backgroundColor: const Color(0xFF1a1a2e),
+      backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -911,7 +994,7 @@ class _DeleteDialog extends StatelessWidget {
             Text(
               title,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -919,19 +1002,29 @@ class _DeleteDialog extends StatelessWidget {
             const SizedBox(height: 8),
             if (estimatedSize > 0)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: _successColor.withValues(alpha: 0.2),
+                  color: AppColors.success.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.storage, color: _successColor, size: 18),
+                    const Icon(
+                      Icons.storage,
+                      color: AppColors.success,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'Economize ~${MediaItem.formatSize(estimatedSize)}',
-                      style: const TextStyle(color: _successColor, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -939,7 +1032,7 @@ class _DeleteDialog extends StatelessWidget {
             if (!isFinal) const SizedBox(height: 8),
             Text(
               subtitle,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
@@ -949,10 +1042,12 @@ class _DeleteDialog extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                      foregroundColor: AppColors.textSecondary,
+                      side: BorderSide(color: AppColors.textSecondary),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: Text(cancelLabel),
                   ),
@@ -962,10 +1057,12 @@ class _DeleteDialog extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context, true),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _deleteColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.danger,
+                      foregroundColor: AppColors.surface,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: const Text('Apagar'),
                   ),

@@ -58,3 +58,12 @@ Future<Uint8List?> localThumbnailData(
   if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
   return asset.thumbnailDataWithSize(size, quality: 80);
 }
+
+Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
+  try {
+    if (!await asset.isLocallyAvailable(isOrigin: true)) return null;
+    return await asset.thumbnailDataWithSize(size, quality: 90);
+  } catch (_) {
+    return null;
+  }
+}

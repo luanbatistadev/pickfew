@@ -9,7 +9,7 @@ import '../theme/app_colors.dart';
 typedef ThumbnailLoader =
     Future<Uint8List?> Function(AssetEntity asset, int widthPx, int heightPx);
 
-Future<Uint8List?> _defaultLoader(
+Future<Uint8List?> localThumbnailLoader(
   AssetEntity asset,
   int widthPx,
   int heightPx,
@@ -97,7 +97,7 @@ Future<void> prefetchThumbnails(
   List<AssetEntity> assets,
   Size cellSize,
   double devicePixelRatio, {
-  ThumbnailLoader loader = _defaultLoader,
+  ThumbnailLoader loader = localThumbnailLoader,
 }) async {
   final widthPx = (cellSize.width * devicePixelRatio).round();
   final heightPx = (cellSize.height * devicePixelRatio).round();
@@ -111,7 +111,7 @@ class AssetThumbnail extends StatefulWidget {
     super.key,
     required this.asset,
     this.fit = BoxFit.cover,
-    this.loader = _defaultLoader,
+    this.loader = localThumbnailLoader,
   });
 
   final AssetEntity asset;

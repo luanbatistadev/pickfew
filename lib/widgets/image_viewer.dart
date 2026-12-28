@@ -1,14 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
+import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
-
-const _cardColor = Color(0xFF1a1a2e);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+import 'media_card.dart';
 
 class ImageViewer extends StatefulWidget {
   final List<MediaItem> items;
@@ -23,7 +20,7 @@ class ImageViewer extends StatefulWidget {
     required this.initialIndex,
     required this.selectedToDelete,
     required this.onToggleSelection,
-    this.accentColor = const Color(0xFF6C5CE7),
+    this.accentColor = AppColors.primary,
   });
 
   @override
@@ -58,23 +55,23 @@ class _ImageViewerState extends State<ImageViewer> {
     final isSelected = widget.selectedToDelete.contains(currentItem.asset.id);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
+          icon: const Icon(Icons.close, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           '${_currentIndex + 1} de ${widget.items.length}',
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppColors.textPrimary),
         ),
         actions: [
           IconButton(
             icon: Icon(
               isSelected ? Icons.check_circle : Icons.circle_outlined,
-              color: isSelected ? _deleteColor : Colors.white,
+              color: isSelected ? AppColors.danger : AppColors.textPrimary,
             ),
             onPressed: _handleToggleSelection,
           ),
@@ -129,7 +126,7 @@ class ViewerBottomBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
@@ -148,7 +145,7 @@ class ViewerBottomBar extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: index == currentIndex
                         ? accentColor
-                        : Colors.white.withValues(alpha: 0.3),
+                        : AppColors.separator,
                   ),
                 ),
               ),
@@ -161,19 +158,23 @@ class ViewerBottomBar extends StatelessWidget {
                     onPressed: isSelected ? null : onToggleSelection,
                     icon: Icon(
                       isSelected ? Icons.check : Icons.delete_outline,
-                      color: isSelected ? _successColor : _deleteColor,
+                      color: isSelected ? AppColors.success : AppColors.danger,
                     ),
                     label: Text(
                       isSelected ? 'Selecionada' : 'Marcar p/ apagar',
                       style: TextStyle(
-                        color: isSelected ? _successColor : _deleteColor,
+                        color: isSelected
+                            ? AppColors.success
+                            : AppColors.danger,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
-                        color: isSelected ? _successColor : _deleteColor,
+                        color: isSelected
+                            ? AppColors.success
+                            : AppColors.danger,
                       ),
-                      disabledForegroundColor: _successColor,
+                      disabledForegroundColor: AppColors.success,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -183,7 +184,7 @@ class ViewerBottomBar extends StatelessWidget {
                   OutlinedButton(
                     onPressed: onToggleSelection,
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white54),
+                      side: const BorderSide(color: AppColors.textSecondary),
                       padding: const EdgeInsets.symmetric(
                         vertical: 12,
                         horizontal: 16,
@@ -191,7 +192,7 @@ class ViewerBottomBar extends StatelessWidget {
                     ),
                     child: const Text(
                       'Desmarcar',
-                      style: TextStyle(color: Colors.white54),
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),
                 ],
@@ -211,7 +212,7 @@ class FullImagePage extends StatefulWidget {
   const FullImagePage({
     super.key,
     required this.item,
-    this.accentColor = const Color(0xFF6C5CE7),
+    this.accentColor = AppColors.primary,
   });
 
   @override
@@ -222,17 +223,22 @@ class _FullImagePageState extends State<FullImagePage> {
   Uint8List? _imageData;
   bool _loading = true;
 
+  bool _started = false;
+
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     _loadImage();
   }
 
   Future<void> _loadImage() async {
     try {
-      final data = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(1200, 1200), quality: 90)
-          .timeout(const Duration(seconds: 10), onTimeout: () => null);
+      final data = await loadCardThumbnail(
+        context,
+        widget.item.asset,
+      ).timeout(const Duration(seconds: 10), onTimeout: () => null);
       if (mounted && data != null) {
         setState(() {
           _imageData = data;
@@ -252,11 +258,7 @@ class _FullImagePageState extends State<FullImagePage> {
 
     if (_imageData == null) {
       return Center(
-        child: Icon(
-          Icons.broken_image,
-          size: 64,
-          color: Colors.white.withValues(alpha: 0.3),
-        ),
+        child: Icon(Icons.broken_image, size: 64, color: AppColors.separator),
       );
     }
 

@@ -7,6 +7,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/media_item.dart';
+import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
 import 'media_card.dart';
 
@@ -158,18 +159,22 @@ class LivePhotoPreviewState extends State<LivePhotoPreview> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
+              color: AppColors.textPrimary.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.motion_photos_on, color: Colors.white, size: 14),
+                Icon(
+                  Icons.motion_photos_on,
+                  color: AppColors.surface,
+                  size: 14,
+                ),
                 SizedBox(width: 4),
                 Text(
                   'LIVE',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.5,
@@ -190,7 +195,7 @@ class LivePhotoPreviewState extends State<LivePhotoPreview> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.7),
+                  color: AppColors.textPrimary.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
@@ -207,7 +212,7 @@ class LivePhotoPreviewState extends State<LivePhotoPreview> {
                     const SizedBox(width: 10),
                     const Icon(
                       Icons.cloud_download,
-                      color: Colors.white,
+                      color: AppColors.surface,
                       size: 16,
                     ),
                   ],

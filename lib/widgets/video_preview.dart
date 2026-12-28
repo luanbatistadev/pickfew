@@ -6,6 +6,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/media_item.dart';
+import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
 import 'media_card.dart';
 
@@ -83,12 +84,7 @@ class VideoPreviewState extends State<VideoPreview> {
 
   Future<void> _loadThumbnail() async {
     try {
-      final thumbSize = ThumbnailCache.deviceThumbnailSize;
-      final thumb = await widget.mediaItem.asset.thumbnailDataWithSize(
-        ThumbnailSize(thumbSize, thumbSize),
-        quality: 90,
-        format: ThumbnailFormat.jpeg,
-      );
+      final thumb = await loadCardThumbnail(context, widget.mediaItem.asset);
       if (!_disposed && mounted) {
         _thumbnailNotifier.value = thumb;
       }
@@ -116,7 +112,9 @@ class VideoPreviewState extends State<VideoPreview> {
         progressHandler = null;
       }
 
-      final file = await widget.mediaItem.asset.loadFile(progressHandler: progressHandler);
+      final file = await widget.mediaItem.asset.loadFile(
+        progressHandler: progressHandler,
+      );
 
       _cancelDownload();
       if (_disposed || !mounted) return;
@@ -179,7 +177,10 @@ class VideoPreviewState extends State<VideoPreview> {
       fit: StackFit.expand,
       children: [
         ListenableBuilder(
-          listenable: Listenable.merge([_thumbnailNotifier, _isInitializedNotifier]),
+          listenable: Listenable.merge([
+            _thumbnailNotifier,
+            _isInitializedNotifier,
+          ]),
           builder: (context, _) {
             if (_isInitializedNotifier.value && _controller != null) {
               return FittedBox(
@@ -193,7 +194,8 @@ class VideoPreviewState extends State<VideoPreview> {
             }
             if (_thumbnailNotifier.value != null) {
               final physicalWidth =
-                  (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+                  (MediaQuery.sizeOf(context).width *
+                          MediaQuery.devicePixelRatioOf(context))
                       .toInt();
               return Image.memory(
                 _thumbnailNotifier.value!,
@@ -210,7 +212,10 @@ class VideoPreviewState extends State<VideoPreview> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Colors.black.withValues(alpha: 0.3)],
+              colors: [
+                Colors.transparent,
+                AppColors.textPrimary.withValues(alpha: 0.3),
+              ],
             ),
           ),
         ),
@@ -233,15 +238,15 @@ class VideoPreviewState extends State<VideoPreview> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
+                        color: AppColors.textPrimary.withValues(alpha: 0.6),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
+                        border: Border.all(color: AppColors.surface, width: 2),
                       ),
                       child: ValueListenableBuilder<bool>(
                         valueListenable: _isPlayingNotifier,
                         builder: (context, isPlaying, _) => Icon(
                           isPlaying ? Icons.pause : Icons.play_arrow,
-                          color: Colors.white,
+                          color: AppColors.surface,
                           size: 40,
                         ),
                       ),
@@ -258,18 +263,18 @@ class VideoPreviewState extends State<VideoPreview> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.7),
+              color: AppColors.textPrimary.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.videocam, color: Colors.white, size: 16),
+                const Icon(Icons.videocam, color: AppColors.surface, size: 16),
                 const SizedBox(width: 4),
                 Text(
                   widget.mediaItem.formattedDuration,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -292,9 +297,9 @@ class VideoPreviewState extends State<VideoPreview> {
                 _controller!,
                 allowScrubbing: true,
                 colors: const VideoProgressColors(
-                  playedColor: Colors.white,
-                  bufferedColor: Colors.white54,
-                  backgroundColor: Colors.white24,
+                  playedColor: AppColors.surface,
+                  bufferedColor: AppColors.surface,
+                  backgroundColor: AppColors.surface,
                 ),
               ),
             );
@@ -316,9 +321,9 @@ class _ICloudDownloadIndicator extends StatelessWidget {
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
+        color: AppColors.textPrimary.withValues(alpha: 0.6),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: AppColors.surface, width: 2),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -326,9 +331,12 @@ class _ICloudDownloadIndicator extends StatelessWidget {
           SizedBox(
             width: 50,
             height: 50,
-            child: GradientProgressIndicator(value: progress > 0 ? progress : null, strokeWidth: 3),
+            child: GradientProgressIndicator(
+              value: progress > 0 ? progress : null,
+              strokeWidth: 3,
+            ),
           ),
-          const Icon(Icons.cloud_download, color: Colors.white, size: 22),
+          const Icon(Icons.cloud_download, color: AppColors.surface, size: 22),
         ],
       ),
     );
