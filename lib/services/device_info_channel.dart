@@ -54,8 +54,19 @@ class DeviceInfoChannel {
   Future<ThermalLevel> thermalLevel() async =>
       _parseThermal(await _invoke<String>('thermalLevel'));
 
-  Stream<ThermalLevel> thermalChanges() =>
-      _thermalEvents.receiveBroadcastStream().map(_parseThermal);
+  Stream<ThermalLevel> thermalChanges() async* {
+    if (await _invoke<String>('thermalLevel') == null) {
+      yield ThermalLevel.nominal;
+      return;
+    }
+    try {
+      await for (final value in _thermalEvents.receiveBroadcastStream()) {
+        yield _parseThermal(value);
+      }
+    } on PlatformException {
+      yield ThermalLevel.nominal;
+    }
+  }
 
   ThermalLevel _parseThermal(Object? value) => ThermalLevel.values.firstWhere(
         (level) => level.name == value,

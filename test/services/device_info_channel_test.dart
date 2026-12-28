@@ -71,6 +71,7 @@ void main() {
   });
 
   test('thermalChanges maps events from the event channel', () async {
+    mockMethods((_) => 'nominal');
     messenger.setMockStreamHandler(
       const EventChannel('pickfew/device/thermal'),
       MockStreamHandler.inline(
@@ -86,5 +87,34 @@ void main() {
       await deviceInfo.thermalChanges().toList(),
       [ThermalLevel.fair, ThermalLevel.critical],
     );
+  });
+
+  test('thermalChanges emits nominal and ends on platform error', () async {
+    mockMethods((_) => 'nominal');
+    messenger.setMockStreamHandler(
+      const EventChannel('pickfew/device/thermal'),
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          sink.success('serious');
+          sink.error(code: 'boom');
+          sink.success('critical');
+        },
+      ),
+    );
+
+    expect(
+      await deviceInfo.thermalChanges().toList(),
+      [ThermalLevel.serious, ThermalLevel.nominal],
+    );
+  });
+
+  test('thermalChanges emits nominal and ends without a native side',
+      () async {
+    messenger.setMockStreamHandler(
+      const EventChannel('pickfew/device/thermal'),
+      null,
+    );
+
+    expect(await deviceInfo.thermalChanges().toList(), [ThermalLevel.nominal]);
   });
 }

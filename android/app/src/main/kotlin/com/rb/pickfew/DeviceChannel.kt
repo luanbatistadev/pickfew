@@ -22,9 +22,21 @@ class DeviceChannel(private val context: Context) :
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
 
+    private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
+
     fun register(messenger: BinaryMessenger) {
-        MethodChannel(messenger, "pickfew/device").setMethodCallHandler(this)
-        EventChannel(messenger, "pickfew/device/thermal").setStreamHandler(this)
+        methodChannel = MethodChannel(messenger, "pickfew/device").also { it.setMethodCallHandler(this) }
+        eventChannel = EventChannel(messenger, "pickfew/device/thermal").also { it.setStreamHandler(this) }
+    }
+
+    fun dispose() {
+        methodChannel?.setMethodCallHandler(null)
+        eventChannel?.setStreamHandler(null)
+        methodChannel = null
+        eventChannel = null
+        onCancel(null)
+        executor.shutdownNow()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {

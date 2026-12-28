@@ -2,16 +2,17 @@ import Flutter
 import Photos
 import UIKit
 
-final class DeviceChannel: NSObject, FlutterPlugin, FlutterStreamHandler {
+final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let workQueue = DispatchQueue(label: "pickfew.device", qos: .utility)
   private var thermalObserver: NSObjectProtocol?
 
-  static func register(with registrar: FlutterPluginRegistrar) {
-    let instance = DeviceChannel()
-    let methods = FlutterMethodChannel(name: "pickfew/device", binaryMessenger: registrar.messenger())
-    registrar.addMethodCallDelegate(instance, channel: methods)
-    let events = FlutterEventChannel(name: "pickfew/device/thermal", binaryMessenger: registrar.messenger())
-    events.setStreamHandler(instance)
+  func register(with messenger: FlutterBinaryMessenger) {
+    let methods = FlutterMethodChannel(name: "pickfew/device", binaryMessenger: messenger)
+    methods.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+    let events = FlutterEventChannel(name: "pickfew/device/thermal", binaryMessenger: messenger)
+    events.setStreamHandler(self)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -103,15 +104,28 @@ final class DeviceChannel: NSObject, FlutterPlugin, FlutterStreamHandler {
 
   private static func localSize(of asset: PHAsset) -> Int64? {
     let resources = PHAssetResource.assetResources(for: asset)
-    let edited = resources.first { $0.type == .fullSizePhoto || $0.type == .fullSizeVideo }
-    guard let primary = edited ?? resources.first(where: { $0.type == .photo || $0.type == .video }) else {
+    let types = Set(resources.map(\.type))
+    let primary = pick(types, edited: [.fullSizePhoto, .fullSizeVideo], original: [.photo, .video])
+    guard let primary, let primarySize = localSize(of: resources, type: primary) else {
       return nil
     }
-    if isMarkedNotLocal(primary) {
-      return nil
-    }
-    guard primary.responds(to: NSSelectorFromString("fileSize")),
-          let size = primary.value(forKey: "fileSize") as? NSNumber
+    let paired = pick(types, edited: [.fullSizePairedVideo], original: [.pairedVideo])
+    let pairedSize = paired.flatMap { localSize(of: resources, type: $0) } ?? 0
+    return primarySize + pairedSize
+  }
+
+  private static func pick(
+    _ types: Set<PHAssetResourceType>,
+    edited: [PHAssetResourceType],
+    original: [PHAssetResourceType]
+  ) -> PHAssetResourceType? {
+    edited.first(where: types.contains) ?? original.first(where: types.contains)
+  }
+
+  private static func localSize(of resources: [PHAssetResource], type: PHAssetResourceType) -> Int64? {
+    guard let resource = resources.first(where: { $0.type == type }), !isMarkedNotLocal(resource),
+          resource.responds(to: NSSelectorFromString("fileSize")),
+          let size = resource.value(forKey: "fileSize") as? NSNumber
     else {
       return nil
     }
