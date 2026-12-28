@@ -1,0 +1,52 @@
+{
+  "@@locale": "en",
+  "appTitle": "Pickfew",
+  "duplicatesTitle": "Duplicate photos",
+  "deleteSelected": "Delete ({count})",
+  "@deleteSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanError": "Could not scan your photos",
+  "retry": "Try again",
+  "emptyTitle": "No duplicates found",
+  "emptySubtitle": "Your photos are organized.",
+  "deleting": "Deleting files",
+  "deletedSnack": "{count, plural, =1{1 file deleted} other{{count} files deleted}}",
+  "@deletedSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedFilesLabel": "selected files",
+  "summaryGroups": "groups",
+  "summaryDuplicates": "duplicates",
+  "summaryPhotos": "photos",
+  "phaseLoading": "Loading photos",
+  "phaseGrouping": "Grouping by time",
+  "phaseHashing": "Comparing images",
+  "groupPhotoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@groupPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupSelectedCount": "{count} selected",
+  "@groupSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keep": "Keep",
+  "deleteCopies": "Delete copies",
+  "copyLabel": "Copy"
+}

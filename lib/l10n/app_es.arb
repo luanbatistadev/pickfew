@@ -1,0 +1,52 @@
+{
+  "@@locale": "es",
+  "appTitle": "Pickfew",
+  "duplicatesTitle": "Fotos duplicadas",
+  "deleteSelected": "Borrar ({count})",
+  "@deleteSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanError": "Error al analizar las fotos",
+  "retry": "Intentar de nuevo",
+  "emptyTitle": "No se encontraron duplicadas",
+  "emptySubtitle": "Tus fotos están organizadas.",
+  "deleting": "Borrando archivos",
+  "deletedSnack": "{count, plural, =1{1 archivo borrado} other{{count} archivos borrados}}",
+  "@deletedSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedFilesLabel": "archivos seleccionados",
+  "summaryGroups": "grupos",
+  "summaryDuplicates": "duplicadas",
+  "summaryPhotos": "fotos",
+  "phaseLoading": "Cargando fotos",
+  "phaseGrouping": "Agrupando por hora",
+  "phaseHashing": "Comparando imágenes",
+  "groupPhotoCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
+  "@groupPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupSelectedCount": "{count, plural, =1{1 seleccionada} other{{count} seleccionadas}}",
+  "@groupSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keep": "Conservar",
+  "deleteCopies": "Borrar copias",
+  "copyLabel": "Copia"
+}
