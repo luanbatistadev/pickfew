@@ -35,27 +35,28 @@ class NotificationService {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       ),
     );
 
     await _notifications.initialize(settings: settings);
-    await _requestPermissions();
     _initialized = true;
   }
 
-  Future<void> _requestPermissions() async {
-    await _notifications
+  Future<bool> requestPermission() async {
+    final android = await _notifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.requestNotificationsPermission();
 
-    await _notifications
+    final ios = await _notifications
         .resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin>()
         ?.requestPermissions(alert: true, badge: true, sound: true);
+
+    return (android ?? ios) ?? false;
   }
 
   Future<void> showCleanupAnalysis({
