@@ -44,7 +44,42 @@ class ThumbnailMemoryCache {
     if (_entries.length > maxEntries) _entries.remove(_entries.keys.first);
   }
 
-  void clear() => _entries.clear();
+  final _inFlight = <String, Future<Uint8List?>>{};
+
+  Future<Uint8List?> load(
+    AssetEntity asset,
+    int widthPx,
+    int heightPx,
+    ThumbnailLoader loader,
+  ) {
+    final key = keyFor(asset.id, widthPx, heightPx);
+    final cached = get(key);
+    if (cached != null) return Future.value(cached);
+    return _inFlight[key] ??= _fetch(key, asset, widthPx, heightPx, loader);
+  }
+
+  Future<Uint8List?> _fetch(
+    String key,
+    AssetEntity asset,
+    int widthPx,
+    int heightPx,
+    ThumbnailLoader loader,
+  ) async {
+    try {
+      final data = await loader(asset, widthPx, heightPx);
+      if (data != null) put(key, data);
+      return data;
+    } catch (_) {
+      return null;
+    } finally {
+      _inFlight.remove(key);
+    }
+  }
+
+  void clear() {
+    _entries.clear();
+    _inFlight.clear();
+  }
 }
 
 Future<void> prefetchThumbnails(
@@ -55,12 +90,8 @@ Future<void> prefetchThumbnails(
 }) async {
   final widthPx = (cellSize.width * devicePixelRatio).round();
   final heightPx = (cellSize.height * devicePixelRatio).round();
-  final cache = ThumbnailMemoryCache.instance;
   for (final asset in assets) {
-    final key = ThumbnailMemoryCache.keyFor(asset.id, widthPx, heightPx);
-    if (cache.get(key) != null) continue;
-    final data = await loader(asset, widthPx, heightPx);
-    if (data != null) cache.put(key, data);
+    await ThumbnailMemoryCache.instance.load(asset, widthPx, heightPx, loader);
   }
 }
 
@@ -95,15 +126,16 @@ class _AssetThumbnailState extends State<AssetThumbnail> {
       _visible = true;
       return;
     }
-    widget.loader(widget.asset, widthPx, heightPx).then((data) {
-      if (data == null) return;
-      ThumbnailMemoryCache.instance.put(key, data);
-      if (!mounted || _key != key) return;
-      setState(() => _data = data);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _key == key) setState(() => _visible = true);
-      });
-    });
+    ThumbnailMemoryCache.instance
+        .load(widget.asset, widthPx, heightPx, widget.loader)
+        .then((data) {
+          if (data == null) return;
+          if (!mounted || _key != key) return;
+          setState(() => _data = data);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _key == key) setState(() => _visible = true);
+          });
+        });
   }
 
   @override

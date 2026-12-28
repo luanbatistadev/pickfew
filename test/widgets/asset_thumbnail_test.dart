@@ -172,4 +172,51 @@ void main() {
     await tester.pump();
     expect(calls, 1);
   });
+
+  testWidgets('a throwing loader keeps the placeholder', (tester) async {
+    final asset = AssetEntity(id: 'a6', typeInt: 1, width: 10, height: 10);
+    await tester.pumpWidget(
+      _host(asset, (a, w, h) async => throw StateError('x')),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Image), findsNothing);
+  });
+
+  test('prefetch continues past a throwing asset', () async {
+    final bad = AssetEntity(id: 'b1', typeInt: 1, width: 10, height: 10);
+    final good = AssetEntity(id: 'b2', typeInt: 1, width: 10, height: 10);
+    await prefetchThumbnails(
+      [bad, good],
+      const Size(10, 10),
+      2,
+      loader: (a, w, h) async => a.id == 'b1' ? throw StateError('x') : _png,
+    );
+    expect(ThumbnailMemoryCache.instance.get('b2@20x20'), isNotNull);
+    expect(ThumbnailMemoryCache.instance.get('b1@20x20'), isNull);
+  });
+
+  testWidgets('widget and prefetch share one in-flight load', (tester) async {
+    var calls = 0;
+    final asset = AssetEntity(id: 'c1', typeInt: 1, width: 10, height: 10);
+    Future<Uint8List?> loader(AssetEntity a, int w, int h) async {
+      calls++;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return _png;
+    }
+
+    final prefetch = prefetchThumbnails(
+      [asset],
+      const Size(120, 120),
+      3,
+      loader: loader,
+    );
+    await tester.pumpWidget(_host(asset, loader));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    await prefetch;
+    await tester.pump();
+    expect(calls, 1);
+  });
 }
