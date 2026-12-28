@@ -47,11 +47,14 @@ class DevicePhotoSource implements PhotoSource {
   Future<Uint8List?> verificationThumbnail(AssetEntity asset) =>
       _localThumbnail(asset, _verificationSize);
 
-  Future<Uint8List?> _localThumbnail(
-    AssetEntity asset,
-    ThumbnailSize size,
-  ) async {
-    if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
-    return asset.thumbnailDataWithSize(size, quality: 80);
-  }
+  Future<Uint8List?> _localThumbnail(AssetEntity asset, ThumbnailSize size) =>
+      localThumbnailData(asset, size);
+}
+
+Future<Uint8List?> localThumbnailData(
+  AssetEntity asset,
+  ThumbnailSize size,
+) async {
+  if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
+  return asset.thumbnailDataWithSize(size, quality: 80);
 }

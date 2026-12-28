@@ -1,0 +1,153 @@
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:photo_manager/photo_manager.dart';
+
+import '../services/photo_source.dart';
+import '../theme/app_colors.dart';
+
+typedef ThumbnailLoader =
+    Future<Uint8List?> Function(AssetEntity asset, int widthPx, int heightPx);
+
+Future<Uint8List?> _defaultLoader(
+  AssetEntity asset,
+  int widthPx,
+  int heightPx,
+) async {
+  try {
+    return await localThumbnailData(asset, ThumbnailSize(widthPx, heightPx));
+  } catch (_) {
+    return null;
+  }
+}
+
+class ThumbnailMemoryCache {
+  ThumbnailMemoryCache._();
+
+  static final instance = ThumbnailMemoryCache._();
+  static const maxEntries = 300;
+
+  final _entries = LinkedHashMap<String, Uint8List>();
+
+  static String keyFor(String id, int widthPx, int heightPx) =>
+      '$id@${widthPx}x$heightPx';
+
+  Uint8List? get(String key) {
+    final data = _entries.remove(key);
+    if (data != null) _entries[key] = data;
+    return data;
+  }
+
+  void put(String key, Uint8List data) {
+    _entries.remove(key);
+    _entries[key] = data;
+    if (_entries.length > maxEntries) _entries.remove(_entries.keys.first);
+  }
+
+  void clear() => _entries.clear();
+}
+
+Future<void> prefetchThumbnails(
+  List<AssetEntity> assets,
+  Size cellSize,
+  double devicePixelRatio, {
+  ThumbnailLoader loader = _defaultLoader,
+}) async {
+  final widthPx = (cellSize.width * devicePixelRatio).round();
+  final heightPx = (cellSize.height * devicePixelRatio).round();
+  final cache = ThumbnailMemoryCache.instance;
+  for (final asset in assets) {
+    final key = ThumbnailMemoryCache.keyFor(asset.id, widthPx, heightPx);
+    if (cache.get(key) != null) continue;
+    final data = await loader(asset, widthPx, heightPx);
+    if (data != null) cache.put(key, data);
+  }
+}
+
+class AssetThumbnail extends StatefulWidget {
+  const AssetThumbnail({
+    super.key,
+    required this.asset,
+    this.fit = BoxFit.cover,
+    this.loader = _defaultLoader,
+  });
+
+  final AssetEntity asset;
+  final BoxFit fit;
+  final ThumbnailLoader loader;
+
+  @override
+  State<AssetThumbnail> createState() => _AssetThumbnailState();
+}
+
+class _AssetThumbnailState extends State<AssetThumbnail> {
+  String? _key;
+  Uint8List? _data;
+  bool _visible = false;
+
+  void _resolve(int widthPx, int heightPx) {
+    final key = ThumbnailMemoryCache.keyFor(widget.asset.id, widthPx, heightPx);
+    if (key == _key) return;
+    _key = key;
+    final cached = ThumbnailMemoryCache.instance.get(key);
+    if (cached != null) {
+      _data = cached;
+      _visible = true;
+      return;
+    }
+    widget.loader(widget.asset, widthPx, heightPx).then((data) {
+      if (data == null) return;
+      ThumbnailMemoryCache.instance.put(key, data);
+      if (!mounted || _key != key) return;
+      setState(() => _data = data);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _key == key) setState(() => _visible = true);
+      });
+    });
+  }
+
+  @override
+  void didUpdateWidget(AssetThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset.id != widget.asset.id) {
+      _key = null;
+      _data = null;
+      _visible = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final widthPx = (constraints.maxWidth * dpr).round();
+        final heightPx = (constraints.maxHeight * dpr).round();
+        if (widthPx > 0 &&
+            heightPx > 0 &&
+            constraints.hasBoundedWidth &&
+            constraints.hasBoundedHeight) {
+          _resolve(widthPx, heightPx);
+        }
+        final data = _data;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: AppColors.placeholder),
+            if (data != null)
+              AnimatedOpacity(
+                opacity: _visible ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: Image.memory(
+                  data,
+                  fit: widget.fit,
+                  gaplessPlayback: true,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
