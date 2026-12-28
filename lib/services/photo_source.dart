@@ -6,11 +6,12 @@ abstract class PhotoSource {
   Future<int> count();
   Future<List<AssetEntity>> range(int start, int end);
   Future<Uint8List?> localThumbnail(AssetEntity asset);
-  Future<int> localFileSize(AssetEntity asset);
+  Future<Uint8List?> verificationThumbnail(AssetEntity asset);
 }
 
 class DevicePhotoSource implements PhotoSource {
   static const _thumbnailSize = ThumbnailSize.square(64);
+  static const _verificationSize = ThumbnailSize.square(256);
 
   AssetPathEntity? _album;
 
@@ -39,16 +40,18 @@ class DevicePhotoSource implements PhotoSource {
   }
 
   @override
-  Future<Uint8List?> localThumbnail(AssetEntity asset) async {
-    if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
-    return asset.thumbnailDataWithSize(_thumbnailSize, quality: 80);
-  }
+  Future<Uint8List?> localThumbnail(AssetEntity asset) =>
+      _localThumbnail(asset, _thumbnailSize);
 
   @override
-  Future<int> localFileSize(AssetEntity asset) async {
-    if (!await asset.isLocallyAvailable()) return 0;
-    final file = await asset.file;
-    if (file == null) return 0;
-    return file.length();
+  Future<Uint8List?> verificationThumbnail(AssetEntity asset) =>
+      _localThumbnail(asset, _verificationSize);
+
+  Future<Uint8List?> _localThumbnail(
+    AssetEntity asset,
+    ThumbnailSize size,
+  ) async {
+    if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
+    return asset.thumbnailDataWithSize(size, quality: 80);
   }
 }

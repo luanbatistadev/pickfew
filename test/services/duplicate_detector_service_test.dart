@@ -46,10 +46,17 @@ AssetEntity asset(
 class FakePhotoSource implements PhotoSource {
   final List<AssetEntity> assets;
   final Map<String, Uint8List?> thumbnails;
-  final Map<String, int> sizes;
+  final Map<String, Uint8List?> verificationThumbnails;
+  final Set<String> failing;
   final List<String> thumbnailCalls = [];
+  final List<String> verificationCalls = [];
 
-  FakePhotoSource(this.assets, this.thumbnails, {this.sizes = const {}});
+  FakePhotoSource(
+    this.assets,
+    this.thumbnails, {
+    Map<String, Uint8List?>? verificationThumbnails,
+    this.failing = const {},
+  }) : verificationThumbnails = verificationThumbnails ?? thumbnails;
 
   @override
   Future<int> count() async => assets.length;
@@ -61,12 +68,22 @@ class FakePhotoSource implements PhotoSource {
   @override
   Future<Uint8List?> localThumbnail(AssetEntity asset) async {
     thumbnailCalls.add(asset.id);
+    if (failing.contains(asset.id)) throw StateError('broken ${asset.id}');
     return thumbnails[asset.id];
   }
 
   @override
-  Future<int> localFileSize(AssetEntity asset) async => sizes[asset.id] ?? 0;
+  Future<Uint8List?> verificationThumbnail(AssetEntity asset) async {
+    verificationCalls.add(asset.id);
+    if (failing.contains('verify:${asset.id}')) {
+      throw StateError('broken ${asset.id}');
+    }
+    return verificationThumbnails[asset.id];
+  }
 }
+
+List<DuplicateGroup> groupsOf(List<DuplicateScanProgress> events) =>
+    events.map((e) => e.newGroup).whereType<DuplicateGroup>().toList();
 
 Future<List<DuplicateScanProgress>> scan(DuplicateDetectorService service) {
   return service.detectDuplicatesStream().toList();
@@ -148,20 +165,84 @@ void main() {
     expect(source.thumbnailCalls, ['a']);
   });
 
-  test('keeper is first and total size sums local sizes', () async {
+  test('keeper is first and no size is read', () async {
     final source = FakePhotoSource(
       [asset('a'), asset('b', width: 200, height: 200)],
       {'a': noisePng(1), 'b': noisePng(1)},
-      sizes: {'a': 10, 'b': 30},
     );
 
     final events = await scan(
       DuplicateDetectorService(source: source, cache: cache),
     );
 
-    final group = events.firstWhere((e) => e.newGroup != null).newGroup!;
+    final group = groupsOf(events).single;
     expect(group.items.first.asset.id, 'b');
-    expect(group.totalSize, 40);
+    expect(group.totalSize, 0);
+  });
+
+  test(
+    'verification drops a candidate whose larger thumbnail differs',
+    () async {
+      final source = FakePhotoSource(
+        [asset('a'), asset('b'), asset('c'), asset('d')],
+        {
+          'a': noisePng(1),
+          'b': noisePng(1),
+          'c': noisePng(1),
+          'd': noisePng(2),
+        },
+        verificationThumbnails: {
+          'a': noisePng(3),
+          'b': noisePng(3),
+          'c': noisePng(4),
+        },
+      );
+
+      final events = await scan(
+        DuplicateDetectorService(source: source, cache: cache),
+      );
+
+      expect(groupsOf(events).single.items.map((i) => i.asset.id).toSet(), {
+        'a',
+        'b',
+      });
+      expect(source.verificationCalls.toSet(), {'a', 'b', 'c'});
+    },
+  );
+
+  test('a failing asset is skipped and the scan completes', () async {
+    final source = FakePhotoSource(
+      [asset('a'), asset('b'), asset('c'), asset('d')],
+      {
+        'a': noisePng(1),
+        'b': noisePng(1),
+        'c': noisePng(1),
+        'd': noisePng(1),
+      },
+      failing: {'b', 'verify:c'},
+    );
+
+    final events = await scan(
+      DuplicateDetectorService(source: source, cache: cache),
+    );
+
+    expect(events.last.isComplete, isTrue);
+    expect(events.last.error, isNull);
+    expect(groupsOf(events).single.items.map((i) => i.asset.id).toSet(), {
+      'a',
+      'd',
+    });
+  });
+
+  test('suggested deletions never include favorites', () {
+    final group = DuplicateGroup(
+      items: [
+        MediaItem.fromAsset(asset('keeper', favorite: true)),
+        MediaItem.fromAsset(asset('fav', favorite: true)),
+        MediaItem.fromAsset(asset('copy')),
+      ],
+    );
+    expect(group.suggestedDeletions, ['copy']);
   });
 
   test('chooseKeeper prefers favorite over resolution', () {
@@ -180,12 +261,12 @@ void main() {
     expect(chooseKeeper(items).asset.id, 'big');
   });
 
-  test('chooseKeeper uses size only as last tie-break', () {
+  test('chooseKeeper keeps the first on a tie', () {
     final items = [
       MediaItem.fromAsset(asset('x')),
       MediaItem.fromAsset(asset('y')),
     ];
-    expect(chooseKeeper(items, sizes: {'x': 1, 'y': 5}).asset.id, 'y');
+    expect(chooseKeeper(items).asset.id, 'x');
   });
 
   test('second scan reads hashes from the cache', () async {

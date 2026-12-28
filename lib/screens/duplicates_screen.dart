@@ -111,11 +111,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   }
 
   void _selectAllExceptFirst(DuplicateGroup group) {
-    setState(() {
-      for (var i = 1; i < group.items.length; i++) {
-        _selectedToDelete.add(group.items[i].asset.id);
-      }
-    });
+    setState(() => _selectedToDelete.addAll(group.suggestedDeletions));
   }
 
   Future<void> _keepGroup(DuplicateGroup group) async {
@@ -181,9 +177,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
             .where((item) => !_selectedToDelete.contains(item.asset.id))
             .toList();
         if (remainingItems.length > 1) {
-          updatedGroups.add(
-            DuplicateGroup(items: remainingItems, totalSize: 0),
-          );
+          updatedGroups.add(DuplicateGroup(items: remainingItems));
         }
       }
       _groups = updatedGroups;

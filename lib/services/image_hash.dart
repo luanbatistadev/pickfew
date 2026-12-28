@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -11,6 +12,8 @@ const _maxBucketSize = 2000;
 const _flatHashMaxBits = 2;
 const _hashBits = 64;
 const _maxAspectRatioDifference = 0.01;
+const _gridSize = 16;
+const maxCellLuminanceDifference = 6.0;
 
 class HashedPhoto {
   final String id;
@@ -115,28 +118,83 @@ List<List<String>> groupDuplicates(
     componentsByRoot.putIfAbsent(find(index), () => []).add(index);
   }
 
-  final groups = <List<int>>[];
-  for (final component in componentsByRoot.values) {
-    if (component.length < 2) continue;
-    var remaining = component;
-    while (remaining.length > 1) {
-      final anchor = photos[remaining.first];
-      final group = [remaining.first];
-      final others = <int>[];
-      for (final index in remaining.skip(1)) {
-        if (_isDuplicate(anchor, photos[index], maxDistance)) {
-          group.add(index);
-        } else {
-          others.add(index);
-        }
-      }
-      if (group.length > 1) groups.add(group);
-      remaining = others;
-    }
-  }
+  final groups = <List<int>>[
+    for (final component in componentsByRoot.values)
+      if (component.length > 1)
+        ...splitIntoCliques(
+          component,
+          (a, b) => _isDuplicate(photos[a], photos[b], maxDistance),
+        ),
+  ];
   groups.sort((a, b) => a.first.compareTo(b.first));
   return [
     for (final group in groups) [for (final index in group) photos[index].id],
+  ];
+}
+
+List<List<T>> splitIntoCliques<T>(
+  List<T> items,
+  bool Function(T a, T b) matches,
+) {
+  final cliques = <List<T>>[];
+  var remaining = items;
+  while (remaining.length > 1) {
+    final clique = [remaining.first];
+    final others = <T>[];
+    for (final item in remaining.skip(1)) {
+      if (clique.every((member) => matches(member, item))) {
+        clique.add(item);
+      } else {
+        others.add(item);
+      }
+    }
+    if (clique.length > 1) cliques.add(clique);
+    remaining = others;
+  }
+  return cliques;
+}
+
+List<double> luminanceGrid(img.Image image) {
+  final small = img.copyResize(
+    image,
+    width: _gridSize,
+    height: _gridSize,
+    interpolation: img.Interpolation.average,
+  );
+  return [
+    for (var y = 0; y < _gridSize; y++)
+      for (var x = 0; x < _gridSize; x++)
+        small.getPixel(x, y).luminance.toDouble(),
+  ];
+}
+
+bool gridsMatch(List<double> a, List<double> b) {
+  for (var i = 0; i < a.length; i++) {
+    if ((a[i] - b[i]).abs() > maxCellLuminanceDifference) return false;
+  }
+  return true;
+}
+
+bool looksIdentical(img.Image a, img.Image b) {
+  return gridsMatch(luminanceGrid(a), luminanceGrid(b));
+}
+
+List<List<String>> verifyGroups(
+  ({List<List<String>> groups, Map<String, Uint8List> thumbnails}) input,
+) {
+  final grids = <String, List<double>>{};
+  for (final entry in input.thumbnails.entries) {
+    try {
+      final image = img.decodeImage(entry.value);
+      if (image != null) grids[entry.key] = luminanceGrid(image);
+    } catch (_) {}
+  }
+  return [
+    for (final group in input.groups)
+      ...splitIntoCliques(
+        group.where(grids.containsKey).toList(),
+        (a, b) => gridsMatch(grids[a]!, grids[b]!),
+      ),
   ];
 }
 
@@ -154,5 +212,6 @@ bool _similarAspectRatio(HashedPhoto a, HashedPhoto b) {
   if (a.height == 0 || b.height == 0) return false;
   final ratioA = a.width / a.height;
   final ratioB = b.width / b.height;
-  return (ratioA - ratioB).abs() / ratioA < _maxAspectRatioDifference;
+  return (ratioA - ratioB).abs() / max(ratioA, ratioB) <
+      _maxAspectRatioDifference;
 }
