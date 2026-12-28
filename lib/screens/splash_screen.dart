@@ -16,11 +16,26 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final Animation<double> _bloom;
+  late final Animation<double> _backCards;
+  late final Animation<double> _word;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+    _bloom = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 500 / 1100, curve: Curves.easeInOutCubic),
+    );
+    _backCards = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(400 / 1100, 750 / 1100, curve: Curves.easeOutBack),
+    );
+    _word = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(800 / 1100, 1.0, curve: Curves.easeOut),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -42,19 +57,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final bloomDiameter = 2 * math.sqrt(size.width * size.width + size.height * size.height);
-    final bloom = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 500 / 1100, curve: Curves.easeInOutCubic),
-    );
-    final backCards = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(400 / 1100, 750 / 1100, curve: Curves.easeOutBack),
-    );
-    final word = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(800 / 1100, 1.0, curve: Curves.easeOut),
-    );
-
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: Stack(
@@ -62,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           Align(
             alignment: const Alignment(0, -0.16),
             child: ScaleTransition(
-              scale: bloom,
+              scale: _bloom,
               child: Container(
                 width: bloomDiameter,
                 height: bloomDiameter,
@@ -84,14 +86,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               height: 120,
               child: Stack(
                 children: [
-                  SplashCard(left: 25.2, top: 36, opacity: 0.35, scale: backCards),
-                  SplashCard(left: 32.4, top: 30, opacity: 0.6, scale: backCards),
+                  SplashCard(left: 25.2, top: 36, opacity: 0.35, scale: _backCards),
+                  SplashCard(left: 32.4, top: 30, opacity: 0.6, scale: _backCards),
                   SplashCard(
                     left: 44.4,
                     top: 24,
                     opacity: 1,
-                    scale: backCards,
-                    rotation: Tween(begin: -30 / 360, end: 12 / 360).animate(backCards),
+                    scale: _backCards,
+                    rotation: Tween(begin: -30 / 360, end: 12 / 360).animate(_backCards),
                   ),
                 ],
               ),
@@ -102,9 +104,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             right: 0,
             top: size.height * 0.6,
             child: FadeTransition(
-              opacity: word,
+              opacity: _word,
               child: SlideTransition(
-                position: Tween(begin: const Offset(0, 10 / 30), end: Offset.zero).animate(word),
+                position: Tween(begin: const Offset(0, 10 / 30), end: Offset.zero).animate(_word),
                 child: const Text(
                   'Pickfew',
                   textAlign: TextAlign.center,

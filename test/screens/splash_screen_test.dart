@@ -11,14 +11,11 @@ void main() {
   });
 
   testWidgets('skips the animation when animations are disabled', (tester) async {
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: MaterialApp(home: SplashScreen(next: (_) => const Text('home'))),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpAndSettle();
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(MaterialApp(home: SplashScreen(next: (_) => const Text('home'))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('home'), findsOneWidget);
   });
 
