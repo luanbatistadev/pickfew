@@ -7,6 +7,7 @@ import 'category_summary.dart';
 class CategorySummaryCache {
   Database? _database;
   final Map<CategoryId, CategorySummary> _entries = {};
+  int? _freeableBytes;
 
   Future<void> init() async {
     try {
@@ -29,6 +30,11 @@ class CategorySummaryCache {
         'cover TEXT, '
         'updated INTEGER NOT NULL)',
       );
+      await database.execute(
+        'CREATE TABLE IF NOT EXISTS category_freeable ('
+        'id INTEGER PRIMARY KEY, '
+        'bytes INTEGER NOT NULL)',
+      );
       await _load();
     } catch (e) {
       debugPrint('CategorySummaryCache running in memory: $e');
@@ -49,9 +55,25 @@ class CategorySummaryCache {
         updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated'] as int),
       );
     }
+    final freeable = await _database!.query('category_freeable', limit: 1);
+    _freeableBytes = freeable.firstOrNull?['bytes'] as int?;
   }
 
   Map<CategoryId, CategorySummary> all() => Map.unmodifiable(_entries);
+
+  int? get freeableBytes => _freeableBytes;
+
+  Future<void> saveFreeable(int bytes) async {
+    _freeableBytes = bytes;
+    try {
+      await _database?.insert('category_freeable', {
+        'id': 0,
+        'bytes': bytes,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      debugPrint('CategorySummaryCache write failed: $e');
+    }
+  }
 
   Future<void> save(CategorySummary summary) async {
     _entries[summary.id] = summary;

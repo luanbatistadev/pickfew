@@ -66,7 +66,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _access = ValueNotifier<PhotoAccess?>(null);
   final _showTip = ValueNotifier(false);
   final _onThisDayAssets = ValueNotifier<List<AssetEntity>>(const []);
-  bool _onThisDayLoaded = false;
 
   @override
   void initState() {
@@ -93,8 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     if (_access.value != PhotoAccess.granted ||
-        _scanner.permissionDenied.value ||
-        !_onThisDayLoaded) {
+        _scanner.permissionDenied.value) {
       _checkPermission();
     }
   }
@@ -130,7 +128,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadOnThisDay() async {
-    _onThisDayLoaded = true;
     final assets = await widget.onThisDay();
     if (mounted) _onThisDayAssets.value = assets;
   }
@@ -159,13 +156,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     unawaited(_scanner.start());
   }
 
-  void _onPermissionTap(bool denied) {
+  Future<void> _onPermissionTap(bool denied) async {
     if (denied) {
       PhotoManager.openSetting();
       return;
     }
-    _access.value = PhotoAccess.granted;
-    unawaited(_scanner.start());
+    final granted = await _scanner.requestAccess();
+    if (!mounted) return;
+    if (!granted) {
+      _access.value = PhotoAccess.denied;
+      return;
+    }
+    _onGranted();
   }
 
   Future<void> _refresh() async {
@@ -178,19 +180,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _checkPermission();
   }
 
-  void _open(CategoryId id) {
+  Future<void> _open(CategoryId id) async {
     final screen = switch (id) {
       CategoryId.duplicates => const DuplicatesScreen(),
       CategoryId.blurry => const BlurryPhotosScreen(),
       CategoryId.screenshots => const ScreenshotsScreen(),
       CategoryId.largeVideos => LargeVideosScreen(load: _scanner.largeVideos),
     };
-    _push(screen);
+    _scanner.hold();
+    await _push(screen);
+    _scanner.release();
+    if (mounted) unawaited(_scanner.rescan(id));
   }
 
   Future<void> _push(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
-    if (mounted) await _refresh();
+    if (mounted) await _loadStorage();
   }
 
   @override
@@ -207,6 +212,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 _scanner.summaries,
+                _scanner.freeableBytes,
                 _scanner.permissionDenied,
                 _storage,
                 _gallery,
@@ -235,10 +241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   for (final summary in summaries.values)
                     if (summary.count == 0) summary.id,
                 ];
-                final freeable = summaries.values.fold(
-                  0,
-                  (sum, summary) => sum + summary.bytes,
-                );
+                final freeable = granted ? _scanner.freeableBytes.value : 0;
                 final storage = _storage.value;
                 final onThisDay = _onThisDayAssets.value;
 
@@ -316,8 +319,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       SectionTitle(context.l10n.homeSectionOnThisDay),
                       OnThisDayStrip(assets: onThisDay),
                     ],
-                    SectionTitle(context.l10n.homeSectionReview),
-                    ReviewCard(onTap: () => _push(const SwipeScreen())),
+                    if (granted) ...[
+                      SectionTitle(context.l10n.homeSectionReview),
+                      ReviewCard(onTap: () => _push(const SwipeScreen())),
+                    ],
                   ],
                 );
               },

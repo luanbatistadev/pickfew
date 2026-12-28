@@ -88,25 +88,32 @@ class StorageCard extends StatelessWidget {
                   child: ColoredBox(
                     color: AppColors.separator,
                     child: LayoutBuilder(
-                      builder: (context, constraints) => Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (bytes, color) in [
-                            (photos, AppColors.primary),
-                            (videos, AppColors.videos),
-                            (other, AppColors.other),
-                          ])
-                            SizedBox(
-                              width: bytes <= 0
-                                  ? 0
-                                  : math.max(
-                                      _minSegmentWidth,
-                                      constraints.maxWidth * bytes / total,
-                                    ),
-                              child: ColoredBox(color: color),
-                            ),
-                        ],
-                      ),
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        double segment(int bytes) => bytes <= 0
+                            ? 0
+                            : math.max(_minSegmentWidth, width * bytes / total);
+                        final photoWidth = segment(photos);
+                        final videoWidth = segment(videos);
+                        final otherWidth = math.min(
+                          segment(other),
+                          math.max(width - photoWidth - videoWidth, 0.0),
+                        );
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (segmentWidth, color) in [
+                              (photoWidth, AppColors.primary),
+                              (videoWidth, AppColors.videos),
+                              (otherWidth, AppColors.other),
+                            ])
+                              SizedBox(
+                                width: segmentWidth,
+                                child: ColoredBox(color: color),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),

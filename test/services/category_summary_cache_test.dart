@@ -50,4 +50,20 @@ void main() {
 
     expect(cache.all()[CategoryId.blurry], summary);
   });
+
+  test('freeable bytes survive a reopen', () async {
+    final database = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+    );
+    final cache = CategorySummaryCache();
+    await cache.initWithDatabase(database);
+    expect(cache.freeableBytes, isNull);
+
+    await cache.saveFreeable(4200);
+
+    final reopened = CategorySummaryCache();
+    await reopened.initWithDatabase(database);
+    expect(reopened.freeableBytes, 4200);
+    await database.close();
+  });
 }

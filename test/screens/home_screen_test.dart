@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -13,6 +14,7 @@ import 'package:swipe/services/category_summary_cache.dart';
 import 'package:swipe/services/device_info_channel.dart';
 import 'package:swipe/widgets/home/category_tile.dart';
 import 'package:swipe/widgets/home/permission_card.dart';
+import 'package:swipe/widgets/home/review_card.dart';
 import 'package:swipe/widgets/home/storage_card.dart';
 
 const _mb = 1024 * 1024;
@@ -42,7 +44,7 @@ class FakeDevice extends DeviceInfoChannel {
 }
 
 class FakeScanner extends CategoryScanner {
-  FakeScanner({this.result = const {}, this.denied = false})
+  FakeScanner({this.result = const {}, this.denied = false, this.freeable = 0})
     : super(
         device: FakeDevice(),
         cache: CategorySummaryCache(),
@@ -55,14 +57,28 @@ class FakeScanner extends CategoryScanner {
 
   final Map<CategoryId, CategorySummary> result;
   final bool denied;
+  final int freeable;
+  final List<String> events = [];
   int starts = 0;
 
   @override
   Future<void> start() async {
     starts++;
+    events.add('start');
     permissionDenied.value = denied;
-    if (!denied) summaries.value = result;
+    if (denied) return;
+    summaries.value = result;
+    freeableBytes.value = freeable;
   }
+
+  @override
+  Future<void> rescan(CategoryId id) async => events.add('rescan:${id.name}');
+
+  @override
+  void hold() => events.add('hold');
+
+  @override
+  void release() => events.add('release');
 }
 
 CategorySummary _summary(CategoryId id, int count, int bytes) =>
@@ -105,9 +121,15 @@ Future<FakeScanner> _pump(
   PermissionState permission = PermissionState.authorized,
   Map<String, Object> prefs = const {'homeTipSeen': true},
   FakeDevice? device,
+  int freeable = 0,
+  Future<List<AssetEntity>> Function()? onThisDay,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final scanner = FakeScanner(result: result, denied: denied);
+  final scanner = FakeScanner(
+    result: result,
+    denied: denied,
+    freeable: freeable,
+  );
   addTearDown(scanner.dispose);
   await tester.pumpWidget(
     _app(
@@ -115,7 +137,7 @@ Future<FakeScanner> _pump(
         device: device ?? FakeDevice(),
         scanner: scanner,
         permissionState: () async => permission,
-        onThisDay: () async => const [],
+        onThisDay: onThisDay ?? () async => const [],
       ),
     ),
   );
@@ -168,10 +190,12 @@ void main() {
     },
   );
 
-  testWidgets('free space line sums category bytes', (tester) async {
-    await _pump(tester, result: _full);
+  testWidgets('free space line shows the deduplicated scanner total', (
+    tester,
+  ) async {
+    const total = 9000 * _mb;
+    await _pump(tester, result: _full, freeable: total);
 
-    final total = (6800 + 3100 + 2200 + 820) * _mb;
     expect(find.text('Dá para liberar'), findsOneWidget);
     expect(find.text(MediaItem.formatSize(total)), findsOneWidget);
     expect(find.text('198 GB'), findsOneWidget);
@@ -276,19 +300,99 @@ void main() {
     expect(find.byType(PermissionCard), findsNothing);
   });
 
-  testWidgets('returning from a category screen restarts the scan', (
-    tester,
-  ) async {
-    final scanner = await _pump(tester, result: _full);
-    expect(scanner.starts, 1);
+  testWidgets('returning from a category screen holds the scan while open '
+      'and rescans only that category', (tester) async {
+    final device = FakeDevice();
+    final scanner = await _pump(tester, result: _full, device: device);
 
     await tester.tap(find.text('Vídeos grandes'));
     await tester.pumpAndSettle();
     expect(find.text('Tudo limpo por aqui'), findsOneWidget);
-
+    expect(scanner.events, ['start', 'hold']);
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Duplicadas'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(scanner.events, [
+      'start',
+      'hold',
+      'release',
+      'rescan:largeVideos',
+      'hold',
+      'release',
+      'rescan:duplicates',
+    ]);
+    expect(device.galleryCalls, 1);
+  });
+
+  testWidgets('returning from swipe rescans nothing', (tester) async {
+    const channel = MethodChannel('com.fluttercandies/photo_manager');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'requestPermissionExtend' ? 2 : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final device = FakeDevice();
+    final scanner = await _pump(tester, result: _full, device: device);
+
+    await tester.scrollUntilVisible(find.byType(ReviewCard), 200);
+    await tester.tap(find.byType(ReviewCard));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    expect(scanner.events, ['start']);
+    expect(device.galleryCalls, 1);
+  });
+
+  testWidgets('pull to refresh reloads the gallery and scans again', (
+    tester,
+  ) async {
+    final device = FakeDevice();
+    final scanner = await _pump(tester, result: _full, device: device);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
     expect(scanner.starts, 2);
+    expect(device.galleryCalls, 2);
+  });
+
+  testWidgets('review card is hidden until access is granted', (tester) async {
+    await _pump(tester, permission: PermissionState.notDetermined);
+
+    expect(find.byType(ReviewCard), findsNothing);
+  });
+
+  testWidgets('granting from the permission card loads gallery and on this '
+      'day without a lifecycle resume', (tester) async {
+    final device = FakeDevice();
+    var onThisDayCalls = 0;
+    final scanner = await _pump(
+      tester,
+      permission: PermissionState.notDetermined,
+      device: device,
+      onThisDay: () async {
+        onThisDayCalls++;
+        return const [];
+      },
+    );
+    expect(device.galleryCalls, 0);
+    expect(onThisDayCalls, 0);
+
+    await tester.tap(find.text('Permitir acesso'));
+    await tester.pumpAndSettle();
+
+    expect(scanner.starts, 1);
+    expect(device.galleryCalls, 1);
+    expect(onThisDayCalls, 1);
   });
 
   testWidgets('no category tiles while access is not determined', (
@@ -319,5 +423,27 @@ void main() {
     expect(find.byType(StorageCard), findsOneWidget);
     expect(find.text('Armazenamento indisponível'), findsOneWidget);
     expect(find.byType(CategoryTile), findsNWidgets(4));
+  });
+
+  testWidgets('tiny photo share on a nearly full disk does not overflow the '
+      'storage bar', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(
+          body: StorageCard(
+            storage: DeviceStorage(totalBytes: 494 * _gb, freeBytes: 0),
+            photoBytes: 12 * _mb,
+            videoBytes: 12 * _mb,
+            freeableBytes: 0,
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 }

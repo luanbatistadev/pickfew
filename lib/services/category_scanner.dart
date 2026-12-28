@@ -23,10 +23,11 @@ const _scanOrder = [
   CategoryId.blurry,
 ];
 
-typedef _Found = ({MediaItem item, int bytes});
+typedef SizedMedia = ({MediaItem item, int bytes});
 
 class CategoryScanner with WidgetsBindingObserver {
   final summaries = ValueNotifier<Map<CategoryId, CategorySummary>>({});
+  final freeableBytes = ValueNotifier(0);
   final isScanning = ValueNotifier(false);
   final permissionDenied = ValueNotifier(false);
 
@@ -40,11 +41,16 @@ class CategoryScanner with WidgetsBindingObserver {
   final Stream<List<AssetEntity>> Function() _videoBatches;
   final KeptMediaService _kept = KeptMediaService();
 
+  final _queue = <CategoryId>[];
+  final _found = <CategoryId, Map<String, SizedMedia>>{};
   Future<void>? _cacheReady;
   StreamSubscription<void>? _subscription;
+  StreamSubscription<ThermalLevel>? _thermal;
   Completer<void>? _current;
   bool _paused = false;
+  bool _held = false;
   bool _stopped = false;
+  bool _thermalStopped = false;
   bool _disposed = false;
 
   CategoryScanner({
@@ -68,37 +74,14 @@ class CategoryScanner with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
   }
 
-  Future<void> start() async {
-    if (isScanning.value) return;
-    isScanning.value = true;
-    _stopped = false;
-    StreamSubscription<ThermalLevel>? thermal;
-    try {
-      if (_ownsCache) await (_cacheReady ??= _cache.init());
-      if (_stopped) return;
-      final cached = _cache.all();
-      summaries.value = {...cached, ...summaries.value};
+  Future<void> start() => _run(_scanOrder);
 
-      final granted = await _requestPermission();
-      if (_stopped) return;
-      permissionDenied.value = !granted;
-      if (!granted) return;
+  Future<void> rescan(CategoryId id) => _run([id]);
 
-      thermal = _device.thermalChanges().listen((level) {
-        if (level == ThermalLevel.serious || level == ThermalLevel.critical) {
-          _stop();
-        }
-      });
-
-      for (final id in _scanOrder) {
-        if (_stopped) break;
-        await _scan(id, cached.containsKey(id));
-      }
-    } finally {
-      unawaited(thermal?.cancel());
-      _subscription = null;
-      if (!_disposed) isScanning.value = false;
-    }
+  Future<bool> requestAccess() async {
+    final granted = await _requestPermission();
+    if (!_disposed) permissionDenied.value = !granted;
+    return granted;
   }
 
   void pause() {
@@ -113,8 +96,20 @@ class CategoryScanner with WidgetsBindingObserver {
     _subscription?.resume();
   }
 
-  Future<List<MediaItem>> largeVideos() async {
-    final found = <_Found>[];
+  void hold() {
+    if (_held) return;
+    _held = true;
+    _subscription?.pause();
+  }
+
+  void release() {
+    if (!_held) return;
+    _held = false;
+    _subscription?.resume();
+  }
+
+  Future<List<SizedMedia>> largeVideos() async {
+    final found = <SizedMedia>[];
     await for (final batch in _videoBatches()) {
       final items = _eligible(batch);
       final sizes = await _device.localFileSizes(_idsOf(items));
@@ -124,7 +119,7 @@ class CategoryScanner with WidgetsBindingObserver {
       }
     }
     found.sort((a, b) => b.bytes.compareTo(a.bytes));
-    return [for (final entry in found) entry.item];
+    return found;
   }
 
   @override
@@ -144,9 +139,54 @@ class CategoryScanner with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _stop();
+    unawaited(_thermal?.cancel());
     summaries.dispose();
+    freeableBytes.dispose();
     isScanning.dispose();
     permissionDenied.dispose();
+  }
+
+  Future<void> _run(List<CategoryId> ids) async {
+    for (final id in ids) {
+      if (!_queue.contains(id)) _queue.add(id);
+    }
+    if (isScanning.value) return;
+    isScanning.value = true;
+    _stopped = false;
+    try {
+      if (_ownsCache) await (_cacheReady ??= _cache.init());
+      if (_stopped) return;
+      summaries.value = {..._cache.all(), ...summaries.value};
+      if (_found.isEmpty) freeableBytes.value = _cache.freeableBytes ?? 0;
+
+      final granted = await requestAccess();
+      if (_stopped || !granted) return;
+
+      _thermal ??= _device.thermalChanges().listen(_onThermal);
+      while (_queue.isNotEmpty && !_stopped) {
+        await _scan(_queue.removeAt(0));
+      }
+    } finally {
+      _queue.clear();
+      _subscription = null;
+      if (!_thermalStopped) {
+        unawaited(_thermal?.cancel());
+        _thermal = null;
+      }
+      if (!_disposed) isScanning.value = false;
+    }
+  }
+
+  void _onThermal(ThermalLevel level) {
+    if (level == ThermalLevel.serious || level == ThermalLevel.critical) {
+      if (!isScanning.value) return;
+      _thermalStopped = true;
+      _stop();
+      return;
+    }
+    if (!_thermalStopped || isScanning.value || _disposed) return;
+    _thermalStopped = false;
+    unawaited(start());
   }
 
   void _stop() {
@@ -156,8 +196,9 @@ class CategoryScanner with WidgetsBindingObserver {
     if (current != null && !current.isCompleted) current.complete();
   }
 
-  Future<void> _scan(CategoryId id, bool hasCache) async {
-    final found = <String, _Found>{};
+  Future<void> _scan(CategoryId id) async {
+    final hasCache = summaries.value.containsKey(id);
+    final found = <String, SizedMedia>{};
     final done = _current = Completer<void>();
     var failed = false;
     _subscription = _candidates(id)
@@ -173,12 +214,29 @@ class CategoryScanner with WidgetsBindingObserver {
           },
         );
     if (_paused) _subscription!.pause();
+    if (_held) _subscription!.pause();
     await done.future;
     if (_stopped) return;
 
     final summary = _summaryOf(id, found);
     summaries.value = {...summaries.value, id: summary};
-    if (!failed) await _cache.save(summary);
+    _found[id] = found;
+    _publishFreeable();
+    if (failed) return;
+    await _cache.save(summary);
+    if (_found.length == CategoryId.values.length) {
+      await _cache.saveFreeable(freeableBytes.value);
+    }
+  }
+
+  void _publishFreeable() {
+    final complete = _found.length == CategoryId.values.length;
+    if (!complete && _cache.freeableBytes != null) return;
+    final union = <String, int>{
+      for (final found in _found.values)
+        for (final entry in found.entries) entry.key: entry.value.bytes,
+    };
+    freeableBytes.value = union.values.fold(0, (sum, bytes) => sum + bytes);
   }
 
   Stream<List<MediaItem>> _candidates(CategoryId id) {
@@ -218,7 +276,7 @@ class CategoryScanner with WidgetsBindingObserver {
   Future<void> _absorb(
     CategoryId id,
     List<MediaItem> items,
-    Map<String, _Found> found,
+    Map<String, SizedMedia> found,
     bool hasCache,
   ) async {
     final fresh = items
@@ -236,12 +294,14 @@ class CategoryScanner with WidgetsBindingObserver {
       }
       if (!hasCache) {
         summaries.value = {...summaries.value, id: _summaryOf(id, found)};
+        _found[id] = found;
+        _publishFreeable();
       }
     }
     if (id != CategoryId.duplicates) await Future.delayed(_batchPause);
   }
 
-  CategorySummary _summaryOf(CategoryId id, Map<String, _Found> found) {
+  CategorySummary _summaryOf(CategoryId id, Map<String, SizedMedia> found) {
     final entries = found.values.toList();
     if (id == CategoryId.largeVideos) {
       entries.sort((a, b) => b.bytes.compareTo(a.bytes));

@@ -12,12 +12,14 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 class DeviceChannel(private val context: Context) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val galleryExecutor = Executors.newSingleThreadExecutor()
+    private val sizesExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
@@ -36,7 +38,8 @@ class DeviceChannel(private val context: Context) :
         methodChannel = null
         eventChannel = null
         onCancel(null)
-        executor.shutdownNow()
+        galleryExecutor.shutdownNow()
+        sizesExecutor.shutdownNow()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -45,9 +48,9 @@ class DeviceChannel(private val context: Context) :
             "thermalLevel" -> result.success(thermalLevel())
             "localFileSizes" -> {
                 val ids = call.arguments<List<String>>() ?: emptyList()
-                replyOffMain(result) { localFileSizes(ids) }
+                replyOffMain(result, sizesExecutor) { localFileSizes(ids) }
             }
-            "galleryBytes" -> replyOffMain(result) { galleryBytes() }
+            "galleryBytes" -> replyOffMain(result, galleryExecutor) { galleryBytes() }
             else -> result.notImplemented()
         }
     }
@@ -69,7 +72,7 @@ class DeviceChannel(private val context: Context) :
         thermalListener = null
     }
 
-    private fun replyOffMain(result: MethodChannel.Result, work: () -> Any) {
+    private fun replyOffMain(result: MethodChannel.Result, executor: ExecutorService, work: () -> Any) {
         executor.execute {
             try {
                 val value = work()

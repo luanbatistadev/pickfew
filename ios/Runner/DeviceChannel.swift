@@ -3,7 +3,8 @@ import Photos
 import UIKit
 
 final class DeviceChannel: NSObject, FlutterStreamHandler {
-  private let workQueue = DispatchQueue(label: "pickfew.device", qos: .utility)
+  private let galleryQueue = DispatchQueue(label: "pickfew.device.gallery", qos: .utility)
+  private let sizesQueue = DispatchQueue(label: "pickfew.device.sizes", qos: .utility)
   private var thermalObserver: NSObjectProtocol?
 
   func register(with messenger: FlutterBinaryMessenger) {
@@ -23,9 +24,9 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       result(Self.thermalName(ProcessInfo.processInfo.thermalState))
     case "localFileSizes":
       let ids = call.arguments as? [String] ?? []
-      replyOffMain(result) { Self.localFileSizes(ids) }
+      replyOffMain(result, on: sizesQueue) { Self.localFileSizes(ids) }
     case "galleryBytes":
-      replyOffMain(result) { Self.galleryBytes() }
+      replyOffMain(result, on: galleryQueue) { Self.galleryBytes() }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -51,8 +52,8 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     return nil
   }
 
-  private func replyOffMain(_ result: @escaping FlutterResult, work: @escaping () -> Any) {
-    workQueue.async {
+  private func replyOffMain(_ result: @escaping FlutterResult, on queue: DispatchQueue, work: @escaping () -> Any) {
+    queue.async {
       let value = work()
       DispatchQueue.main.async { result(value) }
     }

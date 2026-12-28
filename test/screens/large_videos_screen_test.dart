@@ -6,6 +6,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
 import 'package:swipe/screens/large_videos_screen.dart';
+import 'package:swipe/services/category_scanner.dart';
 
 const _mb = 1024 * 1024;
 
@@ -29,14 +30,17 @@ Future<void> _pump(
   WidgetTester tester,
   List<MediaItem> items,
   Map<String, int> sizes, {
-  Future<Map<String, int>> Function(List<String>)? sizesOf,
-  Future<List<MediaItem>> Function()? load,
+  Future<List<SizedMedia>> Function()? load,
 }) async {
   await tester.pumpWidget(
     _app(
       LargeVideosScreen(
-        load: load ?? () async => items,
-        sizesOf: sizesOf ?? (ids) async => sizes,
+        load:
+            load ??
+            () async => [
+              for (final item in items)
+                (item: item, bytes: sizes[item.asset.id] ?? 0),
+            ],
       ),
     ),
   );
@@ -95,17 +99,6 @@ void main() {
   testWidgets('throwing load shows the empty state', (tester) async {
     await _pump(tester, [], {}, load: () async => throw StateError('x'));
     expect(find.text('Tudo limpo por aqui'), findsOneWidget);
-  });
-
-  testWidgets('throwing sizesOf still shows the grid', (tester) async {
-    await _pump(
-      tester,
-      [_video('a', 65)],
-      {},
-      sizesOf: (_) async => throw StateError('x'),
-    );
-    expect(find.text('01:05'), findsOneWidget);
-    expect(find.byType(LargeVideoCell), findsOneWidget);
   });
 
   testWidgets('missing size hides the size badge', (tester) async {

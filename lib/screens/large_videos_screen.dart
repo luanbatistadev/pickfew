@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
-import '../services/device_info_channel.dart';
+import '../services/category_scanner.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -10,18 +10,10 @@ import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 
-Future<Map<String, int>> _localFileSizes(List<String> ids) =>
-    DeviceInfoChannel().localFileSizes(ids);
-
 class LargeVideosScreen extends StatefulWidget {
-  const LargeVideosScreen({
-    super.key,
-    required this.load,
-    this.sizesOf = _localFileSizes,
-  });
+  const LargeVideosScreen({super.key, required this.load});
 
-  final Future<List<MediaItem>> Function() load;
-  final Future<Map<String, int>> Function(List<String> ids) sizesOf;
+  final Future<List<SizedMedia>> Function() load;
 
   @override
   State<LargeVideosScreen> createState() => _LargeVideosScreenState();
@@ -29,9 +21,9 @@ class LargeVideosScreen extends StatefulWidget {
 
 class _LargeVideosScreenState extends State<LargeVideosScreen> {
   final _selected = ValueNotifier<Set<String>>({});
-  List<MediaItem>? _items;
+  final _items = ValueNotifier<List<SizedMedia>?>(null);
+  final _isDeleting = ValueNotifier(false);
   Map<String, int> _sizes = {};
-  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -42,21 +34,19 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   @override
   void dispose() {
     _selected.dispose();
+    _items.dispose();
+    _isDeleting.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    var items = <MediaItem>[];
-    var sizes = <String, int>{};
+    var items = <SizedMedia>[];
     try {
       items = await widget.load();
-      sizes = await widget.sizesOf([for (final i in items) i.asset.id]);
     } catch (_) {}
     if (!mounted) return;
-    setState(() {
-      _items = items;
-      _sizes = sizes;
-    });
+    _sizes = {for (final entry in items) entry.item.asset.id: entry.bytes};
+    _items.value = items;
   }
 
   void _toggle(MediaItem item) {
@@ -70,7 +60,10 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
 
   Future<void> _deleteSelected() async {
     final ids = _selected.value;
-    final toDelete = _items!.where((i) => ids.contains(i.asset.id)).toList();
+    final toDelete = [
+      for (final entry in _items.value ?? const <SizedMedia>[])
+        if (ids.contains(entry.item.asset.id)) entry.item,
+    ];
     if (toDelete.isEmpty) return;
 
     final confirmed = await showDialog<bool>(
@@ -83,7 +76,7 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    setState(() => _isDeleting = true);
+    _isDeleting.value = true;
     try {
       final deletedCount = await MediaService().deleteMultipleMedia(toDelete);
       if (!mounted) return;
@@ -94,80 +87,90 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
         ),
       );
       _selected.value = {};
-      await _load();
+      if (deletedCount == toDelete.length) {
+        _items.value = [
+          for (final entry in _items.value ?? const <SizedMedia>[])
+            if (!ids.contains(entry.item.asset.id)) entry,
+        ];
+      } else {
+        await _load();
+      }
     } finally {
-      if (mounted) setState(() => _isDeleting = false);
+      if (mounted) _isDeleting.value = false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
-    final Widget body;
-    if (items == null || _isDeleting) {
-      body = const Center(child: GradientProgressIndicator());
-    } else if (items.isEmpty) {
-      body = Center(
-        child: Text(context.l10n.allClean, style: AppTextStyles.title),
-      );
-    } else {
-      body = Column(
-        children: [
-          Expanded(
-            child: ValueListenableBuilder<Set<String>>(
-              valueListenable: _selected,
-              builder: (context, selected, _) => GridView.builder(
-                padding: const EdgeInsets.all(12),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, index) => LargeVideoCell(
-                  item: items[index],
-                  sizeBytes: _sizes[items[index].asset.id] ?? 0,
-                  isSelected: selected.contains(items[index].asset.id),
-                  onTap: () => _toggle(items[index]),
-                ),
-              ),
-            ),
-          ),
-          ValueListenableBuilder<Set<String>>(
-            valueListenable: _selected,
-            builder: (context, selected, _) => SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: selected.isEmpty ? null : _deleteSelected,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.danger,
-                      minimumSize: const Size.fromHeight(52),
-                    ),
-                    child: Text(
-                      context.l10n.videosSelectionLabel(
-                        selected.length,
-                        MediaItem.formatSize(_sizeOfIds(selected)),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(context.l10n.largeVideosTitle, style: AppTextStyles.title),
       ),
-      body: body,
+      body: ListenableBuilder(
+        listenable: Listenable.merge([_items, _isDeleting]),
+        builder: (context, _) {
+          final items = _items.value;
+          if (items == null || _isDeleting.value) {
+            return const Center(child: GradientProgressIndicator());
+          }
+          if (items.isEmpty) {
+            return Center(
+              child: Text(context.l10n.allClean, style: AppTextStyles.title),
+            );
+          }
+          return Column(
+            children: [
+              Expanded(
+                child: ValueListenableBuilder<Set<String>>(
+                  valueListenable: _selected,
+                  builder: (context, selected, _) => GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) => LargeVideoCell(
+                      item: items[index].item,
+                      sizeBytes: items[index].bytes,
+                      isSelected: selected.contains(items[index].item.asset.id),
+                      onTap: () => _toggle(items[index].item),
+                    ),
+                  ),
+                ),
+              ),
+              ValueListenableBuilder<Set<String>>(
+                valueListenable: _selected,
+                builder: (context, selected, _) => SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: selected.isEmpty ? null : _deleteSelected,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.danger,
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        child: Text(
+                          context.l10n.videosSelectionLabel(
+                            selected.length,
+                            MediaItem.formatSize(_sizeOfIds(selected)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
