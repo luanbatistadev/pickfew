@@ -1,34 +1,31 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/duplicate_detector_service.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/image_viewer.dart';
 
-const _backgroundColor = Color(0xFF0f0f1a);
-const _cardColor = Color(0xFF1a1a2e);
-const _accentColor = Color(0xFF6C5CE7);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
-
 class DuplicatesScreen extends StatefulWidget {
-  const DuplicatesScreen({super.key});
+  const DuplicatesScreen({super.key, this.detector});
+
+  final DuplicateDetectorService? detector;
 
   @override
   State<DuplicatesScreen> createState() => _DuplicatesScreenState();
 }
 
 class _DuplicatesScreenState extends State<DuplicatesScreen> {
-  final DuplicateDetectorService _detector = DuplicateDetectorService();
+  late final DuplicateDetectorService _detector =
+      widget.detector ?? DuplicateDetectorService();
   final MediaService _mediaService = MediaService();
   final KeptMediaService _keptService = KeptMediaService();
 
@@ -188,7 +185,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(context.l10n.deletedSnack(deleted)),
-        backgroundColor: _successColor,
+        backgroundColor: AppColors.success,
       ),
     );
   }
@@ -203,7 +200,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           initialIndex: initialIndex,
           selectedToDelete: _selectedToDelete,
           onToggleSelection: _toggleSelection,
-          accentColor: _accentColor,
+          accentColor: AppColors.primary,
         ),
       ),
     ).then((_) => setState(() {}));
@@ -235,18 +232,18 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     }
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           context.l10n.duplicatesTitle,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -256,10 +253,10 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
               !_isDeleting)
             TextButton.icon(
               onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete, color: _deleteColor),
+              icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
                 context.l10n.deleteSelected(_selectedToDelete.length),
-                style: const TextStyle(color: _deleteColor),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
         ],
@@ -281,32 +278,28 @@ class _ErrorWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.error_outline, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
           Text(
             context.l10n.scanError,
-            style: const TextStyle(color: Colors.white, fontSize: 18),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
               error,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+              style: TextStyle(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: _accentColor),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             child: Text(
               context.l10n.retry,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppColors.surface),
             ),
           ),
         ],
@@ -327,17 +320,17 @@ class _EmptyWidget extends StatelessWidget {
           Icon(
             Icons.check_circle_outline,
             size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
+            color: AppColors.textSecondary,
           ),
           const SizedBox(height: 24),
           Text(
             context.l10n.emptyTitle,
-            style: const TextStyle(color: Colors.white, fontSize: 18),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
             context.l10n.emptySubtitle,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -358,7 +351,7 @@ class _DeletingWidget extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             context.l10n.deleting,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -455,9 +448,9 @@ class _DuplicatesSummary extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _accentColor.withValues(alpha: 0.2),
+        color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _accentColor.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -506,7 +499,7 @@ class _ScanningIndicator extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -523,13 +516,16 @@ class _ScanningIndicator extends StatelessWidget {
               children: [
                 Text(
                   phaseText,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '$progress / $total ($percent%)',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -557,22 +553,19 @@ class _SummaryItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: _accentColor, size: 24),
+        Icon(icon, color: AppColors.primary, size: 24),
         const SizedBox(height: 4),
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         Text(
           label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
-          ),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
       ],
     );
@@ -613,7 +606,7 @@ class _DuplicateGroupCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -629,13 +622,13 @@ class _DuplicateGroupCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: _accentColor,
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     context.l10n.groupPhotoCount(group.items.length),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -646,28 +639,32 @@ class _DuplicateGroupCard extends StatelessWidget {
                   child: Text(
                     dateTimeText,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
                 ),
                 if (selectedInGroup > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _deleteColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        context.l10n.groupSelectedCount(selectedInGroup),
-                        style: const TextStyle(
-                          color: _deleteColor,
-                          fontSize: 11,
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          context.l10n.groupSelectedCount(selectedInGroup),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
@@ -683,7 +680,7 @@ class _DuplicateGroupCard extends StatelessWidget {
                     child: Text(
                       context.l10n.keep,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -720,8 +717,10 @@ class _DuplicateGroupCard extends StatelessWidget {
                 icon: const Icon(Icons.auto_fix_high, size: 18),
                 label: Text(context.l10n.deleteCopies),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _deleteColor,
-                  side: BorderSide(color: _deleteColor.withValues(alpha: 0.5)),
+                  foregroundColor: AppColors.danger,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.5),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
@@ -733,7 +732,7 @@ class _DuplicateGroupCard extends StatelessWidget {
   }
 }
 
-class _DuplicateThumb extends StatefulWidget {
+class _DuplicateThumb extends StatelessWidget {
   final MediaItem item;
   final bool isSelected;
   final bool isFirst;
@@ -748,44 +747,19 @@ class _DuplicateThumb extends StatefulWidget {
     required this.onLongPress,
   });
 
-  @override
-  State<_DuplicateThumb> createState() => _DuplicateThumbState();
-}
-
-class _DuplicateThumbState extends State<_DuplicateThumb> {
-  Uint8List? _thumbnail;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThumbnail();
-  }
-
-  Future<void> _loadThumbnail() async {
-    try {
-      final thumb = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(300, 300), quality: 85)
-          .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      if (mounted && thumb != null) setState(() => _thumbnail = thumb);
-    } catch (_) {}
-  }
-
   Color get _borderColor {
-    if (widget.isSelected) return _deleteColor;
-    if (widget.isFirst) return _successColor;
+    if (isSelected) return AppColors.danger;
+    if (isFirst) return AppColors.success;
     return Colors.transparent;
   }
 
-  double get _borderWidth {
-    if (widget.isSelected || widget.isFirst) return 3;
-    return 0;
-  }
+  double get _borderWidth => isSelected || isFirst ? 3 : 0;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         width: 120,
@@ -793,10 +767,10 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: _borderColor, width: _borderWidth),
-          boxShadow: widget.isSelected
+          boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: _deleteColor.withValues(alpha: 0.3),
+                    color: AppColors.danger.withValues(alpha: 0.3),
                     blurRadius: 8,
                     spreadRadius: 1,
                   ),
@@ -808,29 +782,18 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(11),
-              child: _thumbnail != null
-                  ? Image.memory(_thumbnail!, fit: BoxFit.cover)
-                  : Container(
-                      color: const Color(0xFF2a2a3e),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: GradientProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
+              child: AssetThumbnail(asset: item.asset),
             ),
-            if (widget.isSelected)
+            if (isSelected)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(11),
-                  color: _deleteColor.withValues(alpha: 0.5),
+                  color: AppColors.danger.withValues(alpha: 0.5),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.check_circle,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 40,
                   ),
                 ),
@@ -841,13 +804,15 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: widget.isFirst ? _successColor : Colors.black54,
+                  color: isFirst
+                      ? AppColors.success
+                      : AppColors.textPrimary.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  widget.isFirst ? context.l10n.keep : context.l10n.copyLabel,
+                  isFirst ? context.l10n.keep : context.l10n.copyLabel,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
@@ -860,12 +825,12 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: AppColors.textPrimary.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(
                   Icons.fullscreen,
-                  color: Colors.white,
+                  color: AppColors.surface,
                   size: 16,
                 ),
               ),

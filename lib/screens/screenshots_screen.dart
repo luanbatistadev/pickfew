@@ -1,21 +1,15 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
 import '../services/media_service.dart';
 import '../services/screenshot_detector_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/image_viewer.dart';
-
-const _backgroundColor = Color(0xFF0f0f1a);
-const _cardColor = Color(0xFF1a1a2e);
-const _accentColor = Color(0xFFFF9F43);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
 
 class ScreenshotsScreen extends StatefulWidget {
   const ScreenshotsScreen({super.key});
@@ -153,7 +147,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$deleted screenshots apagados'),
-        backgroundColor: _successColor,
+        backgroundColor: AppColors.success,
       ),
     );
     _scan();
@@ -168,7 +162,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
           initialIndex: initialIndex,
           selectedToDelete: _selectedToDelete,
           onToggleSelection: _toggleSelection,
-          accentColor: _accentColor,
+          accentColor: AppColors.primary,
         ),
       ),
     ).then((_) => setState(() {}));
@@ -199,17 +193,20 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
           'Screenshots Antigos',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           if (_groups.isNotEmpty &&
@@ -217,10 +214,10 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
               !_isDeleting)
             TextButton.icon(
               onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete, color: _deleteColor),
+              icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
                 'Apagar (${_selectedToDelete.length})',
-                style: const TextStyle(color: _deleteColor),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
         ],
@@ -242,32 +239,28 @@ class _ErrorWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.error_outline, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
           const Text(
             'Erro ao procurar screenshots',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(
               error,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+              style: TextStyle(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
             onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: _accentColor),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             child: const Text(
               'Tentar novamente',
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: AppColors.surface),
             ),
           ),
         ],
@@ -285,20 +278,16 @@ class _EmptyWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.screenshot,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.screenshot, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
           const Text(
             'Nenhum screenshot encontrado',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
             'Sua galeria está limpa!',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -319,7 +308,7 @@ class _DeletingWidget extends StatelessWidget {
           const SizedBox(height: 24),
           const Text(
             'Apagando screenshots...',
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -395,9 +384,9 @@ class _ScreenshotsSummary extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _accentColor.withValues(alpha: 0.2),
+        color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _accentColor.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -431,7 +420,7 @@ class _ScanningIndicator extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -448,13 +437,13 @@ class _ScanningIndicator extends StatelessWidget {
               children: [
                 const Text(
                   'Procurando mais screenshots...',
-                  style: TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '$progress / $total ($percent%)',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -482,22 +471,19 @@ class _SummaryItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: _accentColor, size: 24),
+        Icon(icon, color: AppColors.primary, size: 24),
         const SizedBox(height: 4),
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         Text(
           label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
-          ),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
       ],
     );
@@ -530,7 +516,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -547,7 +533,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                     Text(
                       group.label,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -556,7 +542,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                     Text(
                       '${group.items.length} screenshots',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
+                        color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -567,7 +553,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
                       _allSelected ? onDeselectAll(group) : onSelectAll(group),
                   child: Text(
                     _allSelected ? 'Desmarcar todos' : 'Selecionar todos',
-                    style: const TextStyle(color: _accentColor),
+                    style: const TextStyle(color: AppColors.primary),
                   ),
                 ),
               ],
@@ -598,7 +584,7 @@ class _ScreenshotGroupCard extends StatelessWidget {
   }
 }
 
-class _ScreenshotThumb extends StatefulWidget {
+class _ScreenshotThumb extends StatelessWidget {
   final MediaItem item;
   final bool isSelected;
   final VoidCallback onTap;
@@ -612,38 +598,16 @@ class _ScreenshotThumb extends StatefulWidget {
   });
 
   @override
-  State<_ScreenshotThumb> createState() => _ScreenshotThumbState();
-}
-
-class _ScreenshotThumbState extends State<_ScreenshotThumb> {
-  Uint8List? _thumbnail;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThumbnail();
-  }
-
-  Future<void> _loadThumbnail() async {
-    try {
-      final thumb = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(200, 200), quality: 80)
-          .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      if (mounted && thumb != null) setState(() => _thumbnail = thumb);
-    } catch (_) {}
-  }
-
-  @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
+      onTap: onTap,
       child: Container(
         width: 80,
         margin: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: widget.isSelected ? _deleteColor : Colors.transparent,
+            color: isSelected ? AppColors.danger : Colors.transparent,
             width: 3,
           ),
         ),
@@ -652,44 +616,37 @@ class _ScreenshotThumbState extends State<_ScreenshotThumb> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(9),
-              child: _thumbnail != null
-                  ? Image.memory(_thumbnail!, fit: BoxFit.cover)
-                  : Container(
-                      color: const Color(0xFF2a2a3e),
-                      child: const Center(
-                        child: GradientProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
+              child: AssetThumbnail(asset: item.asset),
             ),
             Positioned(
               bottom: 4,
               right: 4,
               child: GestureDetector(
-                onTap: widget.onOpenViewer,
+                onTap: onOpenViewer,
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
+                    color: AppColors.textPrimary.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Icon(
                     Icons.fullscreen,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 16,
                   ),
                 ),
               ),
             ),
-            if (widget.isSelected)
+            if (isSelected)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(9),
-                  color: _deleteColor.withValues(alpha: 0.4),
+                  color: AppColors.danger.withValues(alpha: 0.4),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.check_circle,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 28,
                   ),
                 ),
