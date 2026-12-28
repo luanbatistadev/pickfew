@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -28,7 +27,7 @@ class ThumbnailMemoryCache {
   static final instance = ThumbnailMemoryCache._();
   static const maxEntries = 300;
 
-  final _entries = LinkedHashMap<String, Uint8List>();
+  final _entries = <String, Uint8List>{};
 
   static String keyFor(String id, int widthPx, int heightPx) =>
       '$id@${widthPx}x$heightPx';
