@@ -1,12 +1,15 @@
-import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
+import 'image_hash.dart';
 import 'kept_media_service.dart';
+import 'photo_hash_cache.dart';
+import 'photo_source.dart';
 
-const _maxAssetsToScan = 2000;
-const _timeWindowSeconds = 10;
+const _batchSize = 100;
+const _batchPause = Duration(milliseconds: 30);
 
 class DuplicateGroup {
   final List<MediaItem> items;
@@ -37,74 +40,100 @@ class DuplicateScanProgress {
 
 enum ScanPhase { loading, grouping, hashing }
 
+List<int?> _hashThumbnails(List<Uint8List> thumbnails) {
+  return [for (final bytes in thumbnails) differenceHashFromBytes(bytes)];
+}
+
+MediaItem chooseKeeper(List<MediaItem> items, {Map<String, int> sizes = const {}}) {
+  var best = items.first;
+  for (final item in items.skip(1)) {
+    if (_isBetterKeeper(item, best, sizes)) best = item;
+  }
+  return best;
+}
+
+bool _isBetterKeeper(MediaItem a, MediaItem b, Map<String, int> sizes) {
+  if (a.asset.isFavorite != b.asset.isFavorite) return a.asset.isFavorite;
+  final pixelsA = a.asset.width * a.asset.height;
+  final pixelsB = b.asset.width * b.asset.height;
+  if (pixelsA != pixelsB) return pixelsA > pixelsB;
+  return (sizes[a.asset.id] ?? 0) > (sizes[b.asset.id] ?? 0);
+}
+
 class DuplicateDetectorService {
   final KeptMediaService _keptService = KeptMediaService();
+  final PhotoSource _source;
+  final PhotoHashCache _cache;
+  final bool _ownsCache;
+
+  DuplicateDetectorService({PhotoSource? source, PhotoHashCache? cache})
+      : _source = source ?? DevicePhotoSource(),
+        _cache = cache ?? PhotoHashCache(),
+        _ownsCache = cache == null;
 
   Stream<DuplicateScanProgress> detectDuplicatesStream() async* {
     try {
       yield const DuplicateScanProgress(current: 0, total: 0, phase: ScanPhase.loading);
 
-      final albums = await PhotoManager.getAssetPathList(type: RequestType.image, hasAll: true);
+      if (_ownsCache) await _cache.init();
 
-      if (albums.isEmpty) {
-        yield const DuplicateScanProgress(current: 0, total: 0, isComplete: true);
-        return;
-      }
+      final total = await _source.count();
+      final hashed = <HashedPhoto>[];
+      final assetsById = <String, AssetEntity>{};
+      var processed = 0;
 
-      final allPhotos = albums.first;
-      final assetCount = await allPhotos.assetCountAsync;
-      final scanCount = assetCount.clamp(0, _maxAssetsToScan);
+      for (var start = 0; start < total; start += _batchSize) {
+        final end = (start + _batchSize).clamp(0, total);
+        final batch = (await _source.range(start, end))
+            .where((asset) => !_keptService.isKept(asset.id))
+            .toList();
 
-      final allAssets = <AssetEntity>[];
+        yield DuplicateScanProgress(current: processed, total: total, phase: ScanPhase.loading);
 
-      for (var start = 0; start < scanCount; start += 100) {
-        final end = (start + 100).clamp(0, scanCount);
-        final batch = await allPhotos.getAssetListRange(start: start, end: end);
+        final hashes = <String, int>{};
+        final missing = <AssetEntity>[];
+        for (final asset in batch) {
+          final cached = _cache.hashFor(asset.id, _modifiedMillis(asset));
+          if (cached == null) {
+            missing.add(asset);
+          } else {
+            hashes[asset.id] = cached;
+          }
+        }
+
+        if (missing.isNotEmpty) {
+          yield DuplicateScanProgress(current: processed, total: total, phase: ScanPhase.hashing);
+          hashes.addAll(await _hashMissing(missing));
+        }
 
         for (final asset in batch) {
-          if (_keptService.isKept(asset.id)) continue;
-          allAssets.add(asset);
+          final hash = hashes[asset.id];
+          if (hash == null) continue;
+          assetsById[asset.id] = asset;
+          hashed.add(HashedPhoto(id: asset.id, hash: hash, width: asset.width, height: asset.height));
         }
 
-        yield DuplicateScanProgress(
-          current: allAssets.length,
-          total: scanCount,
-          phase: ScanPhase.loading,
-        );
-
-        await Future.delayed(Duration.zero);
+        processed += end - start;
+        yield DuplicateScanProgress(current: processed, total: total, phase: ScanPhase.hashing);
+        await Future.delayed(_batchPause);
       }
 
-      if (allAssets.length < 2) {
-        yield DuplicateScanProgress(current: scanCount, total: scanCount, isComplete: true);
-        return;
-      }
+      final groups = groupDuplicates(hashed);
 
-      yield DuplicateScanProgress(current: 0, total: allAssets.length, phase: ScanPhase.grouping);
-
-      final duplicateGroups = _findDuplicatesByDimensionAndTime(allAssets);
-
-      var processed = 0;
-      for (final group in duplicateGroups) {
-        final items = group.map(MediaItem.fromAsset).toList();
-
+      for (var i = 0; i < groups.length; i++) {
+        final items = groups[i].map((id) => MediaItem.fromAsset(assetsById[id]!)).toList();
         yield DuplicateScanProgress(
-          current: processed,
-          total: duplicateGroups.length,
-          phase: ScanPhase.hashing,
-          newGroup: DuplicateGroup(items: items, totalSize: 0),
+          current: i,
+          total: groups.length,
+          phase: ScanPhase.grouping,
+          newGroup: await _buildGroup(items),
         );
-
-        processed++;
-
-        if (processed % 5 == 0) {
-          await Future.delayed(Duration.zero);
-        }
       }
 
       yield DuplicateScanProgress(
-        current: duplicateGroups.length,
-        total: duplicateGroups.length,
+        current: groups.length,
+        total: groups.length,
+        phase: ScanPhase.grouping,
         isComplete: true,
       );
     } catch (e) {
@@ -112,59 +141,40 @@ class DuplicateDetectorService {
     }
   }
 
-  List<List<AssetEntity>> _findDuplicatesByDimensionAndTime(List<AssetEntity> assets) {
-    final dimensionGroups = <String, List<AssetEntity>>{};
+  int _modifiedMillis(AssetEntity asset) => asset.modifiedDateTime.millisecondsSinceEpoch;
 
-    for (final asset in assets) {
-      final key = '${asset.width}x${asset.height}';
-      dimensionGroups.putIfAbsent(key, () => []).add(asset);
+  Future<Map<String, int>> _hashMissing(List<AssetEntity> missing) async {
+    final thumbnailed = <AssetEntity>[];
+    final thumbnails = <Uint8List>[];
+    for (final asset in missing) {
+      final bytes = await _source.localThumbnail(asset);
+      if (bytes == null) continue;
+      thumbnailed.add(asset);
+      thumbnails.add(bytes);
     }
 
-    final result = <List<AssetEntity>>[];
+    final computed = await compute(_hashThumbnails, thumbnails);
 
-    for (final dimGroup in dimensionGroups.values) {
-      if (dimGroup.length < 2) continue;
-
-      final timeGroups = _groupByTimeProximity(dimGroup);
-      result.addAll(timeGroups);
+    final fresh = <String, ({int modified, int hash})>{};
+    for (var i = 0; i < thumbnailed.length; i++) {
+      final hash = computed[i];
+      if (hash == null) continue;
+      fresh[thumbnailed[i].id] = (modified: _modifiedMillis(thumbnailed[i]), hash: hash);
     }
-
-    result.sort((a, b) {
-      final aTime = a.first.createDateTime;
-      final bTime = b.first.createDateTime;
-      return bTime.compareTo(aTime);
-    });
-
-    return result;
+    await _cache.saveAll(fresh);
+    return {for (final entry in fresh.entries) entry.key: entry.value.hash};
   }
 
-  List<List<AssetEntity>> _groupByTimeProximity(List<AssetEntity> assets) {
-    if (assets.length < 2) return [];
-
-    final sorted = assets.toList()..sort((a, b) => a.createDateTime.compareTo(b.createDateTime));
-
-    final groups = <List<AssetEntity>>[];
-    var currentGroup = <AssetEntity>[sorted.first];
-
-    for (var i = 1; i < sorted.length; i++) {
-      final prev = sorted[i - 1].createDateTime;
-      final curr = sorted[i].createDateTime;
-      final diffSeconds = curr.difference(prev).inSeconds.abs();
-
-      if (diffSeconds <= _timeWindowSeconds) {
-        currentGroup.add(sorted[i]);
-      } else {
-        if (currentGroup.length > 1) {
-          groups.add(currentGroup);
-        }
-        currentGroup = [sorted[i]];
-      }
+  Future<DuplicateGroup> _buildGroup(List<MediaItem> items) async {
+    final sizes = <String, int>{};
+    for (final item in items) {
+      sizes[item.asset.id] = await _source.localFileSize(item.asset);
     }
-
-    if (currentGroup.length > 1) {
-      groups.add(currentGroup);
-    }
-
-    return groups;
+    final keeper = chooseKeeper(items, sizes: sizes);
+    final ordered = [keeper, ...items.where((item) => item != keeper)];
+    return DuplicateGroup(
+      items: ordered,
+      totalSize: sizes.values.fold(0, (sum, size) => sum + size),
+    );
   }
 }
