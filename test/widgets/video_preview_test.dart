@@ -1,11 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import 'package:swipe/models/media_item.dart';
 import 'package:swipe/widgets/asset_thumbnail.dart';
+import 'package:swipe/widgets/live_photo_preview.dart';
 import 'package:swipe/widgets/video_preview.dart';
 
 final _png = Uint8List.fromList(const [
@@ -136,5 +136,71 @@ void main() {
     await tester.pumpWidget(build(_png));
     await tester.pump();
     expect(find.byType(Image), findsOneWidget);
+  });
+
+  group('media that is only in iCloud', () {
+    const channel = MethodChannel('com.fluttercandies/photo_manager');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> calls;
+
+    setUp(() {
+      calls = [];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        if (call.method == 'isLocallyAvailable') return false;
+        return null;
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    testWidgets('front video keeps the poster and never loads the file', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          VideoPreview(
+            mediaItem: _video('cloud'),
+            boxSize: const Size(360, 600),
+            thumbnail: _png,
+            isFrontCard: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byType(GestureDetector).first);
+      await tester.pump();
+
+      expect(calls, contains('isLocallyAvailable'));
+      expect(calls.where((m) => m != 'isLocallyAvailable'), isEmpty);
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_outlined), findsOneWidget);
+    });
+
+    testWidgets('front live photo keeps the still and never loads the video', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 600,
+              child: LivePhotoPreview(
+                mediaItem: MediaItem.fromAsset(
+                  AssetEntity(id: 'live', typeInt: 1, width: 10, height: 10),
+                ),
+                thumbnail: _png,
+                isFrontCard: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(calls, ['isLocallyAvailable']);
+      expect(find.byType(Image), findsOneWidget);
+    });
   });
 }

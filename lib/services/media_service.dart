@@ -74,7 +74,7 @@ class MediaService {
 
   Future<bool> requestPermission() async {
     final permission = await PhotoManager.requestPermissionExtend();
-    return permission.isAuth;
+    return permission.hasAccess;
   }
 
   Future<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})> loadGalleryData() {
