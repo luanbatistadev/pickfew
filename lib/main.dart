@@ -13,6 +13,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
+import 'screens/gallery_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/kept_media_service.dart';
 import 'services/notification_service.dart';
@@ -83,7 +84,7 @@ class SwipeCleanerApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      home: const SplashScreen(),
+      home: SplashScreen(next: (_) => const GalleryScreen()),
     );
   }
 }
