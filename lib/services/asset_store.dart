@@ -291,11 +291,7 @@ class AssetStore {
   }
 
   Future<void> _load(Database database, AssetReader? reader) async {
-    records.addAll(
-      reader == null
-          ? recordsOf(await database.rawQuery('SELECT * FROM asset'))
-          : await readRecordsOffMain(database.path, reader),
-    );
+    records.addAll(await _readRecords(database, reader));
     for (final row in await database.query('verified')) {
       verified[row['candidate'] as String] = [
         for (final group in jsonDecode(row['groups'] as String) as List)
@@ -311,6 +307,20 @@ class AssetStore {
           complete = value == 1;
       }
     }
+  }
+
+  Future<Map<String, AssetRecord>> _readRecords(
+    Database database,
+    AssetReader? reader,
+  ) async {
+    if (reader != null) {
+      try {
+        return await readRecordsOffMain(database.path, reader);
+      } catch (e) {
+        debugPrint('AssetStore off-main read failed: $e');
+      }
+    }
+    return recordsOf(await database.rawQuery('SELECT * FROM asset'));
   }
 
   Future<void> write(

@@ -331,6 +331,12 @@ void main() {
 
     expect(offMain.records, hasLength(40000));
     expect(offMain.records.values.last.hash, isNotNull);
+    final fallback = AssetStore();
+    await fallback.openWith(
+      database,
+      reader: (path) async => throw StateError('no background channel'),
+    );
+    expect(fallback.records, hasLength(40000));
     debugPrint(
       '40k rows: inline load $inlineMs ms, off-main load $offMainMs ms, '
       'longest main isolate stall $longestStall ms',
