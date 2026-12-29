@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/kept_media_service.dart';
 import 'services/notification_service.dart';
+import 'store/pro_store.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -26,6 +27,13 @@ Future<void> main() async {
       final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
       FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+      unawaited(
+        ProStore().configure().catchError(
+          (Object error, StackTrace stack) =>
+              FirebaseCrashlytics.instance.recordError(error, stack),
+        ),
+      );
 
       try {
         tz.initializeTimeZones();

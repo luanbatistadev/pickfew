@@ -27,6 +27,8 @@ dependencies:
   flutter_timezone: ^3.0.1
   share_plus: ^10.1.4
   flutter_native_splash: ^2.4.7
+  purchases_flutter: ^12.6.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -56,3 +58,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo icon.png
+    - assets/brand/pickfew_icon_1024.png

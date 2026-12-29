@@ -6,11 +6,11 @@ import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
-import '../services/media_service.dart';
 import '../services/screenshot_detector_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
@@ -41,7 +41,6 @@ class ScreenshotsScreen extends StatefulWidget {
 
 class _ScreenshotsScreenState extends State<ScreenshotsScreen>
     with ScannerListRefresh {
-  final _mediaService = MediaService();
   final Set<String> _selectedToDelete = {};
 
   bool _isDeleting = false;
@@ -99,13 +98,14 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen>
         .expand((g) => g.items)
         .where((item) => _selectedToDelete.contains(item.asset.id))
         .toList();
+    final bytes = _sizeOf(_selectedToDelete);
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
         title: context.l10n.selectedPrintsTitle(toDelete.length),
-        sizeFuture: Future.value(_sizeOf(_selectedToDelete)),
+        sizeFuture: Future.value(bytes),
       ),
     );
 
@@ -113,16 +113,16 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen>
 
     setState(() => _isDeleting = true);
 
-    final deleted = (await _mediaService.deleteReturningIds([
+    final deleted = await deleteWithinLimit(context, [
       for (final item in toDelete) item.asset.id,
-    ])).toSet();
+    ], bytes: bytes);
     widget.scanner.forget(deleted);
 
     if (!mounted) return;
 
     setState(() {
       readLists();
-      _selectedToDelete.clear();
+      _selectedToDelete.removeAll(deleted);
       _isDeleting = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(

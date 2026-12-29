@@ -4,11 +4,11 @@ import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
 import '../services/kept_media_service.dart';
-import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import 'large_video_viewer.dart';
 
@@ -82,22 +82,23 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   Future<void> _delete(List<MediaItem> toDelete) async {
     if (toDelete.isEmpty) return;
     final ids = {for (final item in toDelete) item.asset.id};
+    final bytes = _sizeOfIds(ids);
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
         title: context.l10n.selectedFilesTitle(toDelete.length),
-        sizeFuture: Future.value(_sizeOfIds(ids)),
+        sizeFuture: Future.value(bytes),
       ),
     );
     if (confirmed != true || !mounted) return;
 
     _isDeleting.value = true;
     try {
-      final deleted = (await MediaService().deleteReturningIds([
+      final deleted = await deleteWithinLimit(context, [
         for (final item in toDelete) item.asset.id,
-      ])).toSet();
+      ], bytes: bytes);
       widget.onDeleted?.call(deleted);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -106,7 +107,7 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
           backgroundColor: AppColors.success,
         ),
       );
-      _drop(ids, deleted);
+      _drop(deleted, deleted);
     } finally {
       if (mounted) _isDeleting.value = false;
     }

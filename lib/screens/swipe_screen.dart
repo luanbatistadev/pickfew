@@ -11,6 +11,7 @@ import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/action_buttons.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/media_card.dart';
 
@@ -203,18 +204,20 @@ class _SwipeScreenState extends State<SwipeScreen> {
     if (_itemsToDelete.isEmpty) return;
 
     final ids = _itemsToDelete.map((m) => m.asset.id).toList();
+    final bytes = _estimatedDeleteSize;
 
-    for (final id in ids) {
-      _fileSizeCache.remove(id);
-    }
-    _itemsToDelete.clear();
-    _deletedCountNotifier.value = 0;
     _swipeHistory.clear();
     _canUndoNotifier.value = false;
 
     _keptService.flushPendingKept();
 
-    final deletedCount = await _mediaService.deleteByIds(ids);
+    final deleted = await deleteWithinLimit(context, ids, bytes: bytes);
+    for (final id in deleted) {
+      _fileSizeCache.remove(id);
+    }
+    _itemsToDelete.removeWhere((item) => deleted.contains(item.asset.id));
+    _deletedCountNotifier.value = _itemsToDelete.length;
+    final deletedCount = deleted.length;
     _sessionDeletedCount += deletedCount;
 
     _totalCountNotifier.value -= deletedCount;

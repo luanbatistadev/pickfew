@@ -882,6 +882,174 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Tem memórias de anos atrás esperando por você'**
   String get notifOnThisDayBody;
+
+  /// No description provided for @limitTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Você já escolheu'**
+  String get limitTitle;
+
+  /// No description provided for @limitItems.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{nenhum item} =1{1 item} other{{count} itens}}'**
+  String limitItems(int count);
+
+  /// No description provided for @limitBody.
+  ///
+  /// In pt, this message translates to:
+  /// **'No grátis dá para apagar {limit} itens por dia. Com o PRO você apaga tudo agora.'**
+  String limitBody(int limit);
+
+  /// No description provided for @limitUnlock.
+  ///
+  /// In pt, this message translates to:
+  /// **'Liberar com o PRO'**
+  String get limitUnlock;
+
+  /// No description provided for @limitDeleteOnly.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Não apagar hoje} =1{Apagar só 1 hoje} other{Apagar só {count} hoje}}'**
+  String limitDeleteOnly(int count);
+
+  /// No description provided for @paywallClose.
+  ///
+  /// In pt, this message translates to:
+  /// **'Fechar'**
+  String get paywallClose;
+
+  /// No description provided for @paywallFreeable.
+  ///
+  /// In pt, this message translates to:
+  /// **'para liberar'**
+  String get paywallFreeable;
+
+  /// No description provided for @paywallCloud.
+  ///
+  /// In pt, this message translates to:
+  /// **'no iCloud'**
+  String get paywallCloud;
+
+  /// No description provided for @paywallCloudExtra.
+  ///
+  /// In pt, this message translates to:
+  /// **'+ {size} no iCloud'**
+  String paywallCloudExtra(String size);
+
+  /// No description provided for @paywallCopiesAndPrints.
+  ///
+  /// In pt, this message translates to:
+  /// **'cópias e prints'**
+  String get paywallCopiesAndPrints;
+
+  /// No description provided for @paywallBenefitUnlimited.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar sem limite'**
+  String get paywallBenefitUnlimited;
+
+  /// No description provided for @paywallBenefitBatch.
+  ///
+  /// In pt, this message translates to:
+  /// **'Apagar cópias e prints de uma vez'**
+  String get paywallBenefitBatch;
+
+  /// No description provided for @paywallBenefitVideos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Vídeos grandes em lote'**
+  String get paywallBenefitVideos;
+
+  /// No description provided for @paywallBestValue.
+  ///
+  /// In pt, this message translates to:
+  /// **'MELHOR VALOR'**
+  String get paywallBestValue;
+
+  /// No description provided for @paywallAnnual.
+  ///
+  /// In pt, this message translates to:
+  /// **'Anual'**
+  String get paywallAnnual;
+
+  /// No description provided for @paywallAnnualPrice.
+  ///
+  /// In pt, this message translates to:
+  /// **'{price} por ano'**
+  String paywallAnnualPrice(String price);
+
+  /// No description provided for @paywallWeekly.
+  ///
+  /// In pt, this message translates to:
+  /// **'Semanal'**
+  String get paywallWeekly;
+
+  /// No description provided for @paywallWeeklyTrial.
+  ///
+  /// In pt, this message translates to:
+  /// **'3 dias grátis, depois {price} por semana'**
+  String paywallWeeklyTrial(String price);
+
+  /// No description provided for @paywallPerWeek.
+  ///
+  /// In pt, this message translates to:
+  /// **'por semana'**
+  String get paywallPerWeek;
+
+  /// No description provided for @paywallContinue.
+  ///
+  /// In pt, this message translates to:
+  /// **'Continuar'**
+  String get paywallContinue;
+
+  /// No description provided for @paywallFooter.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pagamento seguro pela App Store · Cancele quando quiser'**
+  String get paywallFooter;
+
+  /// No description provided for @paywallRestore.
+  ///
+  /// In pt, this message translates to:
+  /// **'Restaurar compras'**
+  String get paywallRestore;
+
+  /// No description provided for @paywallTerms.
+  ///
+  /// In pt, this message translates to:
+  /// **'Termos'**
+  String get paywallTerms;
+
+  /// No description provided for @paywallPrivacy.
+  ///
+  /// In pt, this message translates to:
+  /// **'Privacidade'**
+  String get paywallPrivacy;
+
+  /// No description provided for @paywallUnavailable.
+  ///
+  /// In pt, this message translates to:
+  /// **'A assinatura ainda não está disponível. Tente mais tarde.'**
+  String get paywallUnavailable;
+
+  /// No description provided for @paywallPurchaseFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não foi possível concluir a compra.'**
+  String get paywallPurchaseFailed;
+
+  /// No description provided for @paywallRestoreNone.
+  ///
+  /// In pt, this message translates to:
+  /// **'Nenhuma assinatura encontrada.'**
+  String get paywallRestoreNone;
+
+  /// No description provided for @paywallTitle.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pickfew PRO'**
+  String get paywallTitle;
 }
 
 class _AppLocalizationsDelegate

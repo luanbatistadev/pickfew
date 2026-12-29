@@ -6,10 +6,10 @@ import '../l10n/l10n_extension.dart';
 import '../services/blur_detection_service.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
-import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
@@ -33,7 +33,6 @@ class BlurryPhotosScreen extends StatefulWidget {
 
 class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
     with ScannerListRefresh {
-  final MediaService _mediaService = MediaService();
 
   bool _isDeleting = false;
   List<BlurryPhoto> _blurryPhotos = [];
@@ -76,19 +75,17 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
         .where((p) => _selectedToDelete.contains(p.item.asset.id))
         .map((p) => p.item)
         .toList();
-
+    final bytes = toDelete.fold<int>(
+      0,
+      (sum, i) => sum + widget.scanner.sizeOf(i.asset.id),
+    );
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
         title: context.l10n.selectedPhotosTitle(toDelete.length),
-        sizeFuture: Future.value(
-          toDelete.fold<int>(
-            0,
-            (sum, i) => sum + widget.scanner.sizeOf(i.asset.id),
-          ),
-        ),
+        sizeFuture: Future.value(bytes),
       ),
     );
 
@@ -96,16 +93,16 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
 
     setState(() => _isDeleting = true);
 
-    final deleted = (await _mediaService.deleteReturningIds([
+    final deleted = await deleteWithinLimit(context, [
       for (final item in toDelete) item.asset.id,
-    ])).toSet();
+    ], bytes: bytes);
     widget.scanner.forget(deleted);
 
     if (!mounted) return;
 
     setState(() {
       readLists();
-      _selectedToDelete.clear();
+      _selectedToDelete.removeAll(deleted);
       _isDeleting = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(

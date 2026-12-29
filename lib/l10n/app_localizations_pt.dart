@@ -677,4 +677,116 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get notifOnThisDayBody =>
       'Tem memórias de anos atrás esperando por você';
+
+  @override
+  String get limitTitle => 'Você já escolheu';
+
+  @override
+  String limitItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count itens',
+      one: '1 item',
+      zero: 'nenhum item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String limitBody(int limit) {
+    return 'No grátis dá para apagar $limit itens por dia. Com o PRO você apaga tudo agora.';
+  }
+
+  @override
+  String get limitUnlock => 'Liberar com o PRO';
+
+  @override
+  String limitDeleteOnly(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Apagar só $count hoje',
+      one: 'Apagar só 1 hoje',
+      zero: 'Não apagar hoje',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paywallClose => 'Fechar';
+
+  @override
+  String get paywallFreeable => 'para liberar';
+
+  @override
+  String get paywallCloud => 'no iCloud';
+
+  @override
+  String paywallCloudExtra(String size) {
+    return '+ $size no iCloud';
+  }
+
+  @override
+  String get paywallCopiesAndPrints => 'cópias e prints';
+
+  @override
+  String get paywallBenefitUnlimited => 'Apagar sem limite';
+
+  @override
+  String get paywallBenefitBatch => 'Apagar cópias e prints de uma vez';
+
+  @override
+  String get paywallBenefitVideos => 'Vídeos grandes em lote';
+
+  @override
+  String get paywallBestValue => 'MELHOR VALOR';
+
+  @override
+  String get paywallAnnual => 'Anual';
+
+  @override
+  String paywallAnnualPrice(String price) {
+    return '$price por ano';
+  }
+
+  @override
+  String get paywallWeekly => 'Semanal';
+
+  @override
+  String paywallWeeklyTrial(String price) {
+    return '3 dias grátis, depois $price por semana';
+  }
+
+  @override
+  String get paywallPerWeek => 'por semana';
+
+  @override
+  String get paywallContinue => 'Continuar';
+
+  @override
+  String get paywallFooter =>
+      'Pagamento seguro pela App Store · Cancele quando quiser';
+
+  @override
+  String get paywallRestore => 'Restaurar compras';
+
+  @override
+  String get paywallTerms => 'Termos';
+
+  @override
+  String get paywallPrivacy => 'Privacidade';
+
+  @override
+  String get paywallUnavailable =>
+      'A assinatura ainda não está disponível. Tente mais tarde.';
+
+  @override
+  String get paywallPurchaseFailed => 'Não foi possível concluir a compra.';
+
+  @override
+  String get paywallRestoreNone => 'Nenhuma assinatura encontrada.';
+
+  @override
+  String get paywallTitle => 'Pickfew PRO';
 }

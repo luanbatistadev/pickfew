@@ -681,6 +681,10 @@ void main() {
     setUp(() {
       KeptMediaService.resetInstance();
       deleteCalls.clear();
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('pickfew/device'),
+        (call) async => null,
+      );
       messenger.setMockMethodCallHandler(photos, (call) async {
         if (call.method != 'deleteWithIds') return null;
         deleteCalls.add(call.arguments);
@@ -690,6 +694,10 @@ void main() {
 
     tearDown(() {
       messenger.setMockMethodCallHandler(photos, null);
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('pickfew/device'),
+        null,
+      );
       KeptMediaService.resetInstance();
     });
 

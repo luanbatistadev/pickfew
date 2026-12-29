@@ -9,6 +9,7 @@ import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
 import '../services/device_info_channel.dart';
 import '../services/media_service.dart';
+import '../store/pro_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/home/category_row.dart';
@@ -23,6 +24,7 @@ import 'blurry_photos_screen.dart';
 import 'duplicates_screen.dart';
 import 'large_videos_screen.dart';
 import 'on_this_day_viewer.dart';
+import 'paywall_screen.dart';
 import 'screenshots_screen.dart';
 import 'swipe_screen.dart';
 
@@ -73,6 +75,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ProStore().scanner = _scanner;
     _loadTip();
     _loadStorage();
     _checkPermission();
@@ -81,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (ProStore().scanner == _scanner) ProStore().scanner = null;
     if (widget.scanner == null) _scanner.dispose();
     _storage.dispose();
     _gallery.dispose();
@@ -243,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _access,
               _showTip,
               _onThisDayAssets,
+              ProStore().isPro,
             ]),
             builder: (context, _) {
               final denied =
@@ -286,21 +291,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
+                        GestureDetector(
+                          key: const Key('home-pro-pill'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: ProStore().isPro.value
+                              ? null
+                              : () => showPaywall(context),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            child: Text(
-                              context.l10n.homePro,
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.surface,
-                                fontWeight: FontWeight.w700,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (ProStore().isPro.value)
+                                      const Padding(
+                                        padding: EdgeInsets.only(right: 3),
+                                        child: Icon(
+                                          Icons.check_circle,
+                                          size: 14,
+                                          color: AppColors.surface,
+                                        ),
+                                      ),
+                                    Text(
+                                      context.l10n.homePro,
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: AppColors.surface,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
