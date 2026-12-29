@@ -264,14 +264,38 @@
   "deleteNowOrContinue": "Apagar agora ou continuar?",
   "printsScanError": "Erro ao procurar prints",
   "printsEmptyTitle": "Nenhum print encontrado",
-  "summaryPrints": "prints",
-  "summaryPeriods": "períodos",
   "scanningMorePrints": "Procurando mais prints...",
   "groupPrintCount": "{count, plural, =1{1 print} other{{count} prints}}",
   "@groupPrintCount": {
     "placeholders": {
       "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "printsSectionMeta": "{count} · {size}",
+  "@printsSectionMeta": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "printsMarkAll": "Marcar todos",
+  "printsUnmarkAll": "Desmarcar",
+  "printsDeleteButton": "{count, plural, =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}",
+  "@printsDeleteButton": {
+    "placeholders": {
+      "count": {
         "type": "int"
+      },
+      "size": {
+        "type": "String"
       }
     }
   },

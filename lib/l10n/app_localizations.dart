@@ -607,18 +607,6 @@ abstract class AppLocalizations {
   /// **'Nenhum print encontrado'**
   String get printsEmptyTitle;
 
-  /// No description provided for @summaryPrints.
-  ///
-  /// In pt, this message translates to:
-  /// **'prints'**
-  String get summaryPrints;
-
-  /// No description provided for @summaryPeriods.
-  ///
-  /// In pt, this message translates to:
-  /// **'períodos'**
-  String get summaryPeriods;
-
   /// No description provided for @scanningMorePrints.
   ///
   /// In pt, this message translates to:
@@ -630,6 +618,30 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'{count, plural, =1{1 print} other{{count} prints}}'**
   String groupPrintCount(int count);
+
+  /// No description provided for @printsSectionMeta.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count} · {size}'**
+  String printsSectionMeta(int count, String size);
+
+  /// No description provided for @printsMarkAll.
+  ///
+  /// In pt, this message translates to:
+  /// **'Marcar todos'**
+  String get printsMarkAll;
+
+  /// No description provided for @printsUnmarkAll.
+  ///
+  /// In pt, this message translates to:
+  /// **'Desmarcar'**
+  String get printsUnmarkAll;
+
+  /// No description provided for @printsDeleteButton.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}'**
+  String printsDeleteButton(int count, String size);
 
   /// No description provided for @ageLastWeek.
   ///

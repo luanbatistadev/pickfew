@@ -408,21 +408,45 @@ class AppLocalizationsPt extends AppLocalizations {
   String get printsEmptyTitle => 'Nenhum print encontrado';
 
   @override
-  String get summaryPrints => 'prints';
-
-  @override
-  String get summaryPeriods => 'períodos';
-
-  @override
   String get scanningMorePrints => 'Procurando mais prints...';
 
   @override
   String groupPrintCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count prints',
+      other: '$countString prints',
       one: '1 print',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String printsSectionMeta(int count, String size) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString · $size';
+  }
+
+  @override
+  String get printsMarkAll => 'Marcar todos';
+
+  @override
+  String get printsUnmarkAll => 'Desmarcar';
+
+  @override
+  String printsDeleteButton(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Apagar $count prints · $size',
+      one: 'Apagar 1 print · $size',
     );
     return '$_temp0';
   }

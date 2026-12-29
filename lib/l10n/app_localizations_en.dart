@@ -402,12 +402,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printsEmptyTitle => 'No screenshots found';
 
   @override
-  String get summaryPrints => 'screenshots';
-
-  @override
-  String get summaryPeriods => 'periods';
-
-  @override
   String get scanningMorePrints => 'Looking for more screenshots...';
 
   @override
@@ -417,6 +411,32 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count screenshots',
       one: '1 screenshot',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String printsSectionMeta(int count, String size) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString · $size';
+  }
+
+  @override
+  String get printsMarkAll => 'Select all';
+
+  @override
+  String get printsUnmarkAll => 'Deselect';
+
+  @override
+  String printsDeleteButton(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count screenshots · $size',
+      one: 'Delete 1 screenshot · $size',
     );
     return '$_temp0';
   }

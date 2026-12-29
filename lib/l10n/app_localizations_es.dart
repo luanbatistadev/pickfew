@@ -408,12 +408,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get printsEmptyTitle => 'No se encontraron capturas';
 
   @override
-  String get summaryPrints => 'capturas';
-
-  @override
-  String get summaryPeriods => 'períodos';
-
-  @override
   String get scanningMorePrints => 'Buscando más capturas...';
 
   @override
@@ -423,6 +417,32 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other: '$count capturas',
       one: '1 captura',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String printsSectionMeta(int count, String size) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString · $size';
+  }
+
+  @override
+  String get printsMarkAll => 'Marcar todas';
+
+  @override
+  String get printsUnmarkAll => 'Desmarcar';
+
+  @override
+  String printsDeleteButton(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Eliminar $count capturas · $size',
+      one: 'Eliminar 1 captura · $size',
     );
     return '$_temp0';
   }

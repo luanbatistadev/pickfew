@@ -210,10 +210,12 @@
   "deleteNowOrContinue": "Delete now or keep going?",
   "printsScanError": "Could not look for screenshots",
   "printsEmptyTitle": "No screenshots found",
-  "summaryPrints": "screenshots",
-  "summaryPeriods": "periods",
   "scanningMorePrints": "Looking for more screenshots...",
   "groupPrintCount": "{count, plural, =1{1 screenshot} other{{count} screenshots}}",
+  "printsSectionMeta": "{count} · {size}",
+  "printsMarkAll": "Select all",
+  "printsUnmarkAll": "Deselect",
+  "printsDeleteButton": "{count, plural, =1{Delete 1 screenshot · {size}} other{Delete {count} screenshots · {size}}}",
   "@groupPrintCount": {
     "placeholders": {
       "count": {

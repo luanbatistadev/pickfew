@@ -210,10 +210,12 @@
   "deleteNowOrContinue": "¿Eliminar ahora o seguir?",
   "printsScanError": "No se pudieron buscar las capturas",
   "printsEmptyTitle": "No se encontraron capturas",
-  "summaryPrints": "capturas",
-  "summaryPeriods": "períodos",
   "scanningMorePrints": "Buscando más capturas...",
   "groupPrintCount": "{count, plural, =1{1 captura} other{{count} capturas}}",
+  "printsSectionMeta": "{count} · {size}",
+  "printsMarkAll": "Marcar todas",
+  "printsUnmarkAll": "Desmarcar",
+  "printsDeleteButton": "{count, plural, =1{Eliminar 1 captura · {size}} other{Eliminar {count} capturas · {size}}}",
   "@groupPrintCount": {
     "placeholders": {
       "count": {
