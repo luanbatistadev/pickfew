@@ -8,6 +8,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let thumbnailQueue = DispatchQueue(
     label: "pickfew.device.thumbnail", qos: .userInitiated, attributes: .concurrent)
   private var thermalObserver: NSObjectProtocol?
+  private static let imageManager = PHCachingImageManager()
 
   func register(with messenger: FlutterBinaryMessenger) {
     let methods = FlutterMethodChannel(name: "pickfew/device", binaryMessenger: messenger)
@@ -26,7 +27,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       result(Self.thermalName(ProcessInfo.processInfo.thermalState))
     case "localFileSizes":
       let ids = call.arguments as? [String] ?? []
-      replyOffMain(result, on: sizesQueue) { Self.localFileSizes(ids) }
+      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids, local: true) }
     case "longVideos":
       let limit = call.arguments as? Int ?? 300
       replyOffMain(result, on: sizesQueue) { Self.longVideos(limit: limit) }
@@ -111,16 +112,22 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
     let options = PHImageRequestOptions()
     options.isNetworkAccessAllowed = false
-    options.deliveryMode = .highQualityFormat
-    options.isSynchronous = false
+    options.deliveryMode = .opportunistic
     options.resizeMode = .fast
-    PHImageManager.default().requestImage(
+    var best: UIImage?
+    var replied = false
+    imageManager.requestImage(
       for: asset,
       targetSize: CGSize(width: width, height: height),
       contentMode: .aspectFill,
       options: options
-    ) { image, _ in
-      completion(image)
+    ) { image, info in
+      guard !replied else { return }
+      let degraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
+      if let image { best = image }
+      if degraded && image != nil { return }
+      replied = true
+      completion(best)
     }
   }
 
@@ -135,10 +142,10 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     return ids
   }
 
-  private static func localFileSizes(_ ids: [String]) -> [String: Int64] {
+  private static func fileSizes(_ ids: [String], local: Bool) -> [String: Int64] {
     var sizes: [String: Int64] = [:]
     PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in
-      if let size = localSize(of: asset) {
+      if let size = size(of: asset, local: local) {
         sizes[asset.localIdentifier] = size
       }
     }
@@ -150,7 +157,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     var videos: Int64 = 0
     PHAsset.fetchAssets(with: nil).enumerateObjects { asset, _, _ in
       autoreleasepool {
-        guard let size = localSize(of: asset) else { return }
+        guard let size = size(of: asset, local: true) else { return }
         switch asset.mediaType {
         case .image: photos += size
         case .video: videos += size
@@ -161,15 +168,15 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     return ["photos": photos, "videos": videos]
   }
 
-  private static func localSize(of asset: PHAsset) -> Int64? {
+  private static func size(of asset: PHAsset, local: Bool) -> Int64? {
     let resources = PHAssetResource.assetResources(for: asset)
     let types = Set(resources.map(\.type))
     let primary = pick(types, edited: [.fullSizePhoto, .fullSizeVideo], original: [.photo, .video])
-    guard let primary, let primarySize = localSize(of: resources, type: primary) else {
+    guard let primary, let primarySize = size(of: resources, type: primary, local: local) else {
       return nil
     }
     let paired = pick(types, edited: [.fullSizePairedVideo], original: [.pairedVideo])
-    let pairedSize = paired.flatMap { localSize(of: resources, type: $0) } ?? 0
+    let pairedSize = paired.flatMap { size(of: resources, type: $0, local: local) } ?? 0
     return primarySize + pairedSize
   }
 
@@ -181,9 +188,22 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     edited.first(where: types.contains) ?? original.first(where: types.contains)
   }
 
-  private static func localSize(of resources: [PHAssetResource], type: PHAssetResourceType) -> Int64? {
-    guard let resource = resources.first(where: { $0.type == type }), !isMarkedNotLocal(resource),
-          resource.responds(to: NSSelectorFromString("fileSize")),
+  private static func size(
+    of resources: [PHAssetResource], type: PHAssetResourceType, local: Bool
+  ) -> Int64? {
+    guard let resource = resources.first(where: { $0.type == type }),
+          isMarkedNotLocal(resource) != local
+    else {
+      return nil
+    }
+    return dataSize(of: resource)
+  }
+
+  private static func dataSize(of resource: PHAssetResource) -> Int64? {
+    if #available(iOS 27, *), let size = resource.dataSize, size > 0 {
+      return Int64(size)
+    }
+    guard resource.responds(to: NSSelectorFromString("fileSize")),
           let size = resource.value(forKey: "fileSize") as? NSNumber
     else {
       return nil
