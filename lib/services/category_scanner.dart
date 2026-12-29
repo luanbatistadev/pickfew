@@ -25,11 +25,12 @@ const _scanOrder = [
   CategoryId.blurry,
 ];
 
-typedef SizedMedia = ({MediaItem item, int bytes});
+typedef SizedMedia = ({MediaItem item, int bytes, int cloudBytes});
 
 class CategoryScanner with WidgetsBindingObserver {
   final summaries = ValueNotifier<Map<CategoryId, CategorySummary>>({});
   final freeableBytes = ValueNotifier(0);
+  final freeableCloudBytes = ValueNotifier(0);
   final isScanning = ValueNotifier(false);
   final permissionDenied = ValueNotifier(false);
 
@@ -124,18 +125,33 @@ class CategoryScanner with WidgetsBindingObserver {
     }
     final found = <SizedMedia>[];
     await for (final batch in _videoBatches()) {
-      final items = _eligible(batch);
-      final sizes = await _device.localFileSizes(_idsOf(items));
-      for (final item in items) {
-        final bytes = sizes[item.asset.id] ?? 0;
-        if (bytes >= largeVideoBytes) found.add((item: item, bytes: bytes));
+      for (final entry in await _sized(_eligible(batch))) {
+        if (_total(entry) >= largeVideoBytes) found.add(entry);
       }
       yield _bySize(found);
     }
   }
 
   List<SizedMedia> _bySize(List<SizedMedia> entries) =>
-      [...entries]..sort((a, b) => b.bytes.compareTo(a.bytes));
+      [...entries]..sort((a, b) => _total(b).compareTo(_total(a)));
+
+  int _total(SizedMedia entry) => entry.bytes + entry.cloudBytes;
+
+  Future<List<SizedMedia>> _sized(List<MediaItem> items) async {
+    final ids = _idsOf(items);
+    final sizes = await Future.wait([
+      _device.localFileSizes(ids),
+      _device.cloudFileSizes(ids),
+    ]);
+    return [
+      for (final item in items)
+        (
+          item: item,
+          bytes: sizes[0][item.asset.id] ?? 0,
+          cloudBytes: sizes[1][item.asset.id] ?? 0,
+        ),
+    ];
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -157,6 +173,7 @@ class CategoryScanner with WidgetsBindingObserver {
     unawaited(_thermal?.cancel());
     summaries.dispose();
     freeableBytes.dispose();
+    freeableCloudBytes.dispose();
     isScanning.dispose();
     permissionDenied.dispose();
   }
@@ -172,7 +189,10 @@ class CategoryScanner with WidgetsBindingObserver {
       if (_ownsCache) await (_cacheReady ??= _cache.init());
       if (_stopped) return;
       summaries.value = {..._cache.all(), ...summaries.value};
-      if (_found.isEmpty) freeableBytes.value = _cache.freeableBytes ?? 0;
+      if (_found.isEmpty) {
+        freeableBytes.value = _cache.freeableBytes ?? 0;
+        freeableCloudBytes.value = _cache.freeableCloudBytes;
+      }
 
       final granted = await requestAccess();
       if (_stopped || !granted) return;
@@ -242,18 +262,24 @@ class CategoryScanner with WidgetsBindingObserver {
     if (failed) return;
     await _cache.save(summary);
     if (_found.length == CategoryId.values.length) {
-      await _cache.saveFreeable(freeableBytes.value);
+      await _cache.saveFreeable(
+        freeableBytes.value,
+        cloudBytes: freeableCloudBytes.value,
+      );
     }
   }
 
   void _publishFreeable() {
     final complete = _found.length == CategoryId.values.length;
     if (!complete && _cache.freeableBytes != null) return;
-    final union = <String, int>{
-      for (final found in _found.values)
-        for (final entry in found.entries) entry.key: entry.value.bytes,
+    final union = <String, SizedMedia>{
+      for (final found in _found.values) ...found,
     };
-    freeableBytes.value = union.values.fold(0, (sum, bytes) => sum + bytes);
+    freeableBytes.value = union.values.fold(0, (sum, e) => sum + e.bytes);
+    freeableCloudBytes.value = union.values.fold(
+      0,
+      (sum, e) => sum + e.cloudBytes,
+    );
   }
 
   Stream<List<MediaItem>> _candidates(CategoryId id) {
@@ -302,12 +328,13 @@ class CategoryScanner with WidgetsBindingObserver {
         )
         .toList();
     if (fresh.isNotEmpty) {
-      final sizes = await _device.localFileSizes(_idsOf(fresh));
+      final sized = await _sized(fresh);
       if (_stopped) return;
-      for (final item in fresh) {
-        final bytes = sizes[item.asset.id] ?? 0;
-        if (id == CategoryId.largeVideos && bytes < largeVideoBytes) continue;
-        found[item.asset.id] = (item: item, bytes: bytes);
+      for (final entry in sized) {
+        if (id == CategoryId.largeVideos && _total(entry) < largeVideoBytes) {
+          continue;
+        }
+        found[entry.item.asset.id] = entry;
       }
       if (!hasCache) {
         summaries.value = {...summaries.value, id: _summaryOf(id, found)};
@@ -321,7 +348,7 @@ class CategoryScanner with WidgetsBindingObserver {
   CategorySummary _summaryOf(CategoryId id, Map<String, SizedMedia> found) {
     final entries = found.values.toList();
     if (id == CategoryId.largeVideos) {
-      entries.sort((a, b) => b.bytes.compareTo(a.bytes));
+      entries.sort((a, b) => _total(b).compareTo(_total(a)));
     }
     final cover = entries
         .where((entry) => !_kept.isKept(entry.item.asset.id))
@@ -330,6 +357,7 @@ class CategoryScanner with WidgetsBindingObserver {
       id: id,
       count: entries.length,
       bytes: entries.fold(0, (sum, entry) => sum + entry.bytes),
+      cloudBytes: entries.fold(0, (sum, entry) => sum + entry.cloudBytes),
       coverAssetId: cover?.item.asset.id,
       updatedAt: DateTime.now(),
     );

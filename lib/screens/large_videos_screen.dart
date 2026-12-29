@@ -52,7 +52,10 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   }
 
   void _show(List<SizedMedia> items) {
-    _sizes = {for (final entry in items) entry.item.asset.id: entry.bytes};
+    _sizes = {
+      for (final entry in items)
+        entry.item.asset.id: entry.bytes + entry.cloudBytes,
+    };
     _items.value = items;
   }
 
@@ -142,7 +145,7 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
                     itemCount: items.length,
                     itemBuilder: (context, index) => LargeVideoCell(
                       item: items[index].item,
-                      sizeBytes: items[index].bytes,
+                      sizeBytes: _sizes[items[index].item.asset.id] ?? 0,
                       isSelected: selected.contains(items[index].item.asset.id),
                       onTap: () => _toggle(items[index].item),
                     ),

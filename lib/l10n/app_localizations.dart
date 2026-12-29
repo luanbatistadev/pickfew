@@ -277,6 +277,12 @@ abstract class AppLocalizations {
   /// **'Dá para liberar'**
   String get homeFreeable;
 
+  /// No description provided for @homeFreeableSplit.
+  ///
+  /// In pt, this message translates to:
+  /// **'{iphone} no iPhone · {cloud} no iCloud'**
+  String homeFreeableSplit(String iphone, String cloud);
+
   /// No description provided for @homeTip.
   ///
   /// In pt, this message translates to:

@@ -214,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             listenable: Listenable.merge([
               _scanner.summaries,
               _scanner.freeableBytes,
+              _scanner.freeableCloudBytes,
               _scanner.permissionDenied,
               _storage,
               _gallery,
@@ -230,7 +231,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ? _scanner.summaries.value
                   : const <CategoryId, CategorySummary>{};
               final found = summaries.values.where((s) => s.count > 0).toList()
-                ..sort((a, b) => b.bytes.compareTo(a.bytes));
+                ..sort((a, b) => b.totalBytes.compareTo(a.totalBytes));
               final bentoIds = [
                 for (final summary in found) summary.id,
                 if (granted)
@@ -242,6 +243,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (summary.count == 0) summary.id,
               ];
               final freeable = granted ? _scanner.freeableBytes.value : 0;
+              final freeableCloud = granted
+                  ? _scanner.freeableCloudBytes.value
+                  : 0;
               final storage = _storage.value;
               final onThisDay = _onThisDayAssets.value;
 
@@ -288,6 +292,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       photoBytes: _gallery.value.photoBytes,
                       videoBytes: _gallery.value.videoBytes,
                       freeableBytes: freeable,
+                      freeableCloudBytes: freeableCloud,
                     ),
                   if (_showTip.value)
                     Padding(

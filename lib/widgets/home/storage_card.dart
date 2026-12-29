@@ -20,12 +20,14 @@ class StorageCard extends StatelessWidget {
     required this.photoBytes,
     required this.videoBytes,
     required this.freeableBytes,
+    this.freeableCloudBytes = 0,
   });
 
   final DeviceStorage storage;
   final int photoBytes;
   final int videoBytes;
   final int freeableBytes;
+  final int freeableCloudBytes;
 
   @override
   Widget build(BuildContext context) {
@@ -150,17 +152,24 @@ class StorageCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
+                    Text(
+                      context.l10n.homeFreeable,
+                      style: AppTextStyles.body.copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        context.l10n.homeFreeable,
-                        style: AppTextStyles.body.copyWith(fontSize: 13),
-                      ),
-                    ),
-                    Text(
-                      MediaItem.formatSize(freeableBytes),
-                      style: AppTextStyles.body.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
+                        freeableCloudBytes > 0
+                            ? context.l10n.homeFreeableSplit(
+                                MediaItem.formatSize(freeableBytes),
+                                MediaItem.formatSize(freeableCloudBytes),
+                              )
+                            : MediaItem.formatSize(freeableBytes),
+                        textAlign: TextAlign.end,
+                        style: AppTextStyles.body.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],

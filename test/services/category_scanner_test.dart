@@ -35,10 +35,17 @@ MediaItem item(AssetEntity asset) => MediaItem.fromAsset(asset);
 
 class FakeDevice extends DeviceInfoChannel {
   final Map<String, int> sizes;
+  final Map<String, int> cloud;
   final thermal = StreamController<ThermalLevel>.broadcast();
   final List<List<String>> sizeCalls = [];
 
-  FakeDevice([this.sizes = const {}]);
+  FakeDevice([this.sizes = const {}, this.cloud = const {}]);
+
+  @override
+  Future<Map<String, int>> cloudFileSizes(List<String> assetIds) async => {
+    for (final id in assetIds)
+      if (cloud.containsKey(id)) id: cloud[id]!,
+  };
 
   @override
   Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
@@ -612,6 +619,42 @@ void main() {
       expect(scanner.summaries.value[CategoryId.blurry]!.bytes, 20);
       expect(scanner.freeableBytes.value, 25);
       expect(cache.freeableBytes, 25);
+      scanner.dispose();
+    },
+  );
+
+  test(
+    'iCloud bytes are summed per category and counted once in freeable',
+    () async {
+      final cache = await memoryCache();
+      final scanner = scannerWith(
+        device: FakeDevice(
+          {'keep': 1, 'shared': 2, 'local': 4},
+          {'shared': 100, 'cloudOnly': 300, 'clip': 150 * mb},
+        ),
+        cache: cache,
+        screenshots: [photo('local'), photo('cloudOnly')],
+        duplicates: [
+          DuplicateGroup(items: [item(photo('keep')), item(photo('shared'))]),
+        ],
+        blurry: [photo('shared'), photo('fav', favorite: true)],
+        videos: () => videoStream([video('clip')], Calls()),
+      );
+
+      await scanner.start();
+
+      final summaries = scanner.summaries.value;
+      expect(summaries[CategoryId.screenshots]!.bytes, 4);
+      expect(summaries[CategoryId.screenshots]!.cloudBytes, 300);
+      expect(summaries[CategoryId.duplicates]!.cloudBytes, 100);
+      expect(summaries[CategoryId.blurry]!.cloudBytes, 100);
+      expect(summaries[CategoryId.largeVideos]!.count, 1);
+      expect(summaries[CategoryId.largeVideos]!.cloudBytes, 150 * mb);
+      expect(scanner.freeableBytes.value, 6);
+      expect(scanner.freeableCloudBytes.value, 400 + 150 * mb);
+      expect(cache.freeableCloudBytes, 400 + 150 * mb);
+      final videos = await scanner.largeVideos().last;
+      expect(videos.single.cloudBytes, 150 * mb);
       scanner.dispose();
     },
   );

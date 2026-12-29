@@ -50,6 +50,7 @@ class FakeScanner extends CategoryScanner {
     this.result = const {},
     this.denied = false,
     this.freeable = 0,
+    this.freeableCloud = 0,
     this.request,
   }) : super(
          device: FakeDevice(),
@@ -64,6 +65,7 @@ class FakeScanner extends CategoryScanner {
   final Map<CategoryId, CategorySummary> result;
   final bool denied;
   final int freeable;
+  final int freeableCloud;
   final Future<bool> Function()? request;
   final List<String> events = [];
   int starts = 0;
@@ -85,6 +87,7 @@ class FakeScanner extends CategoryScanner {
     if (denied) return;
     summaries.value = result;
     freeableBytes.value = freeable;
+    freeableCloudBytes.value = freeableCloud;
   }
 
   @override
@@ -140,6 +143,7 @@ Future<FakeScanner> _pump(
   Map<String, Object> prefs = const {'homeTipSeen': true},
   FakeDevice? device,
   int freeable = 0,
+  int freeableCloud = 0,
   Future<List<AssetEntity>> Function()? onThisDay,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
@@ -147,6 +151,7 @@ Future<FakeScanner> _pump(
     result: result,
     denied: denied,
     freeable: freeable,
+    freeableCloud: freeableCloud,
     request: request,
   );
   addTearDown(scanner.dispose);
@@ -219,6 +224,34 @@ void main() {
     expect(find.text(MediaItem.formatSize(total)), findsOneWidget);
     expect(find.text('198 GB'), findsOneWidget);
     expect(find.text('de 256 GB'), findsOneWidget);
+  });
+
+  testWidgets('free space line splits iPhone and iCloud bytes', (tester) async {
+    await _pump(
+      tester,
+      result: _full,
+      freeable: 300 * _mb,
+      freeableCloud: 2048 * _mb,
+    );
+
+    expect(find.text('300.0 MB no iPhone · 2.0 GB no iCloud'), findsOneWidget);
+  });
+
+  testWidgets('category tiles show iPhone plus iCloud bytes', (tester) async {
+    await _pump(
+      tester,
+      result: {
+        CategoryId.blurry: CategorySummary(
+          id: CategoryId.blurry,
+          count: 3,
+          bytes: 100 * _mb,
+          cloudBytes: 200 * _mb,
+          updatedAt: DateTime(2026),
+        ),
+      },
+    );
+
+    expect(find.text('3 fotos · 300.0 MB'), findsOneWidget);
   });
 
   testWidgets('tiles show a loading state before results exist', (
@@ -491,6 +524,33 @@ void main() {
             photoBytes: 12 * _mb,
             videoBytes: 12 * _mb,
             freeableBytes: 0,
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iPhone and iCloud split fits 360 pt with textScaler 1.3', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          child: Scaffold(
+            body: StorageCard(
+              storage: DeviceStorage(totalBytes: 256 * _gb, freeBytes: 8 * _gb),
+              photoBytes: 90 * _gb,
+              videoBytes: 50 * _gb,
+              freeableBytes: 999 * _mb,
+              freeableCloudBytes: 128 * _gb,
+            ),
           ),
         ),
       ),

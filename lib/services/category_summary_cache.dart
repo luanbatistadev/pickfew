@@ -8,6 +8,7 @@ class CategorySummaryCache {
   Database? _database;
   final Map<CategoryId, CategorySummary> _entries = {};
   int? _freeableBytes;
+  int _freeableCloudBytes = 0;
 
   Future<void> init() async {
     try {
@@ -35,11 +36,21 @@ class CategorySummaryCache {
         'id INTEGER PRIMARY KEY, '
         'bytes INTEGER NOT NULL)',
       );
+      await _addCloudColumn(database, 'category_summary');
+      await _addCloudColumn(database, 'category_freeable');
       await _load();
     } catch (e) {
       debugPrint('CategorySummaryCache running in memory: $e');
       _database = null;
     }
+  }
+
+  Future<void> _addCloudColumn(Database database, String table) async {
+    final columns = await database.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((column) => column['name'] == 'cloud')) return;
+    await database.execute(
+      'ALTER TABLE $table ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0',
+    );
   }
 
   Future<void> _load() async {
@@ -51,24 +62,30 @@ class CategorySummaryCache {
         id: id,
         count: row['count'] as int,
         bytes: row['bytes'] as int,
+        cloudBytes: row['cloud'] as int? ?? 0,
         coverAssetId: row['cover'] as String?,
         updatedAt: DateTime.fromMillisecondsSinceEpoch(row['updated'] as int),
       );
     }
     final freeable = await _database!.query('category_freeable', limit: 1);
     _freeableBytes = freeable.firstOrNull?['bytes'] as int?;
+    _freeableCloudBytes = freeable.firstOrNull?['cloud'] as int? ?? 0;
   }
 
   Map<CategoryId, CategorySummary> all() => Map.unmodifiable(_entries);
 
   int? get freeableBytes => _freeableBytes;
 
-  Future<void> saveFreeable(int bytes) async {
+  int get freeableCloudBytes => _freeableCloudBytes;
+
+  Future<void> saveFreeable(int bytes, {int cloudBytes = 0}) async {
     _freeableBytes = bytes;
+    _freeableCloudBytes = cloudBytes;
     try {
       await _database?.insert('category_freeable', {
         'id': 0,
         'bytes': bytes,
+        'cloud': cloudBytes,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (e) {
       debugPrint('CategorySummaryCache write failed: $e');
@@ -82,6 +99,7 @@ class CategorySummaryCache {
         'id': summary.id.name,
         'count': summary.count,
         'bytes': summary.bytes,
+        'cloud': summary.cloudBytes,
         'cover': summary.coverAssetId,
         'updated': summary.updatedAt.millisecondsSinceEpoch,
       }, conflictAlgorithm: ConflictAlgorithm.replace);

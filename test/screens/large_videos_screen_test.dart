@@ -41,7 +41,7 @@ Future<void> _pump(
             load ??
             () => Stream.value([
               for (final item in items)
-                (item: item, bytes: sizes[item.asset.id] ?? 0),
+                (item: item, bytes: sizes[item.asset.id] ?? 0, cloudBytes: 0),
             ]),
       ),
     ),
@@ -109,11 +109,27 @@ void main() {
     final source = StreamController<List<SizedMedia>>();
     addTearDown(source.close);
     await tester.pumpWidget(_app(LargeVideosScreen(load: () => source.stream)));
-    source.add([(item: _video('a', 65), bytes: 150 * _mb)]);
+    source.add([(item: _video('a', 65), bytes: 150 * _mb, cloudBytes: 0)]);
     await tester.pump();
 
     expect(find.text('01:05'), findsOneWidget);
     expect(find.text('Tudo limpo por aqui'), findsNothing);
+  });
+
+  testWidgets('size and selection count the iCloud part too', (tester) async {
+    await _pump(
+      tester,
+      [],
+      {},
+      load: () => Stream.value([
+        (item: _video('a', 65), bytes: 50 * _mb, cloudBytes: 100 * _mb),
+      ]),
+    );
+
+    expect(find.text('150.0 MB'), findsOneWidget);
+    await tester.tap(find.text('01:05'));
+    await tester.pump();
+    expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
   });
 
   testWidgets('missing size hides the size badge', (tester) async {

@@ -68,6 +68,7 @@
   "homeLegendVideos": "Videos",
   "homeLegendOther": "Otros",
   "homeFreeable": "Puedes liberar",
+  "homeFreeableSplit": "{iphone} en el iPhone · {cloud} en iCloud",
   "homeTip": "Toca una categoría para liberar espacio",
   "homeTipOk": "OK",
   "homeSectionClean": "Limpiar",

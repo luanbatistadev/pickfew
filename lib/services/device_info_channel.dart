@@ -33,10 +33,18 @@ class DeviceInfoChannel {
     );
   }
 
-  Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
+  Future<Map<String, int>> localFileSizes(List<String> assetIds) =>
+      _fileSizes('localFileSizes', assetIds);
+
+  Future<Map<String, int>> cloudFileSizes(List<String> assetIds) =>
+      _fileSizes('cloudFileSizes', assetIds);
+
+  Future<Map<String, int>> _fileSizes(
+    String method,
+    List<String> assetIds,
+  ) async {
     if (assetIds.isEmpty) return {};
-    final result =
-        await _invoke<Map<Object?, Object?>>('localFileSizes', assetIds);
+    final result = await _invoke<Map<Object?, Object?>>(method, assetIds);
     return {
       for (final entry in (result ?? {}).entries)
         entry.key as String: (entry.value as num).toInt(),

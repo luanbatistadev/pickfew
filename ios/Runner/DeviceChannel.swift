@@ -28,6 +28,9 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     case "localFileSizes":
       let ids = call.arguments as? [String] ?? []
       replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids, local: true) }
+    case "cloudFileSizes":
+      let ids = call.arguments as? [String] ?? []
+      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids, local: false) }
     case "longVideos":
       let limit = call.arguments as? Int ?? 300
       replyOffMain(result, on: sizesQueue) { Self.longVideos(limit: limit) }

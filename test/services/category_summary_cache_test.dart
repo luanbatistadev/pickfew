@@ -66,4 +66,51 @@ void main() {
     expect(reopened.freeableBytes, 4200);
     await database.close();
   });
+
+  test('an old table without cloud bytes keeps its rows', () async {
+    final database = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+    );
+    await database.execute(
+      'CREATE TABLE category_summary (id TEXT PRIMARY KEY, '
+      'count INTEGER NOT NULL, bytes INTEGER NOT NULL, cover TEXT, '
+      'updated INTEGER NOT NULL)',
+    );
+    await database.execute(
+      'CREATE TABLE category_freeable (id INTEGER PRIMARY KEY, '
+      'bytes INTEGER NOT NULL)',
+    );
+    await database.insert('category_summary', {
+      'id': 'blurry',
+      'count': 3,
+      'bytes': 30,
+      'updated': 1000,
+    });
+    await database.insert('category_freeable', {'id': 0, 'bytes': 99});
+
+    final cache = CategorySummaryCache();
+    await cache.initWithDatabase(database);
+
+    final old = cache.all()[CategoryId.blurry]!;
+    expect(old.bytes, 30);
+    expect(old.cloudBytes, 0);
+    expect(cache.freeableBytes, 99);
+    expect(cache.freeableCloudBytes, 0);
+
+    await cache.save(
+      CategorySummary(
+        id: CategoryId.blurry,
+        count: 3,
+        bytes: 30,
+        cloudBytes: 70,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(2000),
+      ),
+    );
+    await cache.saveFreeable(99, cloudBytes: 70);
+    final reopened = CategorySummaryCache();
+    await reopened.initWithDatabase(database);
+    expect(reopened.all()[CategoryId.blurry]!.cloudBytes, 70);
+    expect(reopened.freeableCloudBytes, 70);
+    await database.close();
+  });
 }

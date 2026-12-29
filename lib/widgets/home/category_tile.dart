@@ -195,11 +195,11 @@ class CategoryTile extends StatelessWidget {
                         id == CategoryId.largeVideos
                             ? context.l10n.homeVideosSize(
                                 summary.count,
-                                MediaItem.formatSize(summary.bytes),
+                                MediaItem.formatSize(summary.totalBytes),
                               )
                             : context.l10n.homePhotosSize(
                                 summary.count,
-                                MediaItem.formatSize(summary.bytes),
+                                MediaItem.formatSize(summary.totalBytes),
                               ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
