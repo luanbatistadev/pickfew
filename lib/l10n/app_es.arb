@@ -10,7 +10,6 @@
       }
     }
   },
-  "scanError": "Error al analizar las fotos",
   "retry": "Intentar de nuevo",
   "emptyTitle": "No se encontraron fotos duplicadas",
   "emptySubtitle": "Tus fotos están organizadas.",
@@ -26,9 +25,6 @@
   "summaryGroups": "grupos",
   "summaryDuplicates": "duplicadas",
   "summaryPhotos": "fotos",
-  "phaseLoading": "Cargando fotos",
-  "phaseGrouping": "Comparando fotos",
-  "phaseHashing": "Comparando imágenes",
   "groupPhotoCount": "{count, plural, =0{Ninguna foto} =1{1 foto} other{{count} fotos}}",
   "@groupPhotoCount": {
     "placeholders": {
@@ -211,7 +207,6 @@
   "nothingLeft": "Ya no tienes fotos ni videos.",
   "reviewDone": "¡Revisión completada!",
   "deleteNowOrContinue": "¿Eliminar ahora o seguir?",
-  "printsScanError": "No se pudieron buscar las capturas",
   "printsEmptyTitle": "No se encontraron capturas",
   "scanningMorePrints": "Buscando más capturas...",
   "groupPrintCount": "{count, plural, =0{Ninguna captura} =1{1 captura} other{{count} capturas}}",
@@ -246,7 +241,6 @@
     }
   },
   "blurryHint": "Fotos con poca nitidez",
-  "analyzingPhotos": "Analizando fotos...",
   "infoName": "Nombre",
   "infoDate": "Fecha",
   "infoSize": "Tamaño",

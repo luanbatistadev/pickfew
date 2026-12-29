@@ -8,6 +8,8 @@ import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
 import 'package:swipe/screens/duplicates_screen.dart';
 import 'package:swipe/screens/swipe_screen.dart';
+import 'package:swipe/services/asset_store.dart';
+import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/duplicate_detector_service.dart';
 import 'package:swipe/theme/app_colors.dart';
 import 'package:swipe/widgets/asset_thumbnail.dart';
@@ -89,18 +91,14 @@ MediaItem _photo(String id) => MediaItem.fromAsset(
   AssetEntity(id: id, typeInt: 1, width: 3000, height: 4000),
 );
 
-class FakeDetector extends DuplicateDetectorService {
-  FakeDetector(this.groups);
+class FakeScanner extends CategoryScanner {
+  FakeScanner(this.groups)
+    : super(store: AssetStore(), requestPermission: () async => true);
 
-  final List<DuplicateGroup> groups;
+  List<DuplicateGroup> groups;
 
   @override
-  Stream<DuplicateScanProgress> detectDuplicatesStream() async* {
-    for (final group in groups) {
-      yield DuplicateScanProgress(current: 1, total: 1, newGroup: group);
-    }
-    yield const DuplicateScanProgress(current: 1, total: 1, isComplete: true);
-  }
+  List<DuplicateGroup> duplicateGroups() => groups;
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -130,7 +128,7 @@ void main() {
       items: [_photo('a'), _photo('b'), _photo('c')],
     );
     await tester.pumpWidget(
-      _app(DuplicatesScreen(detector: FakeDetector([group]))),
+      _app(DuplicatesScreen(scanner: FakeScanner([group]))),
     );
     await tester.pumpAndSettle();
 
@@ -147,13 +145,39 @@ void main() {
     expect(card, isNotEmpty);
   });
 
+  testWidgets('duplicates screen shows the store right away and follows the '
+      'queue live', (tester) async {
+    _phone(tester);
+    final scanner = FakeScanner([
+      DuplicateGroup(items: [_photo('a'), _photo('b')]),
+    ]);
+    addTearDown(scanner.dispose);
+    scanner.scanProgress.value = (done: 3, total: 10, paused: false);
+    await tester.pumpWidget(_app(DuplicatesScreen(scanner: scanner)));
+    await tester.pump();
+
+    expect(find.byType(AssetThumbnail), findsNWidgets(2));
+    expect(find.text('Analisando sua galeria · 3 de 10'), findsOneWidget);
+
+    scanner.groups = [
+      ...scanner.groups,
+      DuplicateGroup(items: [_photo('c'), _photo('d'), _photo('e')]),
+    ];
+    scanner.summaries.value = {};
+    scanner.scanProgress.value = null;
+    await tester.pump();
+
+    expect(find.byType(AssetThumbnail), findsNWidgets(5));
+    expect(find.textContaining('Analisando sua galeria'), findsNothing);
+  });
+
   testWidgets('duplicates thumbnails select and show the delete action', (
     tester,
   ) async {
     _phone(tester);
     final group = DuplicateGroup(items: [_photo('a'), _photo('b')]);
     await tester.pumpWidget(
-      _app(DuplicatesScreen(detector: FakeDetector([group]))),
+      _app(DuplicatesScreen(scanner: FakeScanner([group]))),
     );
     await tester.pumpAndSettle();
 

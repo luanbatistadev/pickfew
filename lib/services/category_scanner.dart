@@ -10,6 +10,7 @@ import 'asset_store.dart';
 import 'blur_detection_service.dart';
 import 'category_summary.dart';
 import 'device_info_channel.dart';
+import 'duplicate_detector_service.dart';
 import 'image_hash.dart';
 import 'kept_media_service.dart';
 import 'photo_source.dart';
@@ -137,7 +138,34 @@ class CategoryScanner with WidgetsBindingObserver {
     ];
   }
 
-  void forgetLargeVideos(Set<String> ids) {
+  List<DuplicateGroup> duplicateGroups() => [
+    for (final group in _duplicateGroups) ?_groupOf(group),
+  ];
+
+  List<BlurryPhoto> blurryPhotos() => [
+    for (final record in _newestFirst(_isBlurry))
+      BlurryPhoto(item: _itemOf(record), blurScore: record.blur!),
+  ]..sort((a, b) => a.blurScore.compareTo(b.blurScore));
+
+  Map<ScreenshotAge, ScreenshotGroup> screenshotGroups() {
+    final now = DateTime.now();
+    final groups = <ScreenshotAge, ScreenshotGroup>{};
+    for (final record in _newestFirst((r) => r.isScreenshot)) {
+      final age = screenshotAgeOf(
+        DateTime.fromMillisecondsSinceEpoch(record.created),
+        now,
+      );
+      groups
+          .putIfAbsent(age, () => ScreenshotGroup(age: age, items: []))
+          .items
+          .add(_itemOf(record));
+    }
+    return groups;
+  }
+
+  int sizeOf(String id) => _store.records[id]?.totalBytes ?? 0;
+
+  void forget(Set<String> ids) {
     _forgotten.addAll(ids);
     _publish();
   }
@@ -476,18 +504,44 @@ class CategoryScanner with WidgetsBindingObserver {
       if (test(r) && _eligible(r)) r,
   ]..sort((a, b) => b.created.compareTo(a.created));
 
-  Iterable<AssetRecord> _deletionsOf(List<String> group) {
-    final members = [
-      for (final id in group)
-        if (_store.records[id] case final record?
-            when !_kept.isKept(id) && !_forgotten.contains(id))
-          record,
-    ];
-    if (members.length < 2) return const [];
+  bool _isBlurry(AssetRecord record) =>
+      record.isImage && (record.blur ?? blurThreshold) < blurThreshold;
+
+  MediaItem _itemOf(AssetRecord record) =>
+      MediaItem.fromAsset(_entityOf(record));
+
+  List<AssetRecord> _members(List<String> group) => [
+    for (final id in group)
+      if (_store.records[id] case final record?
+          when !_kept.isKept(id) && !_forgotten.contains(id))
+        record,
+  ];
+
+  AssetRecord _keeperOf(List<AssetRecord> members) {
     var keeper = members.first;
     for (final member in members.skip(1)) {
       if (_isBetterKeeper(member, keeper)) keeper = member;
     }
+    return keeper;
+  }
+
+  DuplicateGroup? _groupOf(List<String> group) {
+    final members = _members(group);
+    if (members.length < 2) return null;
+    final keeper = _keeperOf(members);
+    return DuplicateGroup(
+      items: [
+        _itemOf(keeper),
+        for (final member in members)
+          if (member != keeper) _itemOf(member),
+      ],
+    );
+  }
+
+  Iterable<AssetRecord> _deletionsOf(List<String> group) {
+    final members = _members(group);
+    if (members.length < 2) return const [];
+    final keeper = _keeperOf(members);
     return members.where((m) => m != keeper && !m.favorite);
   }
 
@@ -502,9 +556,7 @@ class CategoryScanner with WidgetsBindingObserver {
     final found = {
       CategoryId.screenshots: _newestFirst((r) => r.isScreenshot),
       CategoryId.largeVideos: _largeVideos(),
-      CategoryId.blurry: _newestFirst(
-        (r) => r.isImage && (r.blur ?? blurThreshold) < blurThreshold,
-      ),
+      CategoryId.blurry: _newestFirst(_isBlurry),
       CategoryId.duplicates: [
         for (final group in _duplicateGroups) ..._deletionsOf(group),
       ],

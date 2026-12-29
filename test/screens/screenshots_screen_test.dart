@@ -6,7 +6,8 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
 import 'package:swipe/screens/screenshots_screen.dart';
-import 'package:swipe/services/device_info_channel.dart';
+import 'package:swipe/services/asset_store.dart';
+import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/screenshot_detector_service.dart';
 import 'package:swipe/widgets/image_viewer.dart';
 
@@ -16,30 +17,17 @@ MediaItem _shot(String id) => MediaItem.fromAsset(
   AssetEntity(id: id, typeInt: 1, width: 1179, height: 2556),
 );
 
-class FakeDetector extends ScreenshotDetectorService {
-  FakeDetector(this.groups);
+class FakeScanner extends CategoryScanner {
+  FakeScanner(this.groups)
+    : super(store: AssetStore(), requestPermission: () async => true);
 
   final Map<ScreenshotAge, ScreenshotGroup> groups;
 
   @override
-  Stream<ScreenshotScanProgress> detectScreenshotsStream() async* {
-    yield ScreenshotScanProgress(
-      current: 1,
-      total: 1,
-      groups: groups,
-      isComplete: true,
-    );
-  }
-}
+  Map<ScreenshotAge, ScreenshotGroup> screenshotGroups() => groups;
 
-class FakeDevice extends DeviceInfoChannel {
   @override
-  Future<({Map<String, int> local, Map<String, int> cloud})> fileSizes(
-    List<String> assetIds,
-  ) async => (
-    local: {for (final id in assetIds) id: _mb},
-    cloud: {for (final id in assetIds) id: _mb},
-  );
+  int sizeOf(String id) => 2 * _mb;
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -67,8 +55,7 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpWidget(
     _app(
       ScreenshotsScreen(
-        device: FakeDevice(),
-        detector: FakeDetector({
+        scanner: FakeScanner({
           ScreenshotAge.olderThan6Months: ScreenshotGroup(
             age: ScreenshotAge.olderThan6Months,
             items: [for (var i = 0; i < 7; i++) _shot('old$i')],

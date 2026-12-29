@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/category_scanner.dart';
 import '../services/duplicate_detector_service.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
@@ -12,89 +11,53 @@ import '../theme/app_colors.dart';
 import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
+import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
 
 class DuplicatesScreen extends StatefulWidget {
-  const DuplicatesScreen({super.key, this.detector});
+  const DuplicatesScreen({super.key, required this.scanner});
 
-  final DuplicateDetectorService? detector;
+  final CategoryScanner scanner;
 
   @override
   State<DuplicatesScreen> createState() => _DuplicatesScreenState();
 }
 
 class _DuplicatesScreenState extends State<DuplicatesScreen> {
-  late final DuplicateDetectorService _detector =
-      widget.detector ?? DuplicateDetectorService();
   final MediaService _mediaService = MediaService();
   final KeptMediaService _keptService = KeptMediaService();
+  late final Listenable _updates = Listenable.merge([
+    widget.scanner.summaries,
+    widget.scanner.scanProgress,
+  ]);
 
-  bool _isScanning = true;
   bool _isDeleting = false;
   List<DuplicateGroup> _groups = [];
   final Set<String> _selectedToDelete = {};
-  int _progress = 0;
-  int _total = 0;
-  ScanPhase _phase = ScanPhase.loading;
-  String? _error;
-  StreamSubscription<DuplicateScanProgress>? _subscription;
+  ScanProgress? _progress;
+
+  bool get _isScanning => _progress != null && !_progress!.paused;
 
   @override
   void initState() {
     super.initState();
-    _scan();
+    _read();
+    _updates.addListener(_refresh);
   }
 
   @override
   void dispose() {
-    _subscription?.cancel();
+    _updates.removeListener(_refresh);
     super.dispose();
   }
 
-  void _scan() {
-    _subscription?.cancel();
+  void _read() {
+    _groups = widget.scanner.duplicateGroups();
+    _progress = widget.scanner.scanProgress.value;
+  }
 
-    setState(() {
-      _isScanning = true;
-      _isDeleting = false;
-      _progress = 0;
-      _total = 0;
-      _phase = ScanPhase.loading;
-      _groups = [];
-      _selectedToDelete.clear();
-      _error = null;
-    });
-
-    _subscription = _detector.detectDuplicatesStream().listen(
-      (event) {
-        if (!mounted) return;
-
-        setState(() {
-          _progress = event.current;
-          _total = event.total;
-          _phase = event.phase;
-
-          if (event.newGroup != null) {
-            _groups.add(event.newGroup!);
-          }
-
-          if (event.isComplete) {
-            _isScanning = false;
-          }
-
-          if (event.error != null) {
-            _error = event.error;
-          }
-        });
-      },
-      onError: (e) {
-        if (!mounted) return;
-        setState(() {
-          _isScanning = false;
-          _error = e.toString();
-        });
-      },
-    );
+  void _refresh() {
+    if (mounted) setState(_read);
   }
 
   void _toggleSelection(MediaItem item) {
@@ -127,14 +90,6 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     });
   }
 
-  Future<int> _computeTotalSize(List<MediaItem> items) async {
-    int total = 0;
-    for (final item in items) {
-      total += await item.fileSizeAsync;
-    }
-    return total;
-  }
-
   Future<void> _deleteSelected() async {
     if (_selectedToDelete.isEmpty) return;
 
@@ -147,14 +102,18 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       }
     }
 
-    final sizeFuture = _computeTotalSize(toDelete);
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
         title: context.l10n.selectedFilesTitle(toDelete.length),
-        sizeFuture: sizeFuture,
+        sizeFuture: Future.value(
+          toDelete.fold<int>(
+            0,
+            (sum, i) => sum + widget.scanner.sizeOf(i.asset.id),
+          ),
+        ),
       ),
     );
 
@@ -162,28 +121,22 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
     setState(() => _isDeleting = true);
 
-    final deleted = await _mediaService.deleteMultipleMedia(toDelete);
+    final deleted = (await _mediaService.deleteReturningIds([
+      for (final item in toDelete) item.asset.id,
+    ])).toSet();
+    widget.scanner.forget(deleted);
 
     if (!mounted) return;
 
     setState(() {
-      final updatedGroups = <DuplicateGroup>[];
-      for (final group in _groups) {
-        final remainingItems = group.items
-            .where((item) => !_selectedToDelete.contains(item.asset.id))
-            .toList();
-        if (remainingItems.length > 1) {
-          updatedGroups.add(DuplicateGroup(items: remainingItems));
-        }
-      }
-      _groups = updatedGroups;
+      _read();
       _selectedToDelete.clear();
       _isDeleting = false;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.l10n.deletedSnack(deleted)),
+        content: Text(context.l10n.deletedSnack(deleted.length)),
         backgroundColor: AppColors.success,
       ),
     );
@@ -211,8 +164,6 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (_error != null && _groups.isEmpty) {
-      body = _ErrorWidget(error: _error!, onRetry: _scan);
     } else if (!_isScanning && _groups.isEmpty) {
       body = const _EmptyWidget();
     } else {
@@ -223,10 +174,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         onSelectAllExceptFirst: _selectAllExceptFirst,
         onKeepGroup: _keepGroup,
         onOpenViewer: _openViewer,
-        isScanning: _isScanning,
-        progress: _progress,
-        total: _total,
-        phase: _phase,
+        progress: _isScanning ? _progress : null,
       );
     }
 
@@ -261,48 +209,6 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         ],
       ),
       body: body,
-    );
-  }
-}
-
-class _ErrorWidget extends StatelessWidget {
-  final String error;
-  final VoidCallback onRetry;
-
-  const _ErrorWidget({required this.error, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 80, color: AppColors.textSecondary),
-          const SizedBox(height: 24),
-          Text(
-            context.l10n.scanError,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              error,
-              style: TextStyle(color: AppColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            child: Text(
-              context.l10n.retry,
-              style: const TextStyle(color: AppColors.surface),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -365,10 +271,7 @@ class _DuplicatesList extends StatelessWidget {
   final void Function(DuplicateGroup) onSelectAllExceptFirst;
   final void Function(DuplicateGroup) onKeepGroup;
   final void Function(DuplicateGroup, int) onOpenViewer;
-  final bool isScanning;
-  final int progress;
-  final int total;
-  final ScanPhase phase;
+  final ScanProgress? progress;
 
   const _DuplicatesList({
     required this.groups,
@@ -377,14 +280,13 @@ class _DuplicatesList extends StatelessWidget {
     required this.onSelectAllExceptFirst,
     required this.onKeepGroup,
     required this.onOpenViewer,
-    required this.isScanning,
     required this.progress,
-    required this.total,
-    required this.phase,
   });
 
   @override
   Widget build(BuildContext context) {
+    final progress = this.progress;
+    final isScanning = progress != null;
     final itemCount = groups.length + 1 + (isScanning ? 1 : 0);
 
     return ListView.builder(
@@ -400,11 +302,7 @@ class _DuplicatesList extends StatelessWidget {
         }
 
         if (isScanning && index == itemCount - 1) {
-          return _ScanningIndicator(
-            progress: progress,
-            total: total,
-            phase: phase,
-          );
+          return _ScanningIndicator(progress: progress);
         }
 
         final group = groups[index - 1];
@@ -476,24 +374,12 @@ class _DuplicatesSummary extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final int progress;
-  final int total;
-  final ScanPhase phase;
+  final ScanProgress progress;
 
-  const _ScanningIndicator({
-    required this.progress,
-    required this.total,
-    required this.phase,
-  });
+  const _ScanningIndicator({required this.progress});
 
   @override
   Widget build(BuildContext context) {
-    final phaseText = switch (phase) {
-      ScanPhase.loading => context.l10n.phaseLoading,
-      ScanPhase.grouping => context.l10n.phaseGrouping,
-      ScanPhase.hashing => context.l10n.phaseHashing,
-    };
-    final percent = total > 0 ? (progress / total * 100).toInt() : 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -501,38 +387,7 @@ class _ScanningIndicator extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: GradientProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  phaseText,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$progress / $total ($percent%)',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: ScanProgressLine(progress: progress),
     );
   }
 }

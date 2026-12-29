@@ -10,7 +10,6 @@
       }
     }
   },
-  "scanError": "Could not scan your photos",
   "retry": "Try again",
   "emptyTitle": "No duplicates found",
   "emptySubtitle": "Your photos are organized.",
@@ -26,9 +25,6 @@
   "summaryGroups": "groups",
   "summaryDuplicates": "duplicates",
   "summaryPhotos": "photos",
-  "phaseLoading": "Loading photos",
-  "phaseGrouping": "Comparing photos",
-  "phaseHashing": "Comparing images",
   "groupPhotoCount": "{count, plural, =0{No photos} =1{1 photo} other{{count} photos}}",
   "@groupPhotoCount": {
     "placeholders": {
@@ -211,7 +207,6 @@
   "nothingLeft": "You have no photos or videos left.",
   "reviewDone": "Review complete!",
   "deleteNowOrContinue": "Delete now or keep going?",
-  "printsScanError": "Could not look for screenshots",
   "printsEmptyTitle": "No screenshots found",
   "scanningMorePrints": "Looking for more screenshots...",
   "groupPrintCount": "{count, plural, =0{No screenshots} =1{1 screenshot} other{{count} screenshots}}",
@@ -246,7 +241,6 @@
     }
   },
   "blurryHint": "Photos that are not sharp",
-  "analyzingPhotos": "Analyzing photos...",
   "infoName": "Name",
   "infoDate": "Date",
   "infoSize": "Size",

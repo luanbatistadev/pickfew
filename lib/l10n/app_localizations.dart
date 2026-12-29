@@ -115,12 +115,6 @@ abstract class AppLocalizations {
   /// **'Apagar ({count})'**
   String deleteSelected(int count);
 
-  /// No description provided for @scanError.
-  ///
-  /// In pt, this message translates to:
-  /// **'Erro ao analisar as fotos'**
-  String get scanError;
-
   /// No description provided for @retry.
   ///
   /// In pt, this message translates to:
@@ -168,24 +162,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'fotos'**
   String get summaryPhotos;
-
-  /// No description provided for @phaseLoading.
-  ///
-  /// In pt, this message translates to:
-  /// **'Carregando fotos'**
-  String get phaseLoading;
-
-  /// No description provided for @phaseGrouping.
-  ///
-  /// In pt, this message translates to:
-  /// **'Comparando fotos'**
-  String get phaseGrouping;
-
-  /// No description provided for @phaseHashing.
-  ///
-  /// In pt, this message translates to:
-  /// **'Comparando imagens'**
-  String get phaseHashing;
 
   /// No description provided for @groupPhotoCount.
   ///
@@ -613,12 +589,6 @@ abstract class AppLocalizations {
   /// **'Apagar agora ou continuar?'**
   String get deleteNowOrContinue;
 
-  /// No description provided for @printsScanError.
-  ///
-  /// In pt, this message translates to:
-  /// **'Erro ao procurar prints'**
-  String get printsScanError;
-
   /// No description provided for @printsEmptyTitle.
   ///
   /// In pt, this message translates to:
@@ -720,12 +690,6 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Fotos com pouca nitidez'**
   String get blurryHint;
-
-  /// No description provided for @analyzingPhotos.
-  ///
-  /// In pt, this message translates to:
-  /// **'Analisando fotos...'**
-  String get analyzingPhotos;
 
   /// No description provided for @infoName.
   ///

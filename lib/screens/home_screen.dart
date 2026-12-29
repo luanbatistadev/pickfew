@@ -186,17 +186,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _open(CategoryId id) async {
     final screen = switch (id) {
-      CategoryId.duplicates => const DuplicatesScreen(),
-      CategoryId.blurry => const BlurryPhotosScreen(),
-      CategoryId.screenshots => const ScreenshotsScreen(),
+      CategoryId.duplicates => DuplicatesScreen(scanner: _scanner),
+      CategoryId.blurry => BlurryPhotosScreen(scanner: _scanner),
+      CategoryId.screenshots => ScreenshotsScreen(scanner: _scanner),
       CategoryId.largeVideos => LargeVideosScreen(
         load: _scanner.largeVideos,
-        onDeleted: _scanner.forgetLargeVideos,
+        onDeleted: _scanner.forget,
       ),
     };
-    _scanner.hold();
+    final playsVideo = id == CategoryId.largeVideos;
+    if (playsVideo) _scanner.hold();
     await _push(screen);
-    _scanner.release();
+    if (playsVideo) _scanner.release();
     if (mounted) unawaited(_scanner.rescan(id));
   }
 

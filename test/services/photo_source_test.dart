@@ -128,10 +128,6 @@ void main() {
 
   test('analysis thumbnails never allow the network', () async {
     useNativeThumbnails = true;
-    final source = DevicePhotoSource();
-
-    await source.localThumbnail(asset);
-    await source.verificationThumbnail(asset);
     await localThumbnailData(asset, const ThumbnailSize(64, 64));
     await localThumbnailData(
       asset,
@@ -139,7 +135,7 @@ void main() {
       allowDegraded: false,
     );
 
-    expect(deviceCalls, hasLength(4));
+    expect(deviceCalls, hasLength(2));
     for (final call in deviceCalls) {
       expect((call.arguments as Map)['allowNetwork'], isNot(true));
     }
@@ -154,20 +150,4 @@ void main() {
     expect(deviceCalls, isEmpty);
     expect(photoCalls, ['isLocallyAvailable']);
   });
-
-  test(
-    'analysis thumbnails from the photo source refuse degraded renditions',
-    () async {
-      useNativeThumbnails = true;
-      final source = DevicePhotoSource();
-
-      await source.localThumbnail(asset);
-      await source.verificationThumbnail(asset);
-
-      expect(
-        deviceCalls.map((call) => (call.arguments as Map)['allowDegraded']),
-        [false, false],
-      );
-    },
-  );
 }

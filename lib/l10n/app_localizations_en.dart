@@ -20,9 +20,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get scanError => 'Could not scan your photos';
-
-  @override
   String get retry => 'Try again';
 
   @override
@@ -54,15 +51,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get summaryPhotos => 'photos';
-
-  @override
-  String get phaseLoading => 'Loading photos';
-
-  @override
-  String get phaseGrouping => 'Comparing photos';
-
-  @override
-  String get phaseHashing => 'Comparing images';
 
   @override
   String groupPhotoCount(int count) {
@@ -426,9 +414,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteNowOrContinue => 'Delete now or keep going?';
 
   @override
-  String get printsScanError => 'Could not look for screenshots';
-
-  @override
   String get printsEmptyTitle => 'No screenshots found';
 
   @override
@@ -511,9 +496,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blurryHint => 'Photos that are not sharp';
-
-  @override
-  String get analyzingPhotos => 'Analyzing photos...';
 
   @override
   String get infoName => 'Name';

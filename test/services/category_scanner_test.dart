@@ -9,6 +9,7 @@ import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/category_summary.dart';
 import 'package:swipe/services/device_info_channel.dart';
 import 'package:swipe/services/kept_media_service.dart';
+import 'package:swipe/services/screenshot_detector_service.dart';
 
 const mb = 1024 * 1024;
 
@@ -108,12 +109,14 @@ class FakeDevice extends DeviceInfoChannel {
 class FakeAnalyzer {
   final Map<String, int> hashes;
   final Map<String, double> blur;
+  final Set<String> unreadable;
   final Duration delay;
   final List<String> analyzed = [];
 
   FakeAnalyzer({
     this.hashes = const {},
     this.blur = const {},
+    this.unreadable = const {},
     this.delay = Duration.zero,
   });
 
@@ -122,10 +125,15 @@ class FakeAnalyzer {
     analyzed.addAll(images.map((r) => r.id));
     return {
       for (final r in images)
-        r.id: (hash: r.hash == null ? hashes[r.id] : null, blur: blur[r.id]),
+        r.id: (
+          hash: r.hash == null ? hashes[r.id] ?? uniqueHash(r.id) : null,
+          blur: unreadable.contains(r.id) ? null : blur[r.id] ?? 500,
+        ),
     };
   }
 }
+
+int uniqueHash(String id) => id.hashCode * 0x9E3779B97F4A7C15;
 
 class FakeVerifier {
   final List<List<String>> calls = [];
@@ -663,7 +671,7 @@ void main() {
       'big',
     );
 
-    scanner.forgetLargeVideos({'big'});
+    scanner.forget({'big'});
     expect(scanner.summaries.value[CategoryId.largeVideos]!.count, 1);
     expect((await scanner.largeVideos().last).single.item.asset.id, 'edge');
     scanner.dispose();
@@ -722,6 +730,162 @@ void main() {
     await Future.wait([run, again]);
 
     expect(device.tokensSent, hasLength(2));
+    scanner.dispose();
+  });
+
+  test('a failed thumbnail is retried on later launches up to three times, '
+      'then only when modified', () async {
+    final database = await databaseFactory.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    final analyzer = FakeAnalyzer(
+      hashes: {'ok': otherHash, 'cloud': sharedHash},
+      unreadable: {'cloud'},
+    );
+    Future<AssetStore> launch(FakeDevice device) async {
+      final store = await openStore(database);
+      final scanner = scannerWith(
+        device: device,
+        store: store,
+        analyzer: analyzer,
+      );
+      await scanner.start();
+      scanner.dispose();
+      return store;
+    }
+
+    var store = await launch(FakeDevice([image('ok'), image('cloud')]));
+    expect(store.records['cloud']!.attempts, 1);
+    expect(store.records['cloud']!.analyzed, isFalse);
+    expect(store.records['cloud']!.hash, sharedHash);
+    expect(store.records['ok']!.analyzed, isTrue);
+    expect(store.complete, isTrue);
+
+    FakeDevice unchanged() => FakeDevice(const [])
+      ..change = (
+        full: false,
+        token: null,
+        changed: <String>[],
+        deleted: <String>[],
+      );
+    analyzer.analyzed.clear();
+    store = await launch(unchanged());
+    expect(analyzer.analyzed, ['cloud']);
+    expect(store.records['cloud']!.attempts, 2);
+
+    store = await launch(unchanged());
+    expect(store.records['cloud']!.attempts, 3);
+    expect(store.records['cloud']!.analyzed, isTrue);
+
+    analyzer.analyzed.clear();
+    await launch(unchanged());
+    expect(analyzer.analyzed, isEmpty);
+
+    store = await launch(
+      FakeDevice([image('cloud', modified: 2)])
+        ..change = (
+          full: false,
+          token: null,
+          changed: ['cloud'],
+          deleted: <String>[],
+        ),
+    );
+    expect(analyzer.analyzed, ['cloud']);
+    expect(store.records['cloud']!.attempts, 1);
+    expect(store.records['cloud']!.analyzed, isFalse);
+    await database.close();
+  });
+
+  test('a failed thumbnail is not retried again in the same session', () async {
+    final store = await openStore();
+    final device = FakeDevice([image('cloud')]);
+    final analyzer = FakeAnalyzer(unreadable: {'cloud'});
+    final scanner = scannerWith(
+      device: device,
+      store: store,
+      analyzer: analyzer,
+    );
+    await scanner.start();
+    device.change = (
+      full: false,
+      token: null,
+      changed: <String>[],
+      deleted: <String>[],
+    );
+    await scanner.rescan(CategoryId.blurry);
+
+    expect(analyzer.analyzed, ['cloud']);
+    expect(device.tokensSent, hasLength(2));
+    expect(scanner.summaries.value.keys, unorderedEquals(CategoryId.values));
+    scanner.dispose();
+  });
+
+  test('screens read groups, blurry photos and screenshots from the store, '
+      'and forgotten ids disappear', () async {
+    final store = await openStore();
+    final now = DateTime.now();
+    int daysAgo(int days) =>
+        now.subtract(Duration(days: days)).millisecondsSinceEpoch;
+    await store.write([
+      image(
+        'a',
+      ).withAnalysis(hash: sharedHash, blur: 500, bytes: 5, analyzed: true),
+      image(
+        'b',
+        width: 40,
+      ).withAnalysis(hash: sharedHash, blur: 500, bytes: 6, analyzed: true),
+      image(
+        'c',
+      ).withAnalysis(hash: sharedHash, blur: 500, bytes: 7, analyzed: true),
+      image('soft').withAnalysis(blur: 60, bytes: 1, analyzed: true),
+      image('mush').withAnalysis(blur: 5, bytes: 1, analyzed: true),
+      image(
+        'new',
+        screenshot: true,
+        created: daysAgo(1),
+      ).withAnalysis(blur: 500, bytes: 3, cloud: 4, analyzed: true),
+      image(
+        'old',
+        screenshot: true,
+        created: daysAgo(400),
+      ).withAnalysis(blur: 500, bytes: 1, analyzed: true),
+    ], markComplete: true);
+    store.verified[candidateKey(['a', 'b', 'c'])] = [
+      ['a', 'b', 'c'],
+    ];
+    KeptMediaService().trackKept('c');
+    final scanner = scannerWith(
+      device: FakeDevice(const [])
+        ..change = (
+          full: false,
+          token: null,
+          changed: <String>[],
+          deleted: <String>[],
+        ),
+      store: store,
+    );
+    await scanner.start();
+
+    final groups = scanner.duplicateGroups();
+    expect(groups.single.items.map((i) => i.asset.id), ['b', 'a']);
+    expect(groups.single.suggestedDeletions, ['a']);
+    expect(scanner.blurryPhotos().map((p) => p.item.asset.id), [
+      'mush',
+      'soft',
+    ]);
+    final shots = scanner.screenshotGroups();
+    expect(shots[ScreenshotAge.lastWeek]!.items.single.asset.id, 'new');
+    expect(shots[ScreenshotAge.olderThan6Months]!.items.single.asset.id, 'old');
+    expect(scanner.sizeOf('new'), 7);
+
+    var updates = 0;
+    scanner.summaries.addListener(() => updates++);
+    scanner.forget({'a', 'mush', 'new'});
+    expect(updates, 1);
+    expect(scanner.duplicateGroups(), isEmpty);
+    expect(scanner.blurryPhotos().single.item.asset.id, 'soft');
+    expect(scanner.screenshotGroups().keys, [ScreenshotAge.olderThan6Months]);
     scanner.dispose();
   });
 }

@@ -466,8 +466,8 @@ void main() {
     expect(find.byType(PermissionCard), findsNothing);
   });
 
-  testWidgets('returning from a category screen holds the scan while open '
-      'and rescans only that category', (tester) async {
+  testWidgets('large videos hold the scan while open, other categories keep '
+      'it running, and returning rescans', (tester) async {
     tester.view.physicalSize = const Size(440, 956);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -494,8 +494,6 @@ void main() {
       'hold',
       'release',
       'rescan:largeVideos',
-      'hold',
-      'release',
       'rescan:duplicates',
     ]);
     expect(device.galleryCalls, 1);

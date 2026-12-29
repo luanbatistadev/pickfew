@@ -20,9 +20,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get scanError => 'Erro ao analisar as fotos';
-
-  @override
   String get retry => 'Tentar novamente';
 
   @override
@@ -54,15 +51,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get summaryPhotos => 'fotos';
-
-  @override
-  String get phaseLoading => 'Carregando fotos';
-
-  @override
-  String get phaseGrouping => 'Comparando fotos';
-
-  @override
-  String get phaseHashing => 'Comparando imagens';
 
   @override
   String groupPhotoCount(int count) {
@@ -433,9 +421,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get deleteNowOrContinue => 'Apagar agora ou continuar?';
 
   @override
-  String get printsScanError => 'Erro ao procurar prints';
-
-  @override
   String get printsEmptyTitle => 'Nenhum print encontrado';
 
   @override
@@ -522,9 +507,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get blurryHint => 'Fotos com pouca nitidez';
-
-  @override
-  String get analyzingPhotos => 'Analisando fotos...';
 
   @override
   String get infoName => 'Nome';
