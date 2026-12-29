@@ -14,6 +14,7 @@ enum ThermalLevel { nominal, fair, serious, critical }
 class DeviceInfoChannel {
   static const _methods = MethodChannel('pickfew/device');
   static const _thermalEvents = EventChannel('pickfew/device/thermal');
+  static const _thumbnailTimeout = Duration(seconds: 8);
 
   Future<T?> _invoke<T>(String method, [Object? arguments]) async {
     try {
@@ -64,12 +65,17 @@ class DeviceInfoChannel {
     return [...?result?.whereType<String>()];
   }
 
-  Future<Uint8List?> thumbnail(String id, int width, int height) =>
-      _invoke<Uint8List>('thumbnail', {
-        'id': id,
-        'width': width,
-        'height': height,
-      });
+  Future<Uint8List?> thumbnail(
+    String id,
+    int width,
+    int height, {
+    bool allowDegraded = true,
+  }) => _invoke<Uint8List>('thumbnail', {
+    'id': id,
+    'width': width,
+    'height': height,
+    'allowDegraded': allowDegraded,
+  }).timeout(_thumbnailTimeout, onTimeout: () => null);
 
   Future<ThermalLevel> thermalLevel() async =>
       _parseThermal(await _invoke<String>('thermalLevel'));

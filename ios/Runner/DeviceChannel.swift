@@ -5,10 +5,11 @@ import UIKit
 final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let galleryQueue = DispatchQueue(label: "pickfew.device.gallery", qos: .utility)
   private let sizesQueue = DispatchQueue(label: "pickfew.device.sizes", qos: .utility)
-  private let thumbnailQueue = DispatchQueue(
-    label: "pickfew.device.thumbnail", qos: .userInitiated, attributes: .concurrent)
+  private let thumbnailQueue = DispatchQueue(label: "pickfew.device.thumbnail", qos: .userInitiated)
+  private let thumbnailSlots = DispatchSemaphore(value: 4)
   private var thermalObserver: NSObjectProtocol?
   private static let imageManager = PHCachingImageManager()
+  private static let thumbnailTimeout: TimeInterval = 8
 
   func register(with messenger: FlutterBinaryMessenger) {
     let methods = FlutterMethodChannel(name: "pickfew/device", binaryMessenger: messenger)
@@ -45,11 +46,14 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
         result(nil)
         return
       }
-      let queue = thumbnailQueue
-      queue.async {
-        Self.thumbnail(id: id, width: width, height: height) { image in
-          queue.async {
+      let allowDegraded = args["allowDegraded"] as? Bool ?? true
+      let slots = thumbnailSlots
+      thumbnailQueue.async {
+        slots.wait()
+        Self.thumbnail(id: id, width: width, height: height, allowDegraded: allowDegraded) { image in
+          DispatchQueue.global(qos: .userInitiated).async {
             let data = image?.jpegData(compressionQuality: 0.8).map(FlutterStandardTypedData.init(bytes:))
+            slots.signal()
             DispatchQueue.main.async { result(data) }
           }
         }
@@ -105,7 +109,8 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   }
 
   private static func thumbnail(
-    id: String, width: Int, height: Int, completion: @escaping (UIImage?) -> Void
+    id: String, width: Int, height: Int, allowDegraded: Bool,
+    completion: @escaping (UIImage?) -> Void
   ) {
     guard width > 0, height > 0,
           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
@@ -117,20 +122,39 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     options.isNetworkAccessAllowed = false
     options.deliveryMode = .opportunistic
     options.resizeMode = .fast
+    let lock = NSLock()
     var best: UIImage?
-    var replied = false
+    var finished = false
+    let finish: (UIImage?) -> Void = { image in
+      lock.lock()
+      guard !finished else {
+        lock.unlock()
+        return
+      }
+      finished = true
+      let value = image ?? best
+      lock.unlock()
+      completion(value)
+    }
+    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + thumbnailTimeout) {
+      finish(nil)
+    }
     imageManager.requestImage(
       for: asset,
       targetSize: CGSize(width: width, height: height),
       contentMode: .aspectFill,
       options: options
     ) { image, info in
-      guard !replied else { return }
       let degraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
-      if let image { best = image }
-      if degraded && image != nil { return }
-      replied = true
-      completion(best)
+      if degraded && image != nil {
+        if allowDegraded {
+          lock.lock()
+          best = image
+          lock.unlock()
+        }
+        return
+      }
+      finish(image)
     }
   }
 

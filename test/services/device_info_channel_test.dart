@@ -87,7 +87,12 @@ void main() {
     final bytes = await deviceInfo.thumbnail('abc', 200, 300);
 
     expect(sentMethod, 'thumbnail');
-    expect(sentArgs, {'id': 'abc', 'width': 200, 'height': 300});
+    expect(sentArgs, {
+      'id': 'abc',
+      'width': 200,
+      'height': 300,
+      'allowDegraded': true,
+    });
     expect(bytes, [1, 2, 3]);
   });
 
@@ -97,6 +102,18 @@ void main() {
 
     messenger.setMockMethodCallHandler(channel, null);
     expect(await deviceInfo.thumbnail('abc', 10, 10), isNull);
+  });
+
+  test('thumbnail for analysis refuses degraded renditions', () async {
+    Object? sentArgs;
+    mockMethods((call) {
+      sentArgs = call.arguments;
+      return null;
+    });
+
+    await deviceInfo.thumbnail('abc', 64, 64, allowDegraded: false);
+
+    expect((sentArgs as Map)['allowDegraded'], isFalse);
   });
 
   test('storage falls back to zeros on PlatformException', () async {

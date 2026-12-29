@@ -50,6 +50,7 @@ void main() {
         'id': 'cloud',
         'width': 64,
         'height': 32,
+        'allowDegraded': true,
       });
       expect(photoCalls, isEmpty);
     },
@@ -65,6 +66,7 @@ void main() {
       'id': 'cloud',
       'width': 800,
       'height': 600,
+      'allowDegraded': true,
     });
     expect(photoCalls, isEmpty);
   });
@@ -78,4 +80,20 @@ void main() {
     expect(deviceCalls, isEmpty);
     expect(photoCalls, ['isLocallyAvailable']);
   });
+
+  test(
+    'analysis thumbnails from the photo source refuse degraded renditions',
+    () async {
+      useNativeThumbnails = true;
+      final source = DevicePhotoSource();
+
+      await source.localThumbnail(asset);
+      await source.verificationThumbnail(asset);
+
+      expect(
+        deviceCalls.map((call) => (call.arguments as Map)['allowDegraded']),
+        [false, false],
+      );
+    },
+  );
 }

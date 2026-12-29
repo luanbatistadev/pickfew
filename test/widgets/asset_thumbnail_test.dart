@@ -1,9 +1,11 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import 'package:swipe/services/photo_source.dart';
 import 'package:swipe/theme/app_colors.dart';
 import 'package:swipe/widgets/asset_thumbnail.dart';
 
@@ -250,5 +252,42 @@ void main() {
     expect(await cache.load(asset, 10, 10, loader), isNull);
     expect(await cache.load(asset, 10, 10, loader), isNull);
     expect(calls, 2);
+  });
+
+  testWidgets('a native thumbnail that never answers gives up and can retry', (
+    tester,
+  ) async {
+    const channel = MethodChannel('pickfew/device');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) {
+      calls++;
+      return Completer<Object?>().future;
+    });
+    useNativeThumbnails = true;
+    addTearDown(() {
+      useNativeThumbnails = false;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+    final cache = ThumbnailMemoryCache.withBudget(1024);
+    final asset = AssetEntity(id: 'stuck', typeInt: 1, width: 1, height: 1);
+
+    Uint8List? result = Uint8List(1);
+    var finished = false;
+    cache.load(asset, 10, 10, localThumbnailLoader).then((data) {
+      result = data;
+      finished = true;
+    });
+    await tester.pump(const Duration(seconds: 7));
+    expect(finished, isFalse);
+    await tester.pump(const Duration(seconds: 2));
+    expect(finished, isTrue);
+    expect(result, isNull);
+
+    cache.load(asset, 10, 10, localThumbnailLoader);
+    await tester.pump();
+    expect(calls, 2);
+    await tester.pump(const Duration(seconds: 9));
   });
 }

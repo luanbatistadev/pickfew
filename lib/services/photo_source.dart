@@ -56,20 +56,30 @@ class DevicePhotoSource implements PhotoSource {
       _localThumbnail(asset, _verificationSize);
 
   Future<Uint8List?> _localThumbnail(AssetEntity asset, ThumbnailSize size) =>
-      localThumbnailData(asset, size);
+      localThumbnailData(asset, size, allowDegraded: false);
 }
 
 Future<Uint8List?> localThumbnailData(
   AssetEntity asset,
-  ThumbnailSize size,
-) async {
-  if (useNativeThumbnails) return _nativeThumbnail(asset, size);
+  ThumbnailSize size, {
+  bool allowDegraded = true,
+}) async {
+  if (useNativeThumbnails) {
+    return _device.thumbnail(
+      asset.id,
+      size.width,
+      size.height,
+      allowDegraded: allowDegraded,
+    );
+  }
   if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
   return asset.thumbnailDataWithSize(size, quality: 80);
 }
 
 Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
-  if (useNativeThumbnails) return _nativeThumbnail(asset, size);
+  if (useNativeThumbnails) {
+    return _device.thumbnail(asset.id, size.width, size.height);
+  }
   try {
     if (!await asset.isLocallyAvailable(isOrigin: true)) return null;
     return await asset.thumbnailDataWithSize(size, quality: 90);
@@ -77,6 +87,3 @@ Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
     return null;
   }
 }
-
-Future<Uint8List?> _nativeThumbnail(AssetEntity asset, ThumbnailSize size) =>
-    _device.thumbnail(asset.id, size.width, size.height);

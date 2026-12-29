@@ -127,6 +127,7 @@ class BlurDetectionService {
       final thumbData = await localThumbnailData(
         asset,
         const ThumbnailSize(_thumbnailSize, _thumbnailSize),
+        allowDegraded: false,
       );
 
       if (thumbData == null) return null;
