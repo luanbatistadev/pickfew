@@ -5,6 +5,7 @@ import UIKit
 
 final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let galleryQueue = DispatchQueue(label: "pickfew.device.gallery", qos: .utility)
+  private let changesQueue = DispatchQueue(label: "pickfew.device.changes", qos: .userInitiated)
   private let sizesQueue = DispatchQueue(label: "pickfew.device.sizes", qos: .utility)
   private let thumbnailQueue = DispatchQueue(label: "pickfew.device.thumbnail", qos: .userInitiated)
   private let thumbnailSlots = DispatchSemaphore(value: 4)
@@ -43,10 +44,10 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids) }
     case "assetStamps":
       let ids = call.arguments as? [String]
-      replyOffMain(result, on: galleryQueue) { Self.assetStamps(ids) }
+      replyOffMain(result, on: changesQueue) { Self.assetStamps(ids) }
     case "changesSince":
       let token = call.arguments as? FlutterStandardTypedData
-      replyOffMain(result, on: galleryQueue) { Self.changesSince(token?.data) }
+      replyOffMain(result, on: changesQueue) { Self.changesSince(token?.data) }
     case "galleryBytes":
       replyOffMain(result, on: galleryQueue) { Self.galleryBytes() }
     case "thumbnail":
@@ -488,11 +489,9 @@ final class ImageJob {
 
 final class LibraryChanges: NSObject, FlutterStreamHandler, PHPhotoLibraryChangeObserver {
   private var sink: FlutterEventSink?
-  private var assets: PHFetchResult<PHAsset>?
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     sink = events
-    assets = PHAsset.fetchAssets(with: nil)
     PHPhotoLibrary.shared().register(self)
     return nil
   }
@@ -500,15 +499,12 @@ final class LibraryChanges: NSObject, FlutterStreamHandler, PHPhotoLibraryChange
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     PHPhotoLibrary.shared().unregisterChangeObserver(self)
     sink = nil
-    assets = nil
     return nil
   }
 
   func photoLibraryDidChange(_ changeInstance: PHChange) {
     DispatchQueue.main.async { [weak self] in
-      guard let self, let assets = self.assets else { return }
-      self.assets = changeInstance.changeDetails(for: assets)?.fetchResultAfterChanges ?? assets
-      self.sink?("changed")
+      self?.sink?("changed")
     }
   }
 }
@@ -551,6 +547,7 @@ final class StreamingVideoView: NSObject, FlutterPlatformView {
   private var timeObserver: Any?
   private var isReady = false
   private var released = false
+  private var audioActive = false
 
   init(frame: CGRect, viewId: Int64, assetId: String, allowNetwork: Bool, messenger: FlutterBinaryMessenger) {
     container = PlayerLayerView(frame: frame)
@@ -652,7 +649,7 @@ final class StreamingVideoView: NSObject, FlutterPlatformView {
     case .readyToPlay:
       guard !isReady else { return }
       isReady = true
-      try? AVAudioSession.sharedInstance().setCategory(.playback)
+      activateAudio()
       send(["status": "ready", "duration": Self.millis(item.duration)])
       player?.play()
     case .failed:
@@ -685,6 +682,22 @@ final class StreamingVideoView: NSObject, FlutterPlatformView {
     container.playerLayer.player = nil
     player = nil
     channel.setMethodCallHandler(nil)
+    deactivateAudio()
+  }
+
+  private func activateAudio() {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback)
+    try? session.setActive(true)
+    audioActive = true
+  }
+
+  private func deactivateAudio() {
+    guard audioActive else { return }
+    audioActive = false
+    let session = AVAudioSession.sharedInstance()
+    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    try? session.setCategory(.soloAmbient)
   }
 
   private static func millis(_ time: CMTime?) -> Int {

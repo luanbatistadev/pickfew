@@ -43,6 +43,7 @@ class _StreamingVideoPlayerState extends State<StreamingVideoPlayer> {
   final _state = ValueNotifier(_initialState);
   MethodChannel? _channel;
   var _attempt = 0;
+  var _scrubbing = false;
 
   @override
   void dispose() {
@@ -87,6 +88,7 @@ class _StreamingVideoPlayerState extends State<StreamingVideoPlayer> {
           ),
         };
       case 'position':
+        if (_scrubbing) return;
         _state.value = (
           status: current.status,
           progress: current.progress,
@@ -129,7 +131,8 @@ class _StreamingVideoPlayerState extends State<StreamingVideoPlayer> {
     _send('play');
   }
 
-  void _seek(double millis) {
+  void _scrub(double millis) {
+    _scrubbing = true;
     final current = _state.value;
     _state.value = (
       status: current.status,
@@ -138,6 +141,11 @@ class _StreamingVideoPlayerState extends State<StreamingVideoPlayer> {
       duration: current.duration,
       playing: current.playing,
     );
+  }
+
+  void _seek(double millis) {
+    _scrub(millis);
+    _scrubbing = false;
     _send('seek', millis.round());
   }
 
@@ -162,6 +170,7 @@ class _StreamingVideoPlayerState extends State<StreamingVideoPlayer> {
               ? StreamingVideoControls(
                   state: state,
                   onTogglePlay: _togglePlay,
+                  onScrub: _scrub,
                   onSeek: _seek,
                 )
               : VideoLoadingOverlay(
@@ -181,11 +190,13 @@ class StreamingVideoControls extends StatelessWidget {
     super.key,
     required this.state,
     required this.onTogglePlay,
+    required this.onScrub,
     required this.onSeek,
   });
 
   final StreamingState state;
   final VoidCallback onTogglePlay;
+  final ValueChanged<double> onScrub;
   final ValueChanged<double> onSeek;
 
   @override
@@ -210,7 +221,8 @@ class StreamingVideoControls extends StatelessWidget {
             max: duration,
             activeColor: AppColors.primary,
             inactiveColor: AppColors.surface.withValues(alpha: 0.3),
-            onChanged: onSeek,
+            onChanged: onScrub,
+            onChangeEnd: onSeek,
           ),
         ),
       ],
