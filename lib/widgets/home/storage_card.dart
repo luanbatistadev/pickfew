@@ -168,14 +168,20 @@ class StorageCard extends StatelessWidget {
                           Expanded(
                             child: freeableKnown
                                 ? Text(
-                                    freeableCloudBytes > 0
-                                        ? context.l10n.homeFreeableSplit(
-                                            MediaItem.formatSize(freeableBytes),
+                                    freeableCloudBytes <= 0
+                                        ? MediaItem.formatSize(freeableBytes)
+                                        : freeableBytes <= 0
+                                        ? context.l10n.homeFreeableCloudOnly(
                                             MediaItem.formatSize(
                                               freeableCloudBytes,
                                             ),
                                           )
-                                        : MediaItem.formatSize(freeableBytes),
+                                        : context.l10n.homeFreeableSplit(
+                                            MediaItem.formatSize(freeableBytes),
+                                            MediaItem.formatSize(
+                                              freeableCloudBytes,
+                                            ),
+                                          ),
                                     textAlign: TextAlign.end,
                                     style: AppTextStyles.body.copyWith(
                                       color: AppColors.primary,

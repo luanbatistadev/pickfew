@@ -67,6 +67,7 @@
   "homeLegendVideos": "Videos",
   "homeLegendOther": "Other",
   "homeFreeable": "You can free up",
+  "homeFreeableCloudOnly": "{cloud} in iCloud",
   "homeFreeableSplit": "{iphone} on iPhone · {cloud} in iCloud",
   "homeScanGallery": "Checking your gallery",
   "homeScanGalleryCount": "Checking your gallery · {done} of {total}",

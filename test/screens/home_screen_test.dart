@@ -267,6 +267,13 @@ void main() {
     expect(find.text('300.0 MB no iPhone · 2.0 GB no iCloud'), findsOneWidget);
   });
 
+  testWidgets('free space line shows only iCloud when nothing is on the iPhone', (tester) async {
+    await _pump(tester, result: _full, freeable: 0, freeableCloud: 2048 * _mb);
+
+    expect(find.text('2.0 GB no iCloud'), findsOneWidget);
+    expect(find.textContaining('no iPhone'), findsNothing);
+  });
+
   testWidgets('category tiles show iPhone plus iCloud bytes', (tester) async {
     await _pump(
       tester,

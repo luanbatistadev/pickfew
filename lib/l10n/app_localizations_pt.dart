@@ -136,6 +136,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get homeFreeable => 'Dá para liberar';
 
   @override
+  String homeFreeableCloudOnly(String cloud) {
+    return '$cloud no iCloud';
+  }
+
+  @override
   String homeFreeableSplit(String iphone, String cloud) {
     return '$iphone no iPhone · $cloud no iCloud';
   }

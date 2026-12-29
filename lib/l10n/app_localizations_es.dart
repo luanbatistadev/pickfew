@@ -136,6 +136,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get homeFreeable => 'Puedes liberar';
 
   @override
+  String homeFreeableCloudOnly(String cloud) {
+    return '$cloud en iCloud';
+  }
+
+  @override
   String homeFreeableSplit(String iphone, String cloud) {
     return '$iphone en el iPhone · $cloud en iCloud';
   }

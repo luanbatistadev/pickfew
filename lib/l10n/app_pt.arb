@@ -74,6 +74,14 @@
   "homeLegendVideos": "Vídeos",
   "homeLegendOther": "Outros",
   "homeFreeable": "Dá para liberar",
+  "homeFreeableCloudOnly": "{cloud} no iCloud",
+  "@homeFreeableCloudOnly": {
+    "placeholders": {
+      "cloud": {
+        "type": "String"
+      }
+    }
+  },
   "homeFreeableSplit": "{iphone} no iPhone · {cloud} no iCloud",
   "@homeFreeableSplit": {
     "placeholders": {
