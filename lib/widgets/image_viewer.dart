@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../theme/app_colors.dart';
+import 'asset_thumbnail.dart';
 import 'gradient_progress_indicator.dart';
 import 'media_card.dart';
 
@@ -209,11 +211,15 @@ class ViewerBottomBar extends StatelessWidget {
 class FullImagePage extends StatefulWidget {
   final MediaItem item;
   final Color accentColor;
+  final ThumbnailLoader loader;
+  final SharpThumbnailLoader sharpLoader;
 
   const FullImagePage({
     super.key,
     required this.item,
     this.accentColor = AppColors.primary,
+    this.loader = localThumbnailLoader,
+    this.sharpLoader = sharpThumbnailLoader,
   });
 
   @override
@@ -221,10 +227,17 @@ class FullImagePage extends StatefulWidget {
 }
 
 class _FullImagePageState extends State<FullImagePage> {
+  final _cancel = Completer<void>();
   Uint8List? _imageData;
   bool _loading = true;
-
+  bool _sharpening = false;
   bool _started = false;
+
+  @override
+  void dispose() {
+    if (!_cancel.isCompleted) _cancel.complete();
+    super.dispose();
+  }
 
   Future<void> _loadImage(Size box) async {
     try {
@@ -232,15 +245,38 @@ class _FullImagePageState extends State<FullImagePage> {
         context,
         widget.item.asset,
         box,
+        loader: widget.loader,
       ).timeout(const Duration(seconds: 10), onTimeout: () => null);
       if (!mounted) return;
       setState(() {
         _imageData = data;
         _loading = false;
+        _sharpening = true;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _sharpening = true;
+      });
     }
+    await _loadSharp(box);
+  }
+
+  Future<void> _loadSharp(Size box) async {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final data = await ThumbnailMemoryCache.instance.loadSharp(
+      widget.item.asset,
+      (box.width * dpr).round(),
+      (box.height * dpr).round(),
+      widget.sharpLoader,
+      _cancel.future,
+    );
+    if (!mounted || _cancel.isCompleted) return;
+    setState(() {
+      if (data != null) _imageData = data;
+      _sharpening = false;
+    });
   }
 
   @override
@@ -258,7 +294,8 @@ class _FullImagePageState extends State<FullImagePage> {
           return const Center(child: GradientProgressIndicator());
         }
 
-        if (_imageData == null) {
+        final data = _imageData;
+        if (data == null && !_sharpening) {
           return const Center(
             child: Icon(
               Icons.broken_image,
@@ -268,10 +305,34 @@ class _FullImagePageState extends State<FullImagePage> {
           );
         }
 
-        return InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 4.0,
-          child: Center(child: Image.memory(_imageData!, fit: BoxFit.contain)),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (data != null)
+              InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: SizedBox.expand(
+                  child: Image.memory(
+                    data,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                  ),
+                ),
+              ),
+            if (_sharpening)
+              const Positioned(
+                top: 12,
+                right: 12,
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
