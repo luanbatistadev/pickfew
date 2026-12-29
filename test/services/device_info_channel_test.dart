@@ -41,6 +41,30 @@ void main() {
     expect(sizes.containsKey('b'), isFalse);
   });
 
+  test('fileSizes reads local and iCloud maps from one call', () async {
+    final methods = <String>[];
+    mockMethods((call) {
+      methods.add(call.method);
+      return {
+        'local': {'a': 10},
+        'cloud': {'b': 20},
+      };
+    });
+
+    final sizes = await deviceInfo.fileSizes(['a', 'b']);
+
+    expect(methods, ['fileSizes']);
+    expect(sizes.local, {'a': 10});
+    expect(sizes.cloud, {'b': 20});
+  });
+
+  test('fileSizes is empty without a native side', () async {
+    final sizes = await deviceInfo.fileSizes(['a']);
+
+    expect(sizes.local, isEmpty);
+    expect(sizes.cloud, isEmpty);
+  });
+
   test('galleryBytes reads photos and videos', () async {
     mockMethods((_) => {'photos': 1000, 'videos': 5000});
 

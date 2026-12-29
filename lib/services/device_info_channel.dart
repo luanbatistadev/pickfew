@@ -34,23 +34,29 @@ class DeviceInfoChannel {
     );
   }
 
-  Future<Map<String, int>> localFileSizes(List<String> assetIds) =>
-      _fileSizes('localFileSizes', assetIds);
+  Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
+    if (assetIds.isEmpty) return {};
+    return _sizeMap(
+      await _invoke<Map<Object?, Object?>>('localFileSizes', assetIds),
+    );
+  }
 
-  Future<Map<String, int>> cloudFileSizes(List<String> assetIds) =>
-      _fileSizes('cloudFileSizes', assetIds);
-
-  Future<Map<String, int>> _fileSizes(
-    String method,
+  Future<({Map<String, int> local, Map<String, int> cloud})> fileSizes(
     List<String> assetIds,
   ) async {
-    if (assetIds.isEmpty) return {};
-    final result = await _invoke<Map<Object?, Object?>>(method, assetIds);
-    return {
-      for (final entry in (result ?? {}).entries)
-        entry.key as String: (entry.value as num).toInt(),
-    };
+    const empty = <String, int>{};
+    if (assetIds.isEmpty) return (local: empty, cloud: empty);
+    final result = await _invoke<Map<Object?, Object?>>('fileSizes', assetIds);
+    return (
+      local: _sizeMap(result?['local']),
+      cloud: _sizeMap(result?['cloud']),
+    );
   }
+
+  Map<String, int> _sizeMap(Object? value) => {
+    for (final entry in (value as Map<Object?, Object?>? ?? {}).entries)
+      entry.key as String: (entry.value as num).toInt(),
+  };
 
   Future<({int photoBytes, int videoBytes})> galleryBytes() async {
     final result = await _invoke<Map<Object?, Object?>>('galleryBytes');

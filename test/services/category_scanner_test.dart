@@ -42,10 +42,15 @@ class FakeDevice extends DeviceInfoChannel {
   FakeDevice([this.sizes = const {}, this.cloud = const {}]);
 
   @override
-  Future<Map<String, int>> cloudFileSizes(List<String> assetIds) async => {
-    for (final id in assetIds)
-      if (cloud.containsKey(id)) id: cloud[id]!,
-  };
+  Future<({Map<String, int> local, Map<String, int> cloud})> fileSizes(
+    List<String> assetIds,
+  ) async => (
+    local: await localFileSizes(assetIds),
+    cloud: {
+      for (final id in assetIds)
+        if (cloud.containsKey(id)) id: cloud[id]!,
+    },
+  );
 
   @override
   Future<Map<String, int>> localFileSizes(List<String> assetIds) async {

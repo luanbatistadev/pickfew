@@ -138,17 +138,13 @@ class CategoryScanner with WidgetsBindingObserver {
   int _total(SizedMedia entry) => entry.bytes + entry.cloudBytes;
 
   Future<List<SizedMedia>> _sized(List<MediaItem> items) async {
-    final ids = _idsOf(items);
-    final sizes = await Future.wait([
-      _device.localFileSizes(ids),
-      _device.cloudFileSizes(ids),
-    ]);
+    final sizes = await _device.fileSizes(_idsOf(items));
     return [
       for (final item in items)
         (
           item: item,
-          bytes: sizes[0][item.asset.id] ?? 0,
-          cloudBytes: sizes[1][item.asset.id] ?? 0,
+          bytes: sizes.local[item.asset.id] ?? 0,
+          cloudBytes: sizes.cloud[item.asset.id] ?? 0,
         ),
     ];
   }

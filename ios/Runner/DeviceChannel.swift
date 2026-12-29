@@ -28,10 +28,10 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       result(Self.thermalName(ProcessInfo.processInfo.thermalState))
     case "localFileSizes":
       let ids = call.arguments as? [String] ?? []
-      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids, local: true) }
-    case "cloudFileSizes":
+      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids)["local"] ?? [:] }
+    case "fileSizes":
       let ids = call.arguments as? [String] ?? []
-      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids, local: false) }
+      replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids) }
     case "longVideos":
       let limit = call.arguments as? Int ?? 300
       replyOffMain(result, on: sizesQueue) { Self.longVideos(limit: limit) }
@@ -169,14 +169,17 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     return ids
   }
 
-  private static func fileSizes(_ ids: [String], local: Bool) -> [String: Int64] {
-    var sizes: [String: Int64] = [:]
+  private static func fileSizes(_ ids: [String]) -> [String: [String: Int64]] {
+    var local: [String: Int64] = [:]
+    var cloud: [String: Int64] = [:]
     PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in
-      if let size = size(of: asset, local: local) {
-        sizes[asset.localIdentifier] = size
+      autoreleasepool {
+        let resources = PHAssetResource.assetResources(for: asset)
+        local[asset.localIdentifier] = size(of: resources, local: true)
+        cloud[asset.localIdentifier] = size(of: resources, local: false)
       }
     }
-    return sizes
+    return ["local": local, "cloud": cloud]
   }
 
   private static func galleryBytes() -> [String: Int64] {
@@ -184,7 +187,9 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     var videos: Int64 = 0
     PHAsset.fetchAssets(with: nil).enumerateObjects { asset, _, _ in
       autoreleasepool {
-        guard let size = size(of: asset, local: true) else { return }
+        guard let size = size(of: PHAssetResource.assetResources(for: asset), local: true) else {
+          return
+        }
         switch asset.mediaType {
         case .image: photos += size
         case .video: videos += size
@@ -195,8 +200,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     return ["photos": photos, "videos": videos]
   }
 
-  private static func size(of asset: PHAsset, local: Bool) -> Int64? {
-    let resources = PHAssetResource.assetResources(for: asset)
+  private static func size(of resources: [PHAssetResource], local: Bool) -> Int64? {
     let types = Set(resources.map(\.type))
     let primary = pick(types, edited: [.fullSizePhoto, .fullSizeVideo], original: [.photo, .video])
     guard let primary, let primarySize = size(of: resources, type: primary, local: local) else {
