@@ -14,7 +14,11 @@ import 'package:swipe/services/asset_store.dart';
 import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/category_summary.dart';
 import 'package:swipe/services/device_info_channel.dart';
+import 'package:swipe/services/kept_media_service.dart';
+import 'package:swipe/screens/on_this_day_viewer.dart';
+import 'package:swipe/widgets/delete_confirm_dialog.dart';
 import 'package:swipe/widgets/home/category_tile.dart';
+import 'package:swipe/widgets/home/on_this_day_strip.dart';
 import 'package:swipe/widgets/home/permission_card.dart';
 import 'package:swipe/widgets/home/review_card.dart';
 import 'package:swipe/widgets/home/storage_card.dart';
@@ -100,6 +104,11 @@ class FakeScanner extends CategoryScanner {
 
   @override
   void release() => events.add('release');
+
+  final List<Set<String>> forgotten = [];
+
+  @override
+  void forget(Set<String> ids) => forgotten.add(ids);
 }
 
 CategorySummary _summary(CategoryId id, int count, int bytes) =>
@@ -636,5 +645,145 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('on this day', () {
+    const photos = MethodChannel('com.fluttercandies/photo_manager');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final deleteCalls = <Object?>[];
+
+    AssetEntity photo(String id, int year, int hour) => AssetEntity(
+      id: id,
+      typeInt: 1,
+      width: 100,
+      height: 100,
+      createDateSecond:
+          DateTime(year, 12, 29, hour).millisecondsSinceEpoch ~/ 1000,
+    );
+
+    final assets = [
+      photo('a', 2025, 10),
+      photo('b', 2025, 9),
+      photo('c', 2024, 8),
+    ];
+
+    Future<FakeScanner> pumpTall(
+      WidgetTester tester, [
+      List<AssetEntity> found = const [],
+    ]) {
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      return _pump(tester, onThisDay: () async => found);
+    }
+
+    setUp(() {
+      KeptMediaService.resetInstance();
+      deleteCalls.clear();
+      messenger.setMockMethodCallHandler(photos, (call) async {
+        if (call.method != 'deleteWithIds') return null;
+        deleteCalls.add(call.arguments);
+        return ['b'];
+      });
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(photos, null);
+      KeptMediaService.resetInstance();
+    });
+
+    test('groups by year, newest year first, oldest photo first', () {
+      final years = groupByYear(assets);
+      expect([
+        for (final year in years) [for (final a in year) a.id],
+      ], [
+        ['b', 'a'],
+        ['c'],
+      ]);
+    });
+
+    Finder card(String year) => find.ancestor(
+      of: find.text(year),
+      matching: find.byType(GestureDetector),
+    );
+
+    testWidgets('one card per year with its count', (tester) async {
+      await pumpTall(tester, assets);
+
+      expect(find.text('Neste dia'), findsOneWidget);
+      expect(find.text('2025'), findsOneWidget);
+      expect(find.text('2 itens'), findsOneWidget);
+      expect(find.text('2024'), findsOneWidget);
+      expect(find.text('1 item'), findsOneWidget);
+    });
+
+    testWidgets('empty on this day hides the section', (tester) async {
+      await pumpTall(tester);
+
+      expect(find.text('Neste dia'), findsNothing);
+      expect(find.byType(OnThisDayStrip), findsNothing);
+    });
+
+    testWidgets('tapping a year opens its photos in time order', (
+      tester,
+    ) async {
+      final scanner = await pumpTall(tester, assets);
+
+      await tester.tap(card('2025'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnThisDayViewer), findsOneWidget);
+      expect(find.text('29 de dezembro de 2025'), findsOneWidget);
+      expect(find.text('1 de 2'), findsOneWidget);
+      expect(scanner.events, contains('hold'));
+    });
+
+    testWidgets('Manter and Apagar advance and update the strip', (
+      tester,
+    ) async {
+      final scanner = await pumpTall(tester, assets);
+      await tester.tap(card('2025'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Apagar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeleteConfirmDialog), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DeleteConfirmDialog),
+          matching: find.text('Apagar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(deleteCalls, hasLength(1));
+      expect(scanner.forgotten, [
+        {'b'},
+      ]);
+      expect(find.text('1 de 1'), findsOneWidget);
+
+      await tester.tap(find.text('Manter'));
+      await tester.pumpAndSettle();
+
+      expect(KeptMediaService().isKept('a'), isTrue);
+      expect(find.byType(OnThisDayViewer), findsNothing);
+      expect(scanner.events, containsAllInOrder(['hold', 'release']));
+      expect(find.text('2025'), findsNothing);
+      expect(find.text('2024'), findsOneWidget);
+      expect(find.text('1 item'), findsOneWidget);
+    });
+
+    testWidgets('handling the last year hides the section', (tester) async {
+      await pumpTall(tester, [photo('c', 2024, 8)]);
+      await tester.tap(card('2024'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Manter'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnThisDayViewer), findsNothing);
+      expect(find.text('Neste dia'), findsNothing);
+    });
   });
 }

@@ -83,14 +83,14 @@ class MediaService {
         .toList();
   }
 
-  Future<List<AssetEntity>> loadOnThisDay({int limit = 20, int maxYearsBack = 20}) async {
+  Future<List<AssetEntity>> loadOnThisDay({int perYear = 100, int maxYearsBack = 20}) async {
     final now = DateTime.now();
     final found = <AssetEntity>[];
     try {
-      for (var year = now.year - 1; year >= now.year - maxYearsBack && found.length < limit; year--) {
+      for (var year = now.year - 1; year >= now.year - maxYearsBack; year--) {
         if (now.month == 2 && now.day == 29 && DateTime(year, 2, 29).month != 2) continue;
         final albums = await PhotoManager.getAssetPathList(
-          type: RequestType.image,
+          type: RequestType.common,
           hasAll: true,
           filterOption: FilterOptionGroup(
             createTimeCond: DateTimeCond(
@@ -100,7 +100,7 @@ class MediaService {
           ),
         );
         if (albums.isEmpty) continue;
-        final assets = await albums.first.getAssetListRange(start: 0, end: limit - found.length);
+        final assets = await albums.first.getAssetListRange(start: 0, end: perYear);
         found.addAll(assets.where((asset) => !_keptService.isKept(asset.id)));
       }
     } catch (e) {

@@ -173,6 +173,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSectionOnThisDay => 'On this day';
 
   @override
+  String onThisDayItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: 'No items',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get homeSectionReview => 'Review';
 
   @override

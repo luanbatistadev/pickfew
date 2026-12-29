@@ -331,6 +331,12 @@ abstract class AppLocalizations {
   /// **'Neste dia'**
   String get homeSectionOnThisDay;
 
+  /// No description provided for @onThisDayItems.
+  ///
+  /// In pt, this message translates to:
+  /// **'{count, plural, =0{Nenhum item} =1{1 item} other{{count} itens}}'**
+  String onThisDayItems(int count);
+
   /// No description provided for @homeSectionReview.
   ///
   /// In pt, this message translates to:

@@ -10,6 +10,7 @@ import '../services/category_scanner.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/asset_thumbnail.dart';
+import '../widgets/image_viewer.dart';
 import '../widgets/streaming_video_player.dart';
 
 class LargeVideoViewer extends StatefulWidget {
@@ -19,12 +20,15 @@ class LargeVideoViewer extends StatefulWidget {
     required this.initialId,
     required this.onDelete,
     required this.onKeep,
+    this.header,
   });
 
   final ValueListenable<List<SizedMedia>?> items;
   final String initialId;
   final Future<void> Function(SizedMedia entry) onDelete;
   final Future<void> Function(SizedMedia entry) onKeep;
+  final Widget Function(BuildContext context, int page, List<SizedMedia> items)?
+  header;
 
   @override
   State<LargeVideoViewer> createState() => _LargeVideoViewerState();
@@ -95,14 +99,16 @@ class _LargeVideoViewerState extends State<LargeVideoViewer> {
                   children: [
                     const CloseButton(color: AppColors.surface),
                     Expanded(
-                      child: Text(
-                        '${current.item.formattedDuration} · '
-                        '${MediaItem.formatSize(current.bytes + current.cloudBytes)}',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.title.copyWith(
-                          color: AppColors.surface,
-                        ),
-                      ),
+                      child:
+                          widget.header?.call(context, page, items) ??
+                          Text(
+                            '${current.item.formattedDuration} · '
+                            '${MediaItem.formatSize(current.bytes + current.cloudBytes)}',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.title.copyWith(
+                              color: AppColors.surface,
+                            ),
+                          ),
                     ),
                     const SizedBox(width: 48),
                   ],
@@ -116,6 +122,11 @@ class _LargeVideoViewerState extends State<LargeVideoViewer> {
                         ? AssetThumbnail(
                             asset: items[index].item.asset,
                             fit: BoxFit.contain,
+                          )
+                        : !items[index].item.isVideo
+                        ? FullImagePage(
+                            key: ValueKey(items[index].item.asset.id),
+                            item: items[index].item,
                           )
                         : defaultTargetPlatform == TargetPlatform.iOS
                         ? StreamingVideoPlayer(

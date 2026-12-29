@@ -22,6 +22,7 @@ import '../widgets/home/storage_card.dart';
 import 'blurry_photos_screen.dart';
 import 'duplicates_screen.dart';
 import 'large_videos_screen.dart';
+import 'on_this_day_viewer.dart';
 import 'screenshots_screen.dart';
 import 'swipe_screen.dart';
 
@@ -201,6 +202,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) unawaited(_scanner.rescan(id));
   }
 
+  Future<void> _openOnThisDay(List<AssetEntity> assets) async {
+    _scanner.hold();
+    await _push(
+      OnThisDayViewer(
+        assets: assets,
+        onDeleted: _scanner.forget,
+        onRemoved: (id) => _onThisDayAssets.value = [
+          for (final asset in _onThisDayAssets.value)
+            if (asset.id != id) asset,
+        ],
+      ),
+    );
+    _scanner.release();
+  }
+
   Future<void> _push(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     if (mounted) await _loadStorage();
@@ -331,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                   if (onThisDay.isNotEmpty) ...[
                     SectionTitle(context.l10n.homeSectionOnThisDay),
-                    OnThisDayStrip(assets: onThisDay),
+                    OnThisDayStrip(assets: onThisDay, onOpen: _openOnThisDay),
                   ],
                   if (granted) ...[
                     SectionTitle(context.l10n.homeSectionReview),

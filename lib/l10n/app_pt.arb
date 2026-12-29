@@ -113,6 +113,14 @@
   "homeSectionClean": "Limpar",
   "homeSectionOthers": "Outras",
   "homeSectionOnThisDay": "Neste dia",
+  "onThisDayItems": "{count, plural, =0{Nenhum item} =1{1 item} other{{count} itens}}",
+  "@onThisDayItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "homeSectionReview": "Revisar",
   "homeMostSpace": "Mais espaço",
   "homeAllClean": "Tudo limpo",
