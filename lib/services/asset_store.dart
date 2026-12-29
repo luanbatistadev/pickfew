@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -169,6 +171,29 @@ StampDiff diffStamps(
   return (upserts: upserts, deletes: deletes);
 }
 
+typedef AssetReader = Future<Database> Function(String path);
+
+Map<String, AssetRecord> recordsOf(List<Map<String, Object?>> rows) => {
+  for (final row in rows) row['id'] as String: AssetRecord.fromRow(row),
+};
+
+Future<Map<String, AssetRecord>> readRecordsOffMain(
+  String path,
+  AssetReader open,
+) => Isolate.run(() async {
+  final database = await open(path);
+  try {
+    return recordsOf(await database.rawQuery('SELECT * FROM asset'));
+  } finally {
+    await database.close();
+  }
+});
+
+AssetReader _platformReader(RootIsolateToken token) => (path) {
+  BackgroundIsolateBinaryMessenger.ensureInitialized(token);
+  return openDatabase(path, readOnly: true, singleInstance: false);
+};
+
 String candidateKey(List<String> ids) => ([...ids]..sort()).join('|');
 
 Future<Database> openPickfewDatabase({String? path}) async => openDatabase(
@@ -243,30 +268,34 @@ class AssetStore {
 
   Future<void> open() async {
     try {
-      await openWith(await openPickfewDatabase());
+      final token = RootIsolateToken.instance;
+      await openWith(
+        await openPickfewDatabase(),
+        reader: token == null ? null : _platformReader(token),
+      );
     } catch (e) {
       debugPrint('AssetStore running in memory: $e');
       _database = null;
     }
   }
 
-  Future<void> openWith(Database database) async {
+  Future<void> openWith(Database database, {AssetReader? reader}) async {
     try {
       _database = database;
       await migratePickfewSchema(database);
-      await _load(database);
+      await _load(database, reader);
     } catch (e) {
       debugPrint('AssetStore running in memory: $e');
       _database = null;
     }
   }
 
-  Future<void> _load(Database database) async {
-    final rows = await database.rawQuery('SELECT * FROM asset');
-    for (final row in rows) {
-      final record = AssetRecord.fromRow(row);
-      records[record.id] = record;
-    }
+  Future<void> _load(Database database, AssetReader? reader) async {
+    records.addAll(
+      reader == null
+          ? recordsOf(await database.rawQuery('SELECT * FROM asset'))
+          : await readRecordsOffMain(database.path, reader),
+    );
     for (final row in await database.query('verified')) {
       verified[row['candidate'] as String] = [
         for (final group in jsonDecode(row['groups'] as String) as List)
@@ -287,6 +316,7 @@ class AssetStore {
   Future<void> write(
     List<AssetRecord> rows, {
     List<String> deletes = const [],
+    Set<String> dropVerified = const {},
     Uint8List? newToken,
     bool markComplete = false,
   }) async {
@@ -294,6 +324,7 @@ class AssetStore {
       records[row.id] = row;
     }
     deletes.forEach(records.remove);
+    dropVerified.forEach(verified.remove);
     if (markComplete) complete = true;
     final database = _database;
     if (database == null) {
@@ -301,13 +332,12 @@ class AssetStore {
       return;
     }
     try {
-      await writeRows(database, rows, deletes);
-      if (newToken != null || markComplete) {
-        await database.transaction((txn) async {
-          if (newToken != null) await _putMeta(txn, _tokenKey, newToken);
-          if (markComplete) await _putMeta(txn, _completeKey, 1);
-        });
-      }
+      await database.transaction((txn) async {
+        await writeRows(txn, rows, deletes);
+        await _deleteIn(txn, 'verified', 'candidate', dropVerified.toList());
+        if (newToken != null) await _putMeta(txn, _tokenKey, newToken);
+        if (markComplete) await _putMeta(txn, _completeKey, 1);
+      });
       if (newToken != null) token = newToken;
     } catch (e) {
       debugPrint('AssetStore write failed: $e');
@@ -316,28 +346,37 @@ class AssetStore {
 
   @visibleForTesting
   Future<void> writeRows(
-    Database database,
+    Transaction txn,
     List<AssetRecord> rows,
     List<String> deletes,
   ) async {
     for (var start = 0; start < rows.length; start += _writeBatch) {
-      final slice = rows.skip(start).take(_writeBatch);
-      await database.transaction((txn) async {
-        final batch = txn.batch();
-        for (final row in slice) {
-          batch.insert(
-            'asset',
-            row.toRow(),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-        await batch.commit(noResult: true);
-      });
+      final batch = txn.batch();
+      for (final row in rows.skip(start).take(_writeBatch)) {
+        batch.insert(
+          'asset',
+          row.toRow(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
     }
-    for (var start = 0; start < deletes.length; start += _writeBatch) {
-      final slice = deletes.skip(start).take(_writeBatch).toList();
+    await _deleteIn(txn, 'asset', 'id', deletes);
+  }
+
+  Future<void> _deleteIn(
+    Transaction txn,
+    String table,
+    String column,
+    List<String> keys,
+  ) async {
+    for (var start = 0; start < keys.length; start += _writeBatch) {
+      final slice = keys.skip(start).take(_writeBatch).toList();
       final marks = List.filled(slice.length, '?').join(',');
-      await database.rawDelete('DELETE FROM asset WHERE id IN ($marks)', slice);
+      await txn.rawDelete(
+        'DELETE FROM $table WHERE $column IN ($marks)',
+        slice,
+      );
     }
   }
 

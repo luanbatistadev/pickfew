@@ -147,8 +147,34 @@ class FakeVerifier {
 const sharedHash = 0x0F0F0F0F0F0F0F0F;
 const otherHash = 0x00FF00FF00FF00FF;
 
-Future<AssetStore> openStore([Database? database]) async {
-  final store = AssetStore();
+class GatedStore extends AssetStore {
+  Completer<void>? completeGate;
+  final completeWriteStarted = Completer<void>();
+
+  @override
+  Future<void> write(
+    List<AssetRecord> rows, {
+    List<String> deletes = const [],
+    Set<String> dropVerified = const {},
+    Uint8List? newToken,
+    bool markComplete = false,
+  }) async {
+    if (markComplete && completeGate != null) {
+      if (!completeWriteStarted.isCompleted) completeWriteStarted.complete();
+      await completeGate!.future;
+    }
+    return super.write(
+      rows,
+      deletes: deletes,
+      dropVerified: dropVerified,
+      newToken: newToken,
+      markComplete: markComplete,
+    );
+  }
+}
+
+Future<AssetStore> openStore([Database? database, AssetStore? into]) async {
+  final store = into ?? AssetStore();
   await store.openWith(
     database ??
         await databaseFactory.openDatabase(
@@ -438,7 +464,7 @@ void main() {
     );
 
     final run = first.start();
-    await until(() => (first.scanProgress.value?.done ?? 0) > 60);
+    await until(() => (first.scanProgress.value?.done ?? 0) > 0);
     first.dispose();
     await run;
 
@@ -469,7 +495,7 @@ void main() {
     second.dispose();
   });
 
-  test('progress counts the queue and clears when it is empty', () async {
+  test('progress counts each queued asset once and clears when it is empty', () async {
     final store = await openStore();
     final scanner = scannerWith(
       device: FakeDevice([image('a'), image('b'), video('v')]),
@@ -483,9 +509,13 @@ void main() {
     await scanner.start();
 
     expect(seen.first, (done: 0, total: 0, paused: false));
-    expect(seen, contains((done: 0, total: 5, paused: false)));
-    expect(seen, contains((done: 3, total: 5, paused: false)));
-    expect(seen, contains((done: 5, total: 5, paused: false)));
+    expect(seen, contains((done: 0, total: 3, paused: false)));
+    expect(seen, contains((done: 1, total: 3, paused: false)));
+    expect(seen, contains((done: 3, total: 3, paused: false)));
+    expect(
+      seen.whereType<ScanProgress>().every((p) => p.total == 3 || p.total == 0),
+      isTrue,
+    );
     expect(seen.last, isNull);
     scanner.dispose();
   });
@@ -727,6 +757,22 @@ void main() {
     await until(() => device.tokensSent.isNotEmpty);
     final again = scanner.rescan(CategoryId.blurry);
     device.changeGate!.complete();
+    await Future.wait([run, again]);
+
+    expect(device.tokensSent, hasLength(2));
+    scanner.dispose();
+  });
+
+  test('a rescan that lands after the last pass check still runs again', () async {
+    final store = GatedStore()..completeGate = Completer<void>();
+    await openStore(null, store);
+    final device = FakeDevice([image('a')]);
+    final scanner = scannerWith(device: device, store: store);
+
+    final run = scanner.start();
+    await store.completeWriteStarted.future;
+    final again = scanner.rescan(CategoryId.blurry);
+    store.completeGate!.complete();
     await Future.wait([run, again]);
 
     expect(device.tokensSent, hasLength(2));

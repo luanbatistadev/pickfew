@@ -27,6 +27,7 @@ const _maxAttempts = 3;
 const _stampPage = 500;
 const _chunkPause = Duration(milliseconds: 30);
 const _changeDebounce = Duration(seconds: 2);
+const _changeMaxWait = Duration(seconds: 5);
 const _hashThumbnail = ThumbnailSize.square(64);
 const _blurThumbnail = ThumbnailSize.square(384);
 const _verifyThumbnail = ThumbnailSize.square(256);
@@ -70,6 +71,7 @@ class CategoryScanner with WidgetsBindingObserver {
   StreamSubscription<ThermalLevel>? _thermal;
   StreamSubscription<void>? _library;
   Timer? _debounce;
+  Timer? _maxWait;
   Completer<void>? _gate;
   var _unverified = 0;
   var _done = 0;
@@ -188,6 +190,7 @@ class CategoryScanner with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _stop();
     _debounce?.cancel();
+    _maxWait?.cancel();
     unawaited(_thermal?.cancel());
     unawaited(_library?.cancel());
     summaries.dispose();
@@ -207,7 +210,18 @@ class CategoryScanner with WidgetsBindingObserver {
       return running;
     }
     _stopped = false;
-    return _running = _run().whenComplete(() => _running = null);
+    return _running = _runUntilSettled();
+  }
+
+  Future<void> _runUntilSettled() async {
+    try {
+      do {
+        _again = false;
+        await _run();
+      } while (_again && !_stopped && !_disposed);
+    } finally {
+      _running = null;
+    }
   }
 
   Future<void> _run() async {
@@ -220,14 +234,11 @@ class CategoryScanner with WidgetsBindingObserver {
 
       _thermal ??= _device.thermalChanges().listen(_onThermal);
       _library ??= _device.libraryChanges().listen((_) => _onLibraryChanged());
-      do {
-        _again = false;
-        await _detectChanges();
-        if (_stopped) return;
-        await _drain();
-        if (_stopped) return;
-        await _regroup(verifyMissing: true);
-      } while (_again && !_stopped);
+      await _detectChanges();
+      if (_stopped) return;
+      await _drain();
+      if (_stopped) return;
+      await _regroup(verifyMissing: true);
       if (!_stopped && !_store.complete) {
         await _store.write(const [], markComplete: true);
         _publish();
@@ -254,7 +265,7 @@ class CategoryScanner with WidgetsBindingObserver {
   }
 
   void _log(String message) {
-    if (!kDebugMode) return;
+    if (kReleaseMode) return;
     debugPrint('Pickfew scan: $message at ${_clock.elapsedMilliseconds} ms');
   }
 
@@ -272,9 +283,16 @@ class CategoryScanner with WidgetsBindingObserver {
 
   void _onLibraryChanged() {
     _debounce?.cancel();
-    _debounce = Timer(_changeDebounce, () {
-      if (!_disposed && !_thermalStopped) unawaited(_sync());
-    });
+    _debounce = Timer(_changeDebounce, _syncLibraryChange);
+    _maxWait ??= Timer(_changeMaxWait, _syncLibraryChange);
+  }
+
+  void _syncLibraryChange() {
+    _debounce?.cancel();
+    _maxWait?.cancel();
+    _debounce = null;
+    _maxWait = null;
+    if (!_disposed && !_thermalStopped) unawaited(_sync());
   }
 
   void _stop() {
@@ -325,12 +343,18 @@ class CategoryScanner with WidgetsBindingObserver {
       for (final row in diff.upserts)
         if (_store.records[row.id]?.modified != row.modified) row.id,
     };
-    if (changed.isNotEmpty) {
-      _store.verified.removeWhere(
-        (candidate, _) => candidate.split('|').any(changed.contains),
-      );
-    }
-    await _store.write(diff.upserts, deletes: diff.deletes, newToken: token);
+    final stale = changed.isEmpty
+        ? const <String>{}
+        : {
+            for (final candidate in _store.verified.keys)
+              if (candidate.split('|').any(changed.contains)) candidate,
+          };
+    await _store.write(
+      diff.upserts,
+      deletes: diff.deletes,
+      dropVerified: stale,
+      newToken: token,
+    );
     _detected = true;
     if (diff.upserts.isNotEmpty || diff.deletes.isNotEmpty) {
       await _regroup(verifyMissing: false);
@@ -351,7 +375,8 @@ class CategoryScanner with WidgetsBindingObserver {
       for (final r in records)
         if (!r.analyzed && r.isImage && !_failed.contains(r.id)) r.id,
     ];
-    _total = unsized.length + images.length;
+    final imageIds = images.toSet();
+    _total = {...unsized, ...images}.length;
     _done = 0;
     if (_total == 0) return;
     _report(_done, _total);
@@ -375,7 +400,10 @@ class CategoryScanner with WidgetsBindingObserver {
           analyzed: record.isImage ? null : true,
         );
       }
-      _report(_done += chunk.length, _total);
+      _report(
+        _done += chunk.where((id) => !imageIds.contains(id)).length,
+        _total,
+      );
     }
 
     for (var start = 0; start < images.length; start += _imageChunk) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,7 @@ import 'package:swipe/services/device_info_channel.dart';
 class FailingStore extends AssetStore {
   @override
   Future<void> writeRows(
-    Database database,
+    Transaction txn,
     List<AssetRecord> rows,
     List<String> deletes,
   ) async => throw StateError('disk full');
@@ -249,4 +250,99 @@ void main() {
     expect(store.records['a']!.hash, 5);
     await database.close();
   });
+
+  test('verified groups dropped with a row change commit or roll back with '
+      'the rows', () async {
+    final database = await memoryDatabase();
+    final store = AssetStore();
+    await store.openWith(database);
+    store.verified['a|b'] = [
+      ['a', 'b'],
+    ];
+    store.verified['c|d'] = [
+      ['c', 'd'],
+    ];
+    await store.saveVerified();
+
+    final failing = FailingStore();
+    await failing.openWith(database);
+    await failing.write(
+      [const AssetRecord(id: 'a', modified: 2000)],
+      dropVerified: {'a|b'},
+    );
+    final afterFailure = AssetStore();
+    await afterFailure.openWith(database);
+    expect(afterFailure.verified.keys, unorderedEquals(['a|b', 'c|d']));
+
+    await store.write(
+      [const AssetRecord(id: 'a', modified: 2000)],
+      dropVerified: {'a|b'},
+    );
+    expect(store.verified.keys, ['c|d']);
+    final reloaded = AssetStore();
+    await reloaded.openWith(database);
+    expect(reloaded.verified.keys, ['c|d']);
+    expect(reloaded.records['a']!.modified, 2000);
+    await database.close();
+  });
+
+  test('40k rows load off the main isolate', () async {
+    final dir = await Directory.systemTemp.createTemp('pickfew');
+    addTearDown(() => dir.delete(recursive: true));
+    final database = await openPickfewDatabase(
+      path: join(dir.path, 'photo_hashes.db'),
+    );
+    final store = AssetStore();
+    await store.openWith(database);
+    await store.write([
+      for (var i = 0; i < 40000; i++)
+        AssetRecord(
+          id: '${i.toString().padLeft(8, '0')}-2345-6789-ABCD-0123456789AB/L0/001',
+          modified: 1735400000000 + i * 1000,
+          created: 1735300000000,
+          width: 4032,
+          height: 3024,
+          hash: i * 7919,
+          blur: 123.4,
+          bytes: 3000000,
+          cloud: 0,
+          analyzed: true,
+        ),
+    ]);
+
+    final clock = Stopwatch()..start();
+    final inline = AssetStore();
+    await inline.openWith(database);
+    final inlineMs = clock.elapsedMilliseconds;
+
+    var longestStall = 0;
+    var last = clock.elapsedMilliseconds;
+    final ticker = Timer.periodic(const Duration(milliseconds: 1), (_) {
+      final now = clock.elapsedMilliseconds;
+      if (now - last > longestStall) longestStall = now - last;
+      last = now;
+    });
+    clock.reset();
+    last = 0;
+    final offMain = AssetStore();
+    await offMain.openWith(database, reader: _ffiReader);
+    final offMainMs = clock.elapsedMilliseconds;
+    ticker.cancel();
+
+    expect(offMain.records, hasLength(40000));
+    expect(offMain.records.values.last.hash, isNotNull);
+    debugPrint(
+      '40k rows: inline load $inlineMs ms, off-main load $offMainMs ms, '
+      'longest main isolate stall $longestStall ms',
+    );
+    await database.close();
+  });
+}
+
+Future<Database> _ffiReader(String path) {
+  sqfliteFfiInit();
+  return databaseFactoryFfi.openDatabase(
+    path,
+    options: OpenDatabaseOptions(readOnly: true, singleInstance: false),
+  );
 }
