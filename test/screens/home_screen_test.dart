@@ -214,6 +214,29 @@ void main() {
     },
   );
 
+  testWidgets('bento tiles keep square, tall and wide proportions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(440, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(tester, result: _full);
+
+    final square = tester.getSize(
+      _tile(CategoryId.duplicates, TileShape.square),
+    );
+    final tall = tester.getSize(_tile(CategoryId.largeVideos, TileShape.tall));
+    final wide = tester.getSize(_tile(CategoryId.blurry, TileShape.wide));
+    final gap =
+        tester.getTopLeft(_tile(CategoryId.screenshots, TileShape.square)).dy -
+        tester.getBottomLeft(_tile(CategoryId.duplicates, TileShape.square)).dy;
+
+    expect(square.height, square.width);
+    expect(tall.height, square.height * 2 + gap);
+    expect(wide.height, square.height);
+    expect(wide.width, square.width * 2 + gap);
+  });
+
   testWidgets('free space line shows the deduplicated scanner total', (
     tester,
   ) async {
@@ -396,9 +419,13 @@ void main() {
 
   testWidgets('returning from a category screen holds the scan while open '
       'and rescans only that category', (tester) async {
+    tester.view.physicalSize = const Size(440, 956);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final device = FakeDevice();
     final scanner = await _pump(tester, result: _full, device: device);
 
+    await tester.ensureVisible(find.text('Vídeos grandes'));
     await tester.tap(find.text('Vídeos grandes'));
     await tester.pumpAndSettle();
     expect(find.text('Tudo limpo por aqui'), findsOneWidget);
@@ -406,6 +433,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Duplicadas'));
     await tester.tap(find.text('Duplicadas'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

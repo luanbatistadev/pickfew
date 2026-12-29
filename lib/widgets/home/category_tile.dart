@@ -11,8 +11,6 @@ import '../asset_thumbnail.dart';
 enum TileShape { tall, square, wide }
 
 const _gap = 10.0;
-const _squareHeight = 120.0;
-const _tallHeight = _squareHeight * 2 + _gap;
 
 String categoryName(BuildContext context, CategoryId id) => switch (id) {
   CategoryId.duplicates => context.l10n.categoryDuplicates,
@@ -46,17 +44,33 @@ class CategoryBento extends StatelessWidget {
         TileShape.wide,
       ],
     };
-    final tiles = [
-      for (var i = 0; i < shapes.length; i++)
-        CategoryTile(
-          id: ids[i],
-          summary: summaries[ids[i]],
-          shape: shapes[i],
-          biggest: i == 0,
-          onTap: () => onOpen(ids[i]),
-        ),
-    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final square = (constraints.maxWidth - _gap) / 2;
+        final tiles = [
+          for (var i = 0; i < shapes.length; i++)
+            CategoryTile(
+              id: ids[i],
+              summary: summaries[ids[i]],
+              shape: shapes[i],
+              height: shapes[i] == TileShape.tall ? square * 2 + _gap : square,
+              biggest: i == 0,
+              onTap: () => onOpen(ids[i]),
+            ),
+        ];
+        return _BentoGrid(tiles: tiles);
+      },
+    );
+  }
+}
 
+class _BentoGrid extends StatelessWidget {
+  const _BentoGrid({required this.tiles});
+
+  final List<Widget> tiles;
+
+  @override
+  Widget build(BuildContext context) {
     if (tiles.length == 1) return tiles.first;
     if (tiles.length == 2) {
       return Row(
@@ -96,6 +110,7 @@ class CategoryTile extends StatelessWidget {
     required this.id,
     required this.summary,
     required this.shape,
+    required this.height,
     this.biggest = false,
     this.onTap,
   });
@@ -103,6 +118,7 @@ class CategoryTile extends StatelessWidget {
   final CategoryId id;
   final CategorySummary? summary;
   final TileShape shape;
+  final double height;
   final bool biggest;
   final VoidCallback? onTap;
 
@@ -114,7 +130,7 @@ class CategoryTile extends StatelessWidget {
     final textColor = loaded ? AppColors.surface : AppColors.textSecondary;
 
     return SizedBox(
-      height: shape == TileShape.tall ? _tallHeight : _squareHeight,
+      height: height,
       child: GestureDetector(
         onTap: loaded ? onTap : null,
         child: ClipRRect(
