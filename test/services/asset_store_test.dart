@@ -17,6 +17,23 @@ class FailingStore extends AssetStore {
   ) async => throw StateError('disk full');
 }
 
+class KilledStore extends AssetStore {
+  KilledStore(this.batchesBeforeKill);
+
+  final int batchesBeforeKill;
+  var _batches = 0;
+
+  @override
+  Future<void> writeRows(
+    Transaction txn,
+    List<AssetRecord> rows,
+    List<String> deletes,
+  ) async {
+    if (_batches++ == batchesBeforeKill) throw StateError('killed');
+    return super.writeRows(txn, rows, deletes);
+  }
+}
+
 Future<Database> memoryDatabase() => databaseFactory.openDatabase(
   inMemoryDatabasePath,
   options: OpenDatabaseOptions(singleInstance: false),
@@ -248,6 +265,41 @@ void main() {
     expect(store.records['a']!.modified, 1735400000000);
     expect(store.records['a']!.created, 1735300000000);
     expect(store.records['a']!.hash, 5);
+    await database.close();
+  });
+
+  test('a first scan killed after two batches keeps those batches analyzed and '
+      'saves no token', () async {
+    final database = await memoryDatabase();
+    final killed = KilledStore(2);
+    await killed.openWith(database);
+    killed.verified['id10|other'] = [
+      ['id10', 'other'],
+    ];
+    killed.verified['id1200|other'] = [
+      ['id1200', 'other'],
+    ];
+    await killed.saveVerified();
+
+    await killed.write(
+      [
+        for (var i = 0; i < 1500; i++)
+          AssetRecord(id: 'id$i', modified: i * 1000, hash: i, analyzed: true),
+      ],
+      dropVerified: {'id10|other', 'id1200|other'},
+      newToken: Uint8List.fromList([7]),
+      markComplete: true,
+    );
+
+    final reopened = AssetStore();
+    await reopened.openWith(database);
+    expect(reopened.records, hasLength(1000));
+    expect(reopened.records.values.every((r) => r.analyzed), isTrue);
+    expect(reopened.records['id999']!.hash, 999);
+    expect(reopened.records.containsKey('id1000'), isFalse);
+    expect(reopened.token, isNull);
+    expect(reopened.complete, isFalse);
+    expect(reopened.verified.keys, ['id1200|other']);
     await database.close();
   });
 

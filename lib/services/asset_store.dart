@@ -342,16 +342,44 @@ class AssetStore {
       return;
     }
     try {
-      await database.transaction((txn) async {
-        await writeRows(txn, rows, deletes);
-        await _deleteIn(txn, 'verified', 'candidate', dropVerified.toList());
-        if (newToken != null) await _putMeta(txn, _tokenKey, newToken);
-        if (markComplete) await _putMeta(txn, _completeKey, 1);
-      });
+      final pendingDrops = {...dropVerified};
+      for (var start = 0; start < rows.length; start += _writeBatch) {
+        final slice = rows.skip(start).take(_writeBatch).toList();
+        await _commitBatch(database, slice, const [], pendingDrops);
+      }
+      for (var start = 0; start < deletes.length; start += _writeBatch) {
+        final slice = deletes.skip(start).take(_writeBatch).toList();
+        await _commitBatch(database, const [], slice, pendingDrops);
+      }
+      if (newToken != null || markComplete || pendingDrops.isNotEmpty) {
+        await database.transaction((txn) async {
+          await _deleteIn(txn, 'verified', 'candidate', pendingDrops.toList());
+          if (newToken != null) await _putMeta(txn, _tokenKey, newToken);
+          if (markComplete) await _putMeta(txn, _completeKey, 1);
+        });
+      }
       if (newToken != null) token = newToken;
     } catch (e) {
       debugPrint('AssetStore write failed: $e');
     }
+  }
+
+  Future<void> _commitBatch(
+    Database database,
+    List<AssetRecord> rows,
+    List<String> deletes,
+    Set<String> pendingDrops,
+  ) {
+    final ids = {for (final row in rows) row.id, ...deletes};
+    final drops = [
+      for (final candidate in pendingDrops)
+        if (candidate.split('|').any(ids.contains)) candidate,
+    ];
+    pendingDrops.removeAll(drops);
+    return database.transaction((txn) async {
+      await writeRows(txn, rows, deletes);
+      await _deleteIn(txn, 'verified', 'candidate', drops);
+    });
   }
 
   @visibleForTesting
