@@ -29,7 +29,7 @@ const _chunkPause = Duration(milliseconds: 30);
 const _changeDebounce = Duration(seconds: 2);
 const _changeMaxWait = Duration(seconds: 5);
 const _hashThumbnail = ThumbnailSize.square(64);
-const _blurThumbnail = ThumbnailSize.square(384);
+const _blurThumbnail = ThumbnailSize.square(blurAnalysisSize);
 const _verifyThumbnail = ThumbnailSize.square(256);
 
 typedef SizedMedia = ({MediaItem item, int bytes, int cloudBytes});

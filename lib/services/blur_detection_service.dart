@@ -1,10 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 import '../models/media_item.dart';
 
 const blurThreshold = 100.0;
-const _analysisSize = 384;
+const blurAnalysisSize = 320;
+const _minAnalysisSize = 160;
 const _tileGrid = 4;
 
 enum BlurLevel { heavy, medium, light }
@@ -26,14 +29,13 @@ double blurScore(Uint8List imageData) {
   final decoded = img.decodeImage(imageData);
   if (decoded == null) return 999.0;
 
-  final longest = decoded.width > decoded.height
-      ? decoded.width
-      : decoded.height;
-  final image = longest > _analysisSize
+  final shortest = min(decoded.width, decoded.height);
+  if (shortest < _minAnalysisSize) return 999.0;
+  final image = shortest > blurAnalysisSize
       ? img.copyResize(
           decoded,
-          width: decoded.width * _analysisSize ~/ longest,
-          height: decoded.height * _analysisSize ~/ longest,
+          width: decoded.width * blurAnalysisSize ~/ shortest,
+          height: decoded.height * blurAnalysisSize ~/ shortest,
           interpolation: img.Interpolation.average,
         )
       : decoded;
@@ -41,8 +43,6 @@ double blurScore(Uint8List imageData) {
   final grayscale = img.grayscale(image);
   final width = grayscale.width;
   final height = grayscale.height;
-
-  if (width < 3 || height < 3) return 999.0;
 
   final buffer = grayscale.buffer.asUint8List();
   final nc = grayscale.numChannels;
@@ -79,5 +79,6 @@ double blurScore(Uint8List imageData) {
     final variance = squares[tile] / counts[tile] - mean * mean;
     if (variance > sharpest) sharpest = variance;
   }
-  return sharpest;
+  final scale = min(shortest, blurAnalysisSize) / blurAnalysisSize;
+  return sharpest * scale * scale;
 }

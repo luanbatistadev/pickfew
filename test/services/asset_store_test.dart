@@ -249,6 +249,50 @@ void main() {
     },
   );
 
+  test('images whose blur failed before offline blur are rescanned', () async {
+    final database = await memoryDatabase();
+    await migratePickfewSchema(database);
+    await database.delete('meta');
+    await database.insert('asset', {
+      'id': 'failed',
+      'modified': 1000,
+      'kind': 1,
+      'hash': 5,
+      'attempts': 3,
+      'analyzed': 1,
+    });
+    await database.insert('asset', {
+      'id': 'scored',
+      'modified': 1000,
+      'kind': 1,
+      'hash': 6,
+      'blur': 40.0,
+      'analyzed': 1,
+    });
+    await database.insert('asset', {
+      'id': 'video',
+      'modified': 1000,
+      'kind': 2,
+      'analyzed': 1,
+    });
+
+    final store = AssetStore();
+    await store.openWith(database);
+    expect(store.records['failed']!.analyzed, isFalse);
+    expect(store.records['failed']!.attempts, 0);
+    expect(store.records['failed']!.hash, 5);
+    expect(store.records['scored']!.analyzed, isTrue);
+    expect(store.records['video']!.analyzed, isTrue);
+
+    await store.write([
+      store.records['failed']!.withAnalysis(attempts: 3, analyzed: true),
+    ]);
+    final reopened = AssetStore();
+    await reopened.openWith(database);
+    expect(reopened.records['failed']!.analyzed, isTrue);
+    await database.close();
+  });
+
   test('a store with millisecond stamps is moved to whole seconds', () async {
     final database = await memoryDatabase();
     await migratePickfewSchema(database);

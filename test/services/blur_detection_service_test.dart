@@ -194,6 +194,44 @@ void main() {
       expect(_score(image), greaterThan(blurThreshold));
     });
 
+    test('smaller offline renditions keep the same threshold', () {
+      for (final shortSide in [288, 240, 192, 160]) {
+        img.Image rendition(img.Image image) => img.copyResize(
+          image,
+          width: shortSide,
+          height: shortSide * 4 ~/ 3,
+          interpolation: img.Interpolation.average,
+        );
+        for (final entry in sharp.entries) {
+          final reason = '${entry.key} at $shortSide';
+          expect(
+            _score(rendition(entry.value)),
+            greaterThan(blurThreshold * 1.5),
+            reason: reason,
+          );
+          expect(
+            _score(rendition(_blurred(entry.value, 0.93))),
+            lessThan(blurThreshold / 2),
+            reason: reason,
+          );
+          expect(
+            _score(rendition(_blurred(entry.value, 0.6))),
+            lessThan(blurThreshold),
+            reason: reason,
+          );
+        }
+      }
+    });
+
+    test('a rendition too small to judge is not flagged', () {
+      final tiny = img.copyResize(
+        _blurred(_shapes(0), 0.93),
+        width: 90,
+        height: 120,
+      );
+      expect(_score(tiny), greaterThan(blurThreshold));
+    });
+
     test('a large rendition is scored like the analysis size', () {
       final big = img.copyResize(_shapes(0), width: 1512, height: 2016);
       final score = _score(big);

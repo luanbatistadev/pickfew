@@ -10,6 +10,7 @@ const _schemaVersion = 2;
 const _writeBatch = 500;
 const _tokenKey = 'token';
 const _completeKey = 'complete';
+const _offlineBlurKey = 'offline_blur';
 
 const kindImage = 1;
 const kindVideo = 2;
@@ -240,6 +241,14 @@ Future<void> migratePickfewSchema(Database db) async {
   await db.execute(
     'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB)',
   );
+  final metaKeys = await db.query('meta', columns: ['key']);
+  if (!metaKeys.any((row) => row['key'] == _offlineBlurKey)) {
+    await db.execute(
+      'UPDATE asset SET analyzed = 0, attempts = 0 '
+      'WHERE kind = 1 AND blur IS NULL',
+    );
+    await db.insert('meta', {'key': _offlineBlurKey, 'value': 1});
+  }
   await db.execute(
     'CREATE TABLE IF NOT EXISTS verified ('
     'candidate TEXT PRIMARY KEY, '
