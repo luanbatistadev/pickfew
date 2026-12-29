@@ -8,8 +8,9 @@ import '../models/media_item.dart';
 import 'kept_media_service.dart';
 import 'photo_source.dart';
 
-const _blurThreshold = 100.0;
-const _thumbnailSize = 100;
+const blurThreshold = 100.0;
+const _analysisSize = 384;
+const _tileGrid = 4;
 const _concurrency = 4;
 
 class BlurryPhoto {
@@ -19,8 +20,8 @@ class BlurryPhoto {
   BlurryPhoto({required this.item, required this.blurScore});
 
   String get blurLabel {
-    if (blurScore < 30) return 'Muito borrada';
-    if (blurScore < 60) return 'Borrada';
+    if (blurScore < 20) return 'Muito borrada';
+    if (blurScore < 50) return 'Borrada';
     return 'Levemente borrada';
   }
 }
@@ -84,7 +85,7 @@ class BlurDetectionService {
 
           for (var j = 0; j < chunk.length; j++) {
             final score = results[j];
-            if (score != null && score < _blurThreshold) {
+            if (score != null && score < blurThreshold) {
               blurryPhotos.add(BlurryPhoto(
                 item: MediaItem.fromAsset(chunk[j]),
                 blurScore: score,
@@ -126,13 +127,13 @@ class BlurDetectionService {
     try {
       final thumbData = await localThumbnailData(
         asset,
-        const ThumbnailSize(_thumbnailSize, _thumbnailSize),
+        const ThumbnailSize(_analysisSize, _analysisSize),
         allowDegraded: false,
       );
 
       if (thumbData == null) return null;
 
-      return await compute(_computeLaplacianVariance, thumbData);
+      return await compute(blurScore, thumbData);
     } catch (e) {
       debugPrint('Failed to calculate blur score for ${asset.id}: $e');
       return null;
@@ -140,9 +141,21 @@ class BlurDetectionService {
   }
 }
 
-double _computeLaplacianVariance(Uint8List imageData) {
-  final image = img.decodeImage(imageData);
-  if (image == null) return 999.0;
+double blurScore(Uint8List imageData) {
+  final decoded = img.decodeImage(imageData);
+  if (decoded == null) return 999.0;
+
+  final longest = decoded.width > decoded.height
+      ? decoded.width
+      : decoded.height;
+  final image = longest > _analysisSize
+      ? img.copyResize(
+          decoded,
+          width: decoded.width * _analysisSize ~/ longest,
+          height: decoded.height * _analysisSize ~/ longest,
+          interpolation: img.Interpolation.average,
+        )
+      : decoded;
 
   final grayscale = img.grayscale(image);
   final width = grayscale.width;
@@ -153,33 +166,37 @@ double _computeLaplacianVariance(Uint8List imageData) {
   final buffer = grayscale.buffer.asUint8List();
   final nc = grayscale.numChannels;
   final rowStride = width * nc;
-
-  double sum = 0;
-  double sumSq = 0;
-  int count = 0;
+  final sums = Float64List(_tileGrid * _tileGrid);
+  final squares = Float64List(_tileGrid * _tileGrid);
+  final counts = Int32List(_tileGrid * _tileGrid);
 
   for (var y = 1; y < height - 1; y++) {
     final rowOffset = y * rowStride;
     final topOffset = (y - 1) * rowStride;
     final bottomOffset = (y + 1) * rowStride;
+    final tileRow = y * _tileGrid ~/ height * _tileGrid;
 
     for (var x = 1; x < width - 1; x++) {
       final px = x * nc;
-      final center = buffer[rowOffset + px].toDouble();
-      final top = buffer[topOffset + px].toDouble();
-      final bottom = buffer[bottomOffset + px].toDouble();
-      final left = buffer[rowOffset + (x - 1) * nc].toDouble();
-      final right = buffer[rowOffset + (x + 1) * nc].toDouble();
-
-      final laplacian = (4 * center) - top - bottom - left - right;
-      sum += laplacian;
-      sumSq += laplacian * laplacian;
-      count++;
+      final laplacian =
+          4 * buffer[rowOffset + px] -
+          buffer[topOffset + px] -
+          buffer[bottomOffset + px] -
+          buffer[rowOffset + px - nc] -
+          buffer[rowOffset + px + nc];
+      final tile = tileRow + x * _tileGrid ~/ width;
+      sums[tile] += laplacian;
+      squares[tile] += laplacian * laplacian;
+      counts[tile]++;
     }
   }
 
-  if (count == 0) return 999.0;
-
-  final mean = sum / count;
-  return (sumSq / count) - (mean * mean);
+  var sharpest = 0.0;
+  for (var tile = 0; tile < counts.length; tile++) {
+    if (counts[tile] == 0) continue;
+    final mean = sums[tile] / counts[tile];
+    final variance = squares[tile] / counts[tile] - mean * mean;
+    if (variance > sharpest) sharpest = variance;
+  }
+  return sharpest;
 }
