@@ -148,7 +148,7 @@ abstract class AppLocalizations {
   /// No description provided for @deletedSnack.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 arquivo apagado} other{{count} arquivos apagados}}'**
+  /// **'{count, plural, =0{Nenhum arquivo apagado} =1{1 arquivo apagado} other{{count} arquivos apagados}}'**
   String deletedSnack(int count);
 
   /// No description provided for @summaryGroups.
@@ -190,13 +190,13 @@ abstract class AppLocalizations {
   /// No description provided for @groupPhotoCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 foto} other{{count} fotos}}'**
+  /// **'{count, plural, =0{Nenhuma foto} =1{1 foto} other{{count} fotos}}'**
   String groupPhotoCount(int count);
 
   /// No description provided for @groupSelectedCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 selecionada} other{{count} selecionadas}}'**
+  /// **'{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}'**
   String groupSelectedCount(int count);
 
   /// No description provided for @keep.
@@ -238,7 +238,7 @@ abstract class AppLocalizations {
   /// No description provided for @videosSelectionLabel.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 vídeo} other{{count} vídeos}}, {size}'**
+  /// **'{count, plural, =0{Nenhum vídeo} =1{1 vídeo} other{{count} vídeos}}, {size}'**
   String videosSelectionLabel(int count, String size);
 
   /// No description provided for @homePro.
@@ -388,13 +388,13 @@ abstract class AppLocalizations {
   /// No description provided for @homePhotosSize.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 foto} other{{count} fotos}} · {size}'**
+  /// **'{count, plural, =0{Nenhuma foto} =1{1 foto} other{{count} fotos}} · {size}'**
   String homePhotosSize(int count, String size);
 
   /// No description provided for @homeVideosSize.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 vídeo} other{{count} vídeos}} · {size}'**
+  /// **'{count, plural, =0{Nenhum vídeo} =1{1 vídeo} other{{count} vídeos}} · {size}'**
   String homeVideosSize(int count, String size);
 
   /// No description provided for @permissionTitle.
@@ -490,55 +490,55 @@ abstract class AppLocalizations {
   /// No description provided for @selectedFilesTitle.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 arquivo selecionado} other{{count} arquivos selecionados}}'**
+  /// **'{count, plural, =0{Nada selecionado} =1{1 arquivo selecionado} other{{count} arquivos selecionados}}'**
   String selectedFilesTitle(int count);
 
   /// No description provided for @selectedPhotosTitle.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 foto selecionada} other{{count} fotos selecionadas}}'**
+  /// **'{count, plural, =0{Nenhuma foto selecionada} =1{1 foto selecionada} other{{count} fotos selecionadas}}'**
   String selectedPhotosTitle(int count);
 
   /// No description provided for @selectedPrintsTitle.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 print selecionado} other{{count} prints selecionados}}'**
+  /// **'{count, plural, =0{Nenhum print selecionado} =1{1 print selecionado} other{{count} prints selecionados}}'**
   String selectedPrintsTitle(int count);
 
   /// No description provided for @deletedPhotosSnack.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 foto apagada} other{{count} fotos apagadas}}'**
+  /// **'{count, plural, =0{Nenhuma foto apagada} =1{1 foto apagada} other{{count} fotos apagadas}}'**
   String deletedPhotosSnack(int count);
 
   /// No description provided for @deletedPrintsSnack.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 print apagado} other{{count} prints apagados}}'**
+  /// **'{count, plural, =0{Nenhum print apagado} =1{1 print apagado} other{{count} prints apagados}}'**
   String deletedPrintsSnack(int count);
 
   /// No description provided for @keptFiles.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 arquivo mantido} other{{count} arquivos mantidos}}'**
+  /// **'{count, plural, =0{Nenhum arquivo mantido} =1{1 arquivo mantido} other{{count} arquivos mantidos}}'**
   String keptFiles(int count);
 
   /// No description provided for @filesCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 arquivo} other{{count} arquivos}}'**
+  /// **'{count, plural, =0{Nenhum arquivo} =1{1 arquivo} other{{count} arquivos}}'**
   String filesCount(int count);
 
   /// No description provided for @filesToDelete.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 arquivo para apagar} other{{count} arquivos para apagar}}'**
+  /// **'{count, plural, =0{Nenhum arquivo para apagar} =1{1 arquivo para apagar} other{{count} arquivos para apagar}}'**
   String filesToDelete(int count);
 
   /// No description provided for @deletingFilesCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{Apagando 1 arquivo...} other{Apagando {count} arquivos...}}'**
+  /// **'{count, plural, =0{Apagando...} =1{Apagando 1 arquivo...} other{Apagando {count} arquivos...}}'**
   String deletingFilesCount(int count);
 
   /// No description provided for @positionOfTotal.
@@ -562,7 +562,7 @@ abstract class AppLocalizations {
   /// No description provided for @yearsAgo.
   ///
   /// In pt, this message translates to:
-  /// **'{years, plural, =1{1 ano atrás} other{{years} anos atrás}}'**
+  /// **'{years, plural, =0{Este ano} =1{1 ano atrás} other{{years} anos atrás}}'**
   String yearsAgo(int years);
 
   /// No description provided for @loadingFiles.
@@ -622,7 +622,7 @@ abstract class AppLocalizations {
   /// No description provided for @groupPrintCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 print} other{{count} prints}}'**
+  /// **'{count, plural, =0{Nenhum print} =1{1 print} other{{count} prints}}'**
   String groupPrintCount(int count);
 
   /// No description provided for @printsSectionMeta.
@@ -646,7 +646,7 @@ abstract class AppLocalizations {
   /// No description provided for @printsDeleteButton.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}'**
+  /// **'{count, plural, =0{Nenhum print selecionado} =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}'**
   String printsDeleteButton(int count, String size);
 
   /// No description provided for @ageLastWeek.
@@ -700,7 +700,7 @@ abstract class AppLocalizations {
   /// No description provided for @blurryCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}'**
+  /// **'{count, plural, =0{Nenhuma foto borrada} =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}'**
   String blurryCount(int count, String plus);
 
   /// No description provided for @blurryHint.
@@ -832,13 +832,13 @@ abstract class AppLocalizations {
   /// No description provided for @notifBlurryCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 foto borrada} other{{count} fotos borradas}}'**
+  /// **'{count, plural, =0{Nenhuma foto borrada} =1{1 foto borrada} other{{count} fotos borradas}}'**
   String notifBlurryCount(int count);
 
   /// No description provided for @notifDuplicatesCount.
   ///
   /// In pt, this message translates to:
-  /// **'{count, plural, =1{1 duplicada} other{{count} duplicadas}}'**
+  /// **'{count, plural, =0{Nenhuma duplicada} =1{1 duplicada} other{{count} duplicadas}}'**
   String notifDuplicatesCount(int count);
 
   /// No description provided for @notifStorageTitle.
@@ -850,19 +850,19 @@ abstract class AppLocalizations {
   /// No description provided for @notifStorageBody.
   ///
   /// In pt, this message translates to:
-  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}}. Libere {size} GB.'**
+  /// **'Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}}. Libere {size} GB.'**
   String notifStorageBody(int count, String size);
 
   /// No description provided for @notifMemoriesTitle.
   ///
   /// In pt, this message translates to:
-  /// **'{years, plural, =1{Memórias de 1 ano atrás} other{Memórias de {years} anos atrás}}'**
+  /// **'{years, plural, =0{Memórias deste dia} =1{Memórias de 1 ano atrás} other{Memórias de {years} anos atrás}}'**
   String notifMemoriesTitle(int years);
 
   /// No description provided for @notifMemoriesBody.
   ///
   /// In pt, this message translates to:
-  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}} para revisar'**
+  /// **'Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}} para revisar'**
   String notifMemoriesBody(int count);
 
   /// No description provided for @notifOldPhotosTitle.
@@ -874,7 +874,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifOldPhotosBody.
   ///
   /// In pt, this message translates to:
-  /// **'Você tem {count, plural, =1{1 foto} other{{count} fotos}} de {year} que nunca foram organizadas'**
+  /// **'Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}} de {year} que nunca foram organizadas'**
   String notifOldPhotosBody(int count, int year);
 
   /// No description provided for @notifWeeklyTitle.

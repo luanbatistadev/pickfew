@@ -15,7 +15,7 @@
   "emptyTitle": "Nenhuma duplicata encontrada",
   "emptySubtitle": "Suas fotos estão organizadas.",
   "deleting": "Apagando arquivos",
-  "deletedSnack": "{count, plural, =1{1 arquivo apagado} other{{count} arquivos apagados}}",
+  "deletedSnack": "{count, plural, =0{Nenhum arquivo apagado} =1{1 arquivo apagado} other{{count} arquivos apagados}}",
   "@deletedSnack": {
     "placeholders": {
       "count": {
@@ -29,7 +29,7 @@
   "phaseLoading": "Carregando fotos",
   "phaseGrouping": "Comparando fotos",
   "phaseHashing": "Comparando imagens",
-  "groupPhotoCount": "{count, plural, =1{1 foto} other{{count} fotos}}",
+  "groupPhotoCount": "{count, plural, =0{Nenhuma foto} =1{1 foto} other{{count} fotos}}",
   "@groupPhotoCount": {
     "placeholders": {
       "count": {
@@ -37,7 +37,7 @@
       }
     }
   },
-  "groupSelectedCount": "{count, plural, =1{1 selecionada} other{{count} selecionadas}}",
+  "groupSelectedCount": "{count, plural, =0{Nenhuma selecionada} =1{1 selecionada} other{{count} selecionadas}}",
   "@groupSelectedCount": {
     "placeholders": {
       "count": {
@@ -51,7 +51,7 @@
   "largeVideosTitle": "Vídeos grandes",
   "allClean": "Tudo limpo por aqui",
   "selectVideos": "Selecione vídeos",
-  "videosSelectionLabel": "{count, plural, =1{1 vídeo} other{{count} vídeos}}, {size}",
+  "videosSelectionLabel": "{count, plural, =0{Nenhum vídeo} =1{1 vídeo} other{{count} vídeos}}, {size}",
   "@videosSelectionLabel": {
     "placeholders": {
       "count": {
@@ -120,7 +120,7 @@
   "categoryDuplicates": "Duplicadas",
   "categoryBlurry": "Borradas",
   "categoryScreenshots": "Prints",
-  "homePhotosSize": "{count, plural, =1{1 foto} other{{count} fotos}} · {size}",
+  "homePhotosSize": "{count, plural, =0{Nenhuma foto} =1{1 foto} other{{count} fotos}} · {size}",
   "@homePhotosSize": {
     "placeholders": {
       "count": {
@@ -131,7 +131,7 @@
       }
     }
   },
-  "homeVideosSize": "{count, plural, =1{1 vídeo} other{{count} vídeos}} · {size}",
+  "homeVideosSize": "{count, plural, =0{Nenhum vídeo} =1{1 vídeo} other{{count} vídeos}} · {size}",
   "@homeVideosSize": {
     "placeholders": {
       "count": {
@@ -164,7 +164,7 @@
       }
     }
   },
-  "selectedFilesTitle": "{count, plural, =1{1 arquivo selecionado} other{{count} arquivos selecionados}}",
+  "selectedFilesTitle": "{count, plural, =0{Nada selecionado} =1{1 arquivo selecionado} other{{count} arquivos selecionados}}",
   "@selectedFilesTitle": {
     "placeholders": {
       "count": {
@@ -172,7 +172,7 @@
       }
     }
   },
-  "selectedPhotosTitle": "{count, plural, =1{1 foto selecionada} other{{count} fotos selecionadas}}",
+  "selectedPhotosTitle": "{count, plural, =0{Nenhuma foto selecionada} =1{1 foto selecionada} other{{count} fotos selecionadas}}",
   "@selectedPhotosTitle": {
     "placeholders": {
       "count": {
@@ -180,7 +180,7 @@
       }
     }
   },
-  "selectedPrintsTitle": "{count, plural, =1{1 print selecionado} other{{count} prints selecionados}}",
+  "selectedPrintsTitle": "{count, plural, =0{Nenhum print selecionado} =1{1 print selecionado} other{{count} prints selecionados}}",
   "@selectedPrintsTitle": {
     "placeholders": {
       "count": {
@@ -188,7 +188,7 @@
       }
     }
   },
-  "deletedPhotosSnack": "{count, plural, =1{1 foto apagada} other{{count} fotos apagadas}}",
+  "deletedPhotosSnack": "{count, plural, =0{Nenhuma foto apagada} =1{1 foto apagada} other{{count} fotos apagadas}}",
   "@deletedPhotosSnack": {
     "placeholders": {
       "count": {
@@ -196,7 +196,7 @@
       }
     }
   },
-  "deletedPrintsSnack": "{count, plural, =1{1 print apagado} other{{count} prints apagados}}",
+  "deletedPrintsSnack": "{count, plural, =0{Nenhum print apagado} =1{1 print apagado} other{{count} prints apagados}}",
   "@deletedPrintsSnack": {
     "placeholders": {
       "count": {
@@ -204,7 +204,7 @@
       }
     }
   },
-  "keptFiles": "{count, plural, =1{1 arquivo mantido} other{{count} arquivos mantidos}}",
+  "keptFiles": "{count, plural, =0{Nenhum arquivo mantido} =1{1 arquivo mantido} other{{count} arquivos mantidos}}",
   "@keptFiles": {
     "placeholders": {
       "count": {
@@ -212,7 +212,7 @@
       }
     }
   },
-  "filesCount": "{count, plural, =1{1 arquivo} other{{count} arquivos}}",
+  "filesCount": "{count, plural, =0{Nenhum arquivo} =1{1 arquivo} other{{count} arquivos}}",
   "@filesCount": {
     "placeholders": {
       "count": {
@@ -220,7 +220,7 @@
       }
     }
   },
-  "filesToDelete": "{count, plural, =1{1 arquivo para apagar} other{{count} arquivos para apagar}}",
+  "filesToDelete": "{count, plural, =0{Nenhum arquivo para apagar} =1{1 arquivo para apagar} other{{count} arquivos para apagar}}",
   "@filesToDelete": {
     "placeholders": {
       "count": {
@@ -228,7 +228,7 @@
       }
     }
   },
-  "deletingFilesCount": "{count, plural, =1{Apagando 1 arquivo...} other{Apagando {count} arquivos...}}",
+  "deletingFilesCount": "{count, plural, =0{Apagando...} =1{Apagando 1 arquivo...} other{Apagando {count} arquivos...}}",
   "@deletingFilesCount": {
     "placeholders": {
       "count": {
@@ -249,7 +249,7 @@
   },
   "gallery": "Galeria",
   "allMedia": "Todas as mídias",
-  "yearsAgo": "{years, plural, =1{1 ano atrás} other{{years} anos atrás}}",
+  "yearsAgo": "{years, plural, =0{Este ano} =1{1 ano atrás} other{{years} anos atrás}}",
   "@yearsAgo": {
     "placeholders": {
       "years": {
@@ -266,7 +266,7 @@
   "printsScanError": "Erro ao procurar prints",
   "printsEmptyTitle": "Nenhum print encontrado",
   "scanningMorePrints": "Procurando mais prints...",
-  "groupPrintCount": "{count, plural, =1{1 print} other{{count} prints}}",
+  "groupPrintCount": "{count, plural, =0{Nenhum print} =1{1 print} other{{count} prints}}",
   "@groupPrintCount": {
     "placeholders": {
       "count": {
@@ -289,7 +289,7 @@
   },
   "printsMarkAll": "Marcar todos",
   "printsUnmarkAll": "Desmarcar",
-  "printsDeleteButton": "{count, plural, =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}",
+  "printsDeleteButton": "{count, plural, =0{Nenhum print selecionado} =1{Apagar 1 print · {size}} other{Apagar {count} prints · {size}}}",
   "@printsDeleteButton": {
     "placeholders": {
       "count": {
@@ -308,7 +308,7 @@
   "blurryTitle": "Fotos borradas",
   "blurryEmptyTitle": "Nenhuma foto borrada encontrada",
   "blurryEmptySubtitle": "Suas fotos estão nítidas!",
-  "blurryCount": "{count, plural, =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}",
+  "blurryCount": "{count, plural, =0{Nenhuma foto borrada} =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}",
   "@blurryCount": {
     "placeholders": {
       "count": {
@@ -357,7 +357,7 @@
       }
     }
   },
-  "notifBlurryCount": "{count, plural, =1{1 foto borrada} other{{count} fotos borradas}}",
+  "notifBlurryCount": "{count, plural, =0{Nenhuma foto borrada} =1{1 foto borrada} other{{count} fotos borradas}}",
   "@notifBlurryCount": {
     "placeholders": {
       "count": {
@@ -365,7 +365,7 @@
       }
     }
   },
-  "notifDuplicatesCount": "{count, plural, =1{1 duplicada} other{{count} duplicadas}}",
+  "notifDuplicatesCount": "{count, plural, =0{Nenhuma duplicada} =1{1 duplicada} other{{count} duplicadas}}",
   "@notifDuplicatesCount": {
     "placeholders": {
       "count": {
@@ -374,7 +374,7 @@
     }
   },
   "notifStorageTitle": "Galeria cheia!",
-  "notifStorageBody": "Você tem {count, plural, =1{1 foto} other{{count} fotos}}. Libere {size} GB.",
+  "notifStorageBody": "Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}}. Libere {size} GB.",
   "@notifStorageBody": {
     "placeholders": {
       "count": {
@@ -385,7 +385,7 @@
       }
     }
   },
-  "notifMemoriesTitle": "{years, plural, =1{Memórias de 1 ano atrás} other{Memórias de {years} anos atrás}}",
+  "notifMemoriesTitle": "{years, plural, =0{Memórias deste dia} =1{Memórias de 1 ano atrás} other{Memórias de {years} anos atrás}}",
   "@notifMemoriesTitle": {
     "placeholders": {
       "years": {
@@ -393,7 +393,7 @@
       }
     }
   },
-  "notifMemoriesBody": "Você tem {count, plural, =1{1 foto} other{{count} fotos}} para revisar",
+  "notifMemoriesBody": "Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}} para revisar",
   "@notifMemoriesBody": {
     "placeholders": {
       "count": {
@@ -402,7 +402,7 @@
     }
   },
   "notifOldPhotosTitle": "Fotos antigas",
-  "notifOldPhotosBody": "Você tem {count, plural, =1{1 foto} other{{count} fotos}} de {year} que nunca foram organizadas",
+  "notifOldPhotosBody": "Você tem {count, plural, =0{nenhuma foto} =1{1 foto} other{{count} fotos}} de {year} que nunca foram organizadas",
   "@notifOldPhotosBody": {
     "placeholders": {
       "count": {

@@ -41,6 +41,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count arquivos apagados',
       one: '1 arquivo apagado',
+      zero: 'Nenhum arquivo apagado',
     );
     return '$_temp0';
   }
@@ -70,6 +71,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos',
       one: '1 foto',
+      zero: 'Nenhuma foto',
     );
     return '$_temp0';
   }
@@ -81,6 +83,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count selecionadas',
       one: '1 selecionada',
+      zero: 'Nenhuma selecionada',
     );
     return '$_temp0';
   }
@@ -110,6 +113,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count vídeos',
       one: '1 vídeo',
+      zero: 'Nenhum vídeo',
     );
     return '$_temp0, $size';
   }
@@ -201,6 +205,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos',
       one: '1 foto',
+      zero: 'Nenhuma foto',
     );
     return '$_temp0 · $size';
   }
@@ -212,6 +217,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count vídeos',
       one: '1 vídeo',
+      zero: 'Nenhum vídeo',
     );
     return '$_temp0 · $size';
   }
@@ -272,6 +278,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count arquivos selecionados',
       one: '1 arquivo selecionado',
+      zero: 'Nada selecionado',
     );
     return '$_temp0';
   }
@@ -283,6 +290,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos selecionadas',
       one: '1 foto selecionada',
+      zero: 'Nenhuma foto selecionada',
     );
     return '$_temp0';
   }
@@ -294,6 +302,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count prints selecionados',
       one: '1 print selecionado',
+      zero: 'Nenhum print selecionado',
     );
     return '$_temp0';
   }
@@ -305,6 +314,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos apagadas',
       one: '1 foto apagada',
+      zero: 'Nenhuma foto apagada',
     );
     return '$_temp0';
   }
@@ -316,6 +326,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count prints apagados',
       one: '1 print apagado',
+      zero: 'Nenhum print apagado',
     );
     return '$_temp0';
   }
@@ -327,6 +338,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count arquivos mantidos',
       one: '1 arquivo mantido',
+      zero: 'Nenhum arquivo mantido',
     );
     return '$_temp0';
   }
@@ -338,6 +350,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count arquivos',
       one: '1 arquivo',
+      zero: 'Nenhum arquivo',
     );
     return '$_temp0';
   }
@@ -349,6 +362,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count arquivos para apagar',
       one: '1 arquivo para apagar',
+      zero: 'Nenhum arquivo para apagar',
     );
     return '$_temp0';
   }
@@ -360,6 +374,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: 'Apagando $count arquivos...',
       one: 'Apagando 1 arquivo...',
+      zero: 'Apagando...',
     );
     return '$_temp0';
   }
@@ -382,6 +397,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$years anos atrás',
       one: '1 ano atrás',
+      zero: 'Este ano',
     );
     return '$_temp0';
   }
@@ -424,6 +440,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$countString prints',
       one: '1 print',
+      zero: 'Nenhum print',
     );
     return '$_temp0';
   }
@@ -450,6 +467,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: 'Apagar $count prints · $size',
       one: 'Apagar 1 print · $size',
+      zero: 'Nenhum print selecionado',
     );
     return '$_temp0';
   }
@@ -485,6 +503,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count$plus fotos borradas',
       one: '1$plus foto borrada',
+      zero: 'Nenhuma foto borrada',
     );
     return '$_temp0';
   }
@@ -566,6 +585,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos borradas',
       one: '1 foto borrada',
+      zero: 'Nenhuma foto borrada',
     );
     return '$_temp0';
   }
@@ -577,6 +597,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count duplicadas',
       one: '1 duplicada',
+      zero: 'Nenhuma duplicada',
     );
     return '$_temp0';
   }
@@ -591,6 +612,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos',
       one: '1 foto',
+      zero: 'nenhuma foto',
     );
     return 'Você tem $_temp0. Libere $size GB.';
   }
@@ -602,6 +624,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: 'Memórias de $years anos atrás',
       one: 'Memórias de 1 ano atrás',
+      zero: 'Memórias deste dia',
     );
     return '$_temp0';
   }
@@ -613,6 +636,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos',
       one: '1 foto',
+      zero: 'nenhuma foto',
     );
     return 'Você tem $_temp0 para revisar';
   }
@@ -627,6 +651,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count fotos',
       one: '1 foto',
+      zero: 'nenhuma foto',
     );
     return 'Você tem $_temp0 de $year que nunca foram organizadas';
   }
