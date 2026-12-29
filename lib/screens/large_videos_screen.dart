@@ -167,10 +167,12 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
                           minimumSize: const Size.fromHeight(52),
                         ),
                         child: Text(
-                          context.l10n.videosSelectionLabel(
-                            selected.length,
-                            MediaItem.formatSize(_sizeOfIds(selected)),
-                          ),
+                          selected.isEmpty
+                              ? context.l10n.selectVideos
+                              : context.l10n.videosSelectionLabel(
+                                  selected.length,
+                                  MediaItem.formatSize(_sizeOfIds(selected)),
+                                ),
                         ),
                       ),
                     ),
@@ -213,16 +215,14 @@ class LargeVideoCell extends StatelessWidget {
               left: 6,
               bottom: 6,
               right: 6,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 4,
+                runSpacing: 4,
                 children: [
                   LargeVideoBadge(text: item.formattedDuration),
                   if (sizeBytes > 0)
-                    Flexible(
-                      child: LargeVideoBadge(
-                        text: MediaItem.formatSize(sizeBytes),
-                      ),
-                    ),
+                    LargeVideoBadge(text: MediaItem.formatSize(sizeBytes)),
                 ],
               ),
             ),
@@ -262,13 +262,15 @@ class LargeVideoBadge extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.caption.copyWith(
-            color: AppColors.surface,
-            fontWeight: FontWeight.w600,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            maxLines: 1,
+            style: AppTextStyles.caption.copyWith(
+              color: AppColors.surface,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

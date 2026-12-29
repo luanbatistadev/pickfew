@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +94,61 @@ void main() {
     await tester.tap(find.byType(LargeVideoCell).last);
     await tester.pump();
     expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
+  });
+
+  testWidgets('with nothing selected the button asks to select videos', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      [_video('a', 28), _video('b', 28)],
+      {'a': 150 * _mb, 'b': 250 * _mb},
+    );
+
+    expect(find.text('Selecione vídeos'), findsOneWidget);
+    expect(find.textContaining('0 B'), findsNothing);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byType(LargeVideoCell).first);
+    await tester.pump();
+    await tester.tap(find.byType(LargeVideoCell).first);
+    await tester.pump();
+
+    expect(find.text('Selecione vídeos'), findsOneWidget);
+    expect(find.textContaining('vídeo,'), findsNothing);
+  });
+
+  testWidgets('duration and size fit the tile at 360 pt and text scale 1.3', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _pump(
+      tester,
+      [for (var i = 0; i < 3; i++) _video('v$i', 28)],
+      {for (var i = 0; i < 3; i++) 'v$i': (137.5 * _mb).round()},
+    );
+
+    expect(tester.takeException(), isNull);
+    final cell = tester.getRect(find.byType(LargeVideoCell).first);
+    for (final text in ['00:28', '137.5 MB']) {
+      final label = find.text(text).first;
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
+      final rect = tester.getRect(label);
+      expect(rect.left, greaterThanOrEqualTo(cell.left));
+      expect(rect.right, lessThanOrEqualTo(cell.right));
+      expect(rect.bottom, lessThanOrEqualTo(cell.bottom));
+    }
   });
 
   testWidgets('empty list shows allClean', (tester) async {

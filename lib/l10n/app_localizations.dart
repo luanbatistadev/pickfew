@@ -229,6 +229,12 @@ abstract class AppLocalizations {
   /// **'Tudo limpo por aqui'**
   String get allClean;
 
+  /// No description provided for @selectVideos.
+  ///
+  /// In pt, this message translates to:
+  /// **'Selecione vídeos'**
+  String get selectVideos;
+
   /// No description provided for @videosSelectionLabel.
   ///
   /// In pt, this message translates to:

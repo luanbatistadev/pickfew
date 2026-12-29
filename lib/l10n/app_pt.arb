@@ -50,6 +50,7 @@
   "copyLabel": "Cópia",
   "largeVideosTitle": "Vídeos grandes",
   "allClean": "Tudo limpo por aqui",
+  "selectVideos": "Selecione vídeos",
   "videosSelectionLabel": "{count, plural, =1{1 vídeo} other{{count} vídeos}}, {size}",
   "@videosSelectionLabel": {
     "placeholders": {

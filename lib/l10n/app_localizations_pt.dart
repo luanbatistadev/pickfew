@@ -101,6 +101,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get allClean => 'Tudo limpo por aqui';
 
   @override
+  String get selectVideos => 'Selecione vídeos';
+
+  @override
   String videosSelectionLabel(int count, String size) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
