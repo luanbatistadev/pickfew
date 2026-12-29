@@ -140,6 +140,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String homeScanning(String category) {
+    return 'Analisando $category';
+  }
+
+  @override
+  String homeScanningPercent(String category, int percent) {
+    return 'Analisando $category · $percent%';
+  }
+
+  @override
+  String get homeScanPaused => 'Pausado para não esquentar o iPhone';
+
+  @override
   String get homeTip => 'Toque numa categoria para liberar espaço';
 
   @override

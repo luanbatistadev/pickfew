@@ -7,6 +7,7 @@ import '../../services/category_summary.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../asset_thumbnail.dart';
+import 'skeleton_pulse.dart';
 
 enum TileShape { tall, square, wide }
 
@@ -147,8 +148,12 @@ class CategoryTile extends StatelessWidget {
                     height: 0,
                   ),
                 )
+              else if (loaded)
+                const ColoredBox(color: AppColors.placeholder)
               else
-                const ColoredBox(color: AppColors.placeholder),
+                const SkeletonPulse(
+                  child: ColoredBox(color: AppColors.placeholder),
+                ),
               if (loaded)
                 DecoratedBox(
                   decoration: BoxDecoration(

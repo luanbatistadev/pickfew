@@ -218,6 +218,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _scanner.summaries,
               _scanner.freeableBytes,
               _scanner.freeableCloudBytes,
+              _scanner.freeableKnown,
+              _scanner.scanProgress,
               _scanner.permissionDenied,
               _storage,
               _gallery,
@@ -296,6 +298,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       videoBytes: _gallery.value.videoBytes,
                       freeableBytes: freeable,
                       freeableCloudBytes: freeableCloud,
+                      freeableKnown: _scanner.freeableKnown.value,
+                      scanProgress: granted
+                          ? _scanner.scanProgress.value
+                          : null,
                     ),
                   if (_showTip.value)
                     Padding(

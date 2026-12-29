@@ -27,10 +27,19 @@ const _scanOrder = [
 
 typedef SizedMedia = ({MediaItem item, int bytes, int cloudBytes});
 
+typedef ScanProgress = ({
+  CategoryId category,
+  int done,
+  int total,
+  bool paused,
+});
+
 class CategoryScanner with WidgetsBindingObserver {
   final summaries = ValueNotifier<Map<CategoryId, CategorySummary>>({});
   final freeableBytes = ValueNotifier(0);
   final freeableCloudBytes = ValueNotifier(0);
+  final freeableKnown = ValueNotifier(false);
+  final scanProgress = ValueNotifier<ScanProgress?>(null);
   final isScanning = ValueNotifier(false);
   final permissionDenied = ValueNotifier(false);
 
@@ -173,6 +182,8 @@ class CategoryScanner with WidgetsBindingObserver {
     summaries.dispose();
     freeableBytes.dispose();
     freeableCloudBytes.dispose();
+    freeableKnown.dispose();
+    scanProgress.dispose();
     isScanning.dispose();
     permissionDenied.dispose();
   }
@@ -192,6 +203,7 @@ class CategoryScanner with WidgetsBindingObserver {
         freeableBytes.value = _cache.freeableBytes ?? 0;
         freeableCloudBytes.value = _cache.freeableCloudBytes;
       }
+      if (_cache.freeableBytes != null) freeableKnown.value = true;
 
       final granted = await requestAccess();
       if (_stopped || !granted) return;
@@ -207,7 +219,18 @@ class CategoryScanner with WidgetsBindingObserver {
         unawaited(_thermal?.cancel());
         _thermal = null;
       }
-      if (!_disposed) isScanning.value = false;
+      if (!_disposed) {
+        isScanning.value = false;
+        final last = scanProgress.value;
+        scanProgress.value = _thermalStopped && last != null
+            ? (
+                category: last.category,
+                done: last.done,
+                total: last.total,
+                paused: true,
+              )
+            : null;
+      }
     }
   }
 
@@ -234,6 +257,7 @@ class CategoryScanner with WidgetsBindingObserver {
     final hasCache = summaries.value.containsKey(id);
     final found = <String, SizedMedia>{};
     final done = _current = Completer<void>();
+    _report(id, 0, 0);
     var failed = false;
     _subscription = _candidates(id)
         .asyncMap((items) => _absorb(id, items, found, hasCache))
@@ -270,6 +294,7 @@ class CategoryScanner with WidgetsBindingObserver {
 
   void _publishFreeable() {
     final complete = _found.length == CategoryId.values.length;
+    if (complete) freeableKnown.value = true;
     if (!complete && _cache.freeableBytes != null) return;
     final union = <String, SizedMedia>{
       for (final found in _found.values) ...found,
@@ -284,22 +309,41 @@ class CategoryScanner with WidgetsBindingObserver {
   Stream<List<MediaItem>> _candidates(CategoryId id) {
     switch (id) {
       case CategoryId.screenshots:
-        return _screenshots().map(
-          (progress) => _unlessFailed(progress.error, [
+        return _screenshots().map((progress) {
+          _report(id, progress.current, progress.total);
+          return _unlessFailed(progress.error, [
             for (final group in progress.groups.values) ...group.items,
-          ]),
-        );
+          ]);
+        });
       case CategoryId.largeVideos:
-        return _videoBatches().map(_eligible);
+        var seen = 0;
+        return _videoBatches().map((batch) {
+          _report(id, seen += batch.length, 0);
+          return _eligible(batch);
+        });
       case CategoryId.duplicates:
-        return _duplicates().map(_suggestedDeletions);
+        return _duplicates().map((progress) {
+          _report(id, progress.current, progress.total);
+          return _suggestedDeletions(progress);
+        });
       case CategoryId.blurry:
-        return _blurry().map(
-          (progress) => _unlessFailed(progress.error, [
+        return _blurry().map((progress) {
+          _report(id, progress.current, progress.total);
+          return _unlessFailed(progress.error, [
             for (final photo in progress.blurryPhotos) photo.item,
-          ]),
-        );
+          ]);
+        });
     }
+  }
+
+  void _report(CategoryId id, int done, int total) {
+    if (_disposed) return;
+    scanProgress.value = (
+      category: id,
+      done: done,
+      total: total,
+      paused: false,
+    );
   }
 
   List<MediaItem> _unlessFailed(String? error, List<MediaItem> items) {

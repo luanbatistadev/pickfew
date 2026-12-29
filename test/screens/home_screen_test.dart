@@ -52,6 +52,8 @@ class FakeScanner extends CategoryScanner {
     this.freeable = 0,
     this.freeableCloud = 0,
     this.request,
+    this.progress,
+    this.knowsFreeable = true,
   }) : super(
          device: FakeDevice(),
          cache: CategorySummaryCache(),
@@ -66,6 +68,8 @@ class FakeScanner extends CategoryScanner {
   final bool denied;
   final int freeable;
   final int freeableCloud;
+  final ScanProgress? progress;
+  final bool knowsFreeable;
   final Future<bool> Function()? request;
   final List<String> events = [];
   int starts = 0;
@@ -88,6 +92,8 @@ class FakeScanner extends CategoryScanner {
     summaries.value = result;
     freeableBytes.value = freeable;
     freeableCloudBytes.value = freeableCloud;
+    freeableKnown.value = knowsFreeable;
+    scanProgress.value = progress;
   }
 
   @override
@@ -144,15 +150,22 @@ Future<FakeScanner> _pump(
   FakeDevice? device,
   int freeable = 0,
   int freeableCloud = 0,
+  ScanProgress? progress,
+  bool knowsFreeable = true,
   Future<List<AssetEntity>> Function()? onThisDay,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final scanner = FakeScanner(
     result: result,
     denied: denied,
     freeable: freeable,
     freeableCloud: freeableCloud,
     request: request,
+    progress: progress,
+    knowsFreeable: knowsFreeable,
   );
   addTearDown(scanner.dispose);
   await tester.pumpWidget(
@@ -275,6 +288,51 @@ void main() {
     );
 
     expect(find.text('3 fotos · 300.0 MB'), findsOneWidget);
+  });
+
+  testWidgets('scan progress shows while scanning and gives way to the '
+      'freeable row', (tester) async {
+    final scanner = await _pump(
+      tester,
+      result: _full,
+      freeable: 300 * _mb,
+      progress: (
+        category: CategoryId.duplicates,
+        done: 40,
+        total: 100,
+        paused: false,
+      ),
+    );
+
+    expect(find.text('Analisando duplicadas · 40%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Dá para liberar'), findsNothing);
+
+    scanner.scanProgress.value = null;
+    await tester.pump();
+
+    expect(find.text('Analisando duplicadas · 40%'), findsNothing);
+    expect(find.text('Dá para liberar'), findsOneWidget);
+    expect(find.text(MediaItem.formatSize(300 * _mb)), findsOneWidget);
+  });
+
+  testWidgets('thermal pause says so in the progress line', (tester) async {
+    await _pump(
+      tester,
+      result: _full,
+      progress: (category: CategoryId.blurry, done: 3, total: 9, paused: true),
+    );
+
+    expect(find.text('Pausado para não esquentar o iPhone'), findsOneWidget);
+  });
+
+  testWidgets('unknown freeable shows a skeleton instead of 0 B', (
+    tester,
+  ) async {
+    await _pump(tester, knowsFreeable: false);
+
+    expect(find.byKey(const Key('freeable-skeleton')), findsOneWidget);
+    expect(find.text('0 B'), findsNothing);
   });
 
   testWidgets('tiles show a loading state before results exist', (

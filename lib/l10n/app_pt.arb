@@ -86,6 +86,26 @@
       }
     }
   },
+  "homeScanning": "Analisando {category}",
+  "@homeScanning": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "homeScanningPercent": "Analisando {category} · {percent}%",
+  "@homeScanningPercent": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "homeScanPaused": "Pausado para não esquentar o iPhone",
   "homeTip": "Toque numa categoria para liberar espaço",
   "homeTipOk": "OK",
   "homeSectionClean": "Limpar",

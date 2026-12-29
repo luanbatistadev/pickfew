@@ -679,6 +679,83 @@ void main() {
     },
   );
 
+  test(
+    'scan progress follows the current category and clears at the end',
+    () async {
+      final shots = StreamController<ScreenshotScanProgress>();
+      final scanner = scannerWith(
+        device: FakeDevice(),
+        cache: await memoryCache(),
+        screenshotSource: () => shots.stream,
+      );
+      expect(scanner.scanProgress.value, isNull);
+
+      final run = scanner.start();
+      shots.add(
+        const ScreenshotScanProgress(current: 40, total: 100, groups: {}),
+      );
+      await pumpEventQueue();
+      final progress = scanner.scanProgress.value!;
+      expect(progress.category, CategoryId.screenshots);
+      expect(progress.done, 40);
+      expect(progress.total, 100);
+      expect(progress.paused, isFalse);
+
+      await shots.close();
+      await run;
+      expect(scanner.scanProgress.value, isNull);
+      scanner.dispose();
+    },
+  );
+
+  test('a thermal stop leaves a paused progress', () async {
+    final device = FakeDevice();
+    final shots = StreamController<ScreenshotScanProgress>();
+    final scanner = scannerWith(
+      device: device,
+      cache: await memoryCache(),
+      screenshotSource: () => shots.stream,
+    );
+
+    final run = scanner.start();
+    shots.add(const ScreenshotScanProgress(current: 1, total: 9, groups: {}));
+    await pumpEventQueue();
+    device.thermal.add(ThermalLevel.serious);
+    await run;
+
+    expect(scanner.scanProgress.value!.paused, isTrue);
+    scanner.dispose();
+    await shots.close();
+  });
+
+  test(
+    'freeable is known from the cache or once every category is done',
+    () async {
+      final shots = StreamController<ScreenshotScanProgress>();
+      final slow = scannerWith(
+        device: FakeDevice(),
+        cache: await memoryCache(),
+        screenshotSource: () => shots.stream,
+      );
+      final run = slow.start();
+      await pumpEventQueue();
+      expect(slow.freeableKnown.value, isFalse);
+      await shots.close();
+      await run;
+      expect(slow.freeableKnown.value, isTrue);
+
+      final cache = await memoryCache();
+      await cache.saveFreeable(5);
+      final cached = scannerWith(device: FakeDevice(), cache: cache);
+      final cachedRun = cached.start();
+      await pumpEventQueue();
+      expect(cached.freeableKnown.value, isTrue);
+      await cachedRun;
+      slow.dispose();
+      cached.dispose();
+    },
+  );
+
   test('cached freeable bytes show before scanning', () async {
     final cache = await memoryCache();
     await cache.saveFreeable(777);

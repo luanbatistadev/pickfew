@@ -283,6 +283,24 @@ abstract class AppLocalizations {
   /// **'{iphone} no iPhone · {cloud} no iCloud'**
   String homeFreeableSplit(String iphone, String cloud);
 
+  /// No description provided for @homeScanning.
+  ///
+  /// In pt, this message translates to:
+  /// **'Analisando {category}'**
+  String homeScanning(String category);
+
+  /// No description provided for @homeScanningPercent.
+  ///
+  /// In pt, this message translates to:
+  /// **'Analisando {category} · {percent}%'**
+  String homeScanningPercent(String category, int percent);
+
+  /// No description provided for @homeScanPaused.
+  ///
+  /// In pt, this message translates to:
+  /// **'Pausado para não esquentar o iPhone'**
+  String get homeScanPaused;
+
   /// No description provided for @homeTip.
   ///
   /// In pt, this message translates to:

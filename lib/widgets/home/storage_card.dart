@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n_extension.dart';
 import '../../models/media_item.dart';
+import '../../services/category_scanner.dart';
 import '../../services/device_info_channel.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import 'category_tile.dart';
+import 'skeleton_pulse.dart';
 
 const _minSegmentWidth = 3.0;
 
@@ -21,6 +24,8 @@ class StorageCard extends StatelessWidget {
     required this.videoBytes,
     required this.freeableBytes,
     this.freeableCloudBytes = 0,
+    this.freeableKnown = true,
+    this.scanProgress,
   });
 
   final DeviceStorage storage;
@@ -28,6 +33,8 @@ class StorageCard extends StatelessWidget {
   final int videoBytes;
   final int freeableBytes;
   final int freeableCloudBytes;
+  final bool freeableKnown;
+  final ScanProgress? scanProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -150,35 +157,92 @@ class StorageCard extends StatelessWidget {
                   horizontal: 12,
                   vertical: 10,
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      context.l10n.homeFreeable,
-                      style: AppTextStyles.body.copyWith(fontSize: 13),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        freeableCloudBytes > 0
-                            ? context.l10n.homeFreeableSplit(
-                                MediaItem.formatSize(freeableBytes),
-                                MediaItem.formatSize(freeableCloudBytes),
-                              )
-                            : MediaItem.formatSize(freeableBytes),
-                        textAlign: TextAlign.end,
-                        style: AppTextStyles.body.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
+                child: scanProgress != null
+                    ? ScanProgressLine(progress: scanProgress!)
+                    : Row(
+                        children: [
+                          Text(
+                            context.l10n.homeFreeable,
+                            style: AppTextStyles.body.copyWith(fontSize: 13),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: freeableKnown
+                                ? Text(
+                                    freeableCloudBytes > 0
+                                        ? context.l10n.homeFreeableSplit(
+                                            MediaItem.formatSize(freeableBytes),
+                                            MediaItem.formatSize(
+                                              freeableCloudBytes,
+                                            ),
+                                          )
+                                        : MediaItem.formatSize(freeableBytes),
+                                    textAlign: TextAlign.end,
+                                    style: AppTextStyles.body.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )
+                                : Align(
+                                    alignment: Alignment.centerRight,
+                                    child: SkeletonPulse(
+                                      child: Container(
+                                        key: const Key('freeable-skeleton'),
+                                        width: 72,
+                                        height: 12,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.placeholder,
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class ScanProgressLine extends StatelessWidget {
+  const ScanProgressLine({super.key, required this.progress});
+
+  final ScanProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final category = categoryName(context, progress.category).toLowerCase();
+    final fraction = progress.total > 0
+        ? (progress.done / progress.total).clamp(0.0, 1.0)
+        : null;
+    final label = progress.paused
+        ? context.l10n.homeScanPaused
+        : fraction == null
+        ? context.l10n.homeScanning(category)
+        : context.l10n.homeScanningPercent(category, (fraction * 100).round());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTextStyles.body.copyWith(fontSize: 13)),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            value: progress.paused ? fraction ?? 0 : fraction,
+            minHeight: 3,
+            color: AppColors.primary,
+            backgroundColor: AppColors.surface,
+          ),
+        ),
+      ],
     );
   }
 }
