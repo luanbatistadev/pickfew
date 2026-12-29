@@ -4,7 +4,8 @@ import 'package:swipe/services/kept_media_service.dart';
 import 'package:swipe/services/screenshot_detector_service.dart';
 
 class FakeAlbum extends AssetPathEntity {
-  FakeAlbum(this.assets) : super(id: 'shots', name: 'Screenshots');
+  FakeAlbum(this.assets, {super.name = 'Screenshots', super.albumTypeEx})
+    : super(id: name);
 
   final List<AssetEntity> assets;
 
@@ -46,4 +47,32 @@ void main() {
     expect(ids, ['plain']);
     expect(last.error, isNull);
   });
+
+  test(
+    'finds the screenshots smart album whatever its localized name',
+    () async {
+      final service = ScreenshotDetectorService(
+        albums: () async => [
+          FakeAlbum([shot('IMG_1'), shot('IMG_2')], name: 'Recientes'),
+          FakeAlbum(
+            [shot('IMG_3')],
+            name: 'Capturas de pantalla',
+            albumTypeEx: const AlbumType(
+              darwin: DarwinAlbumType(
+                subtype: PMDarwinAssetCollectionSubtype.smartAlbumScreenshots,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final last = await service.detectScreenshotsStream().last;
+
+      final ids = [
+        for (final group in last.groups.values)
+          for (final item in group.items) item.asset.id,
+      ];
+      expect(ids, ['IMG_3']);
+    },
+  );
 }

@@ -151,6 +151,12 @@ class ScreenshotDetectorService {
 
   AssetPathEntity? _findScreenshotAlbum(List<AssetPathEntity> albums) {
     for (final album in albums) {
+      if (album.albumTypeEx?.darwin?.subtype ==
+          PMDarwinAssetCollectionSubtype.smartAlbumScreenshots) {
+        return album;
+      }
+    }
+    for (final album in albums) {
       if (_screenshotAlbumNames.contains(album.name.toLowerCase())) {
         return album;
       }
