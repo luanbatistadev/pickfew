@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -44,22 +46,36 @@ class FakeDevice extends DeviceInfoChannel {
 }
 
 class FakeScanner extends CategoryScanner {
-  FakeScanner({this.result = const {}, this.denied = false, this.freeable = 0})
-    : super(
-        device: FakeDevice(),
-        cache: CategorySummaryCache(),
-        requestPermission: () async => true,
-        screenshots: () => const Stream.empty(),
-        duplicates: () => const Stream.empty(),
-        blurry: () => const Stream.empty(),
-        videoBatches: () => const Stream.empty(),
-      );
+  FakeScanner({
+    this.result = const {},
+    this.denied = false,
+    this.freeable = 0,
+    this.request,
+  }) : super(
+         device: FakeDevice(),
+         cache: CategorySummaryCache(),
+         requestPermission: () async => true,
+         screenshots: () => const Stream.empty(),
+         duplicates: () => const Stream.empty(),
+         blurry: () => const Stream.empty(),
+         videoBatches: () => const Stream.empty(),
+       );
 
   final Map<CategoryId, CategorySummary> result;
   final bool denied;
   final int freeable;
+  final Future<bool> Function()? request;
   final List<String> events = [];
   int starts = 0;
+  int requests = 0;
+
+  @override
+  Future<bool> requestAccess() async {
+    requests++;
+    final granted = await (request ?? () async => true)();
+    permissionDenied.value = !granted;
+    return granted;
+  }
 
   @override
   Future<void> start() async {
@@ -119,6 +135,8 @@ Future<FakeScanner> _pump(
   Map<CategoryId, CategorySummary> result = const {},
   bool denied = false,
   PermissionState permission = PermissionState.authorized,
+  Future<PermissionState> Function()? permissionState,
+  Future<bool> Function()? request,
   Map<String, Object> prefs = const {'homeTipSeen': true},
   FakeDevice? device,
   int freeable = 0,
@@ -129,6 +147,7 @@ Future<FakeScanner> _pump(
     result: result,
     denied: denied,
     freeable: freeable,
+    request: request,
   );
   addTearDown(scanner.dispose);
   await tester.pumpWidget(
@@ -136,7 +155,7 @@ Future<FakeScanner> _pump(
       HomeScreen(
         device: device ?? FakeDevice(),
         scanner: scanner,
-        permissionState: () async => permission,
+        permissionState: permissionState ?? () async => permission,
         onThisDay: onThisDay ?? () async => const [],
       ),
     ),
@@ -274,24 +293,66 @@ void main() {
     },
   );
 
-  testWidgets(
-    'first launch does not start the scan and shows the permission card',
-    (tester) async {
-      final scanner = await _pump(
-        tester,
-        permission: PermissionState.notDetermined,
-      );
+  testWidgets('first launch asks for access once and scans when granted', (
+    tester,
+  ) async {
+    final scanner = await _pump(
+      tester,
+      permission: PermissionState.notDetermined,
+    );
 
-      expect(scanner.starts, 0);
-      expect(find.byType(PermissionCard), findsOneWidget);
-      expect(find.byType(StorageCard), findsOneWidget);
+    expect(scanner.requests, 1);
+    expect(scanner.starts, 1);
+    expect(find.byType(PermissionCard), findsNothing);
+    expect(find.byType(StorageCard), findsOneWidget);
+  });
 
-      await tester.tap(find.text('Permitir acesso'));
-      await tester.pumpAndSettle();
-      expect(scanner.starts, 1);
-      expect(find.byType(PermissionCard), findsNothing);
-    },
-  );
+  testWidgets('first launch shows the denied card when access is refused', (
+    tester,
+  ) async {
+    final scanner = await _pump(
+      tester,
+      permission: PermissionState.notDetermined,
+      request: () async => false,
+    );
+
+    expect(scanner.requests, 1);
+    expect(scanner.starts, 0);
+    expect(find.byType(PermissionCard), findsOneWidget);
+    expect(find.text('Abrir Ajustes'), findsOneWidget);
+  });
+
+  testWidgets('resume after the iOS alert neither asks again nor scans twice', (
+    tester,
+  ) async {
+    final device = FakeDevice();
+    final answer = Completer<bool>();
+    var state = PermissionState.notDetermined;
+    final scanner = await _pump(
+      tester,
+      device: device,
+      permissionState: () async => state,
+      request: () => answer.future,
+    );
+    expect(scanner.requests, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    state = PermissionState.authorized;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    answer.complete(true);
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(scanner.requests, 1);
+    expect(scanner.starts, 1);
+    expect(device.galleryCalls, 1);
+  });
 
   testWidgets('authorized launch starts the scan once', (tester) async {
     final scanner = await _pump(tester, result: _full);
@@ -366,13 +427,18 @@ void main() {
   });
 
   testWidgets('review card is hidden until access is granted', (tester) async {
-    await _pump(tester, permission: PermissionState.notDetermined);
+    await _pump(
+      tester,
+      permission: PermissionState.notDetermined,
+      request: () async => false,
+    );
 
     expect(find.byType(ReviewCard), findsNothing);
   });
 
-  testWidgets('granting from the permission card loads gallery and on this '
-      'day without a lifecycle resume', (tester) async {
+  testWidgets('granting on first launch loads gallery and on this day once', (
+    tester,
+  ) async {
     final device = FakeDevice();
     var onThisDayCalls = 0;
     final scanner = await _pump(
@@ -384,28 +450,27 @@ void main() {
         return const [];
       },
     );
-    expect(device.galleryCalls, 0);
-    expect(onThisDayCalls, 0);
-
-    await tester.tap(find.text('Permitir acesso'));
-    await tester.pumpAndSettle();
 
     expect(scanner.starts, 1);
     expect(device.galleryCalls, 1);
     expect(onThisDayCalls, 1);
   });
 
-  testWidgets('no category tiles while access is not determined', (
-    tester,
-  ) async {
+  testWidgets('no category tiles while the request is pending', (tester) async {
+    final answer = Completer<bool>();
     await _pump(
       tester,
       result: _full,
       permission: PermissionState.notDetermined,
+      request: () => answer.future,
     );
 
     expect(find.byType(CategoryTile), findsNothing);
     expect(find.text('Limpar'), findsNothing);
+    expect(find.byType(PermissionCard), findsNothing);
+    answer.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoryTile), findsNothing);
   });
 
   testWidgets('no category tiles while access is denied', (tester) async {

@@ -64,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     videoBytes: 0,
   ));
   final _access = ValueNotifier<PhotoAccess?>(null);
+  var _requesting = false;
   final _showTip = ValueNotifier(false);
   final _onThisDayAssets = ValueNotifier<List<AssetEntity>>(const []);
 
@@ -139,14 +140,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } catch (_) {
       state = PermissionState.notDetermined;
     }
-    if (!mounted) return;
-    if (!state.hasAccess) {
-      _access.value = state == PermissionState.notDetermined
-          ? PhotoAccess.notAsked
-          : PhotoAccess.denied;
+    if (!mounted || _requesting) return;
+    if (state == PermissionState.notDetermined) {
+      _access.value = PhotoAccess.notAsked;
+      await _requestOnce();
       return;
     }
-    _onGranted();
+    if (!state.hasAccess) {
+      _access.value = PhotoAccess.denied;
+      return;
+    }
+    if (_access.value != PhotoAccess.granted) _onGranted();
+  }
+
+  Future<void> _requestOnce() async {
+    if (_requesting) return;
+    _requesting = true;
+    try {
+      await _onPermissionTap(false);
+    } finally {
+      _requesting = false;
+    }
   }
 
   void _onGranted() {
@@ -295,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         padding: const EdgeInsets.only(top: 10, bottom: 2),
                         child: HomeTip(onDismiss: _dismissTip),
                       ),
-                    if (denied || _access.value == PhotoAccess.notAsked)
+                    if (denied)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: PermissionCard(
