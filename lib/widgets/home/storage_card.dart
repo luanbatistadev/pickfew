@@ -273,3 +273,19 @@ class StorageLegend extends StatelessWidget {
     );
   }
 }
+
+class LiveScanProgressLine extends StatelessWidget {
+  const LiveScanProgressLine({super.key, required this.progress});
+
+  final ValueListenable<ScanProgress?> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder(
+      valueListenable: progress,
+      builder: (context, value, _) => value == null
+          ? const SizedBox.shrink()
+          : ScanProgressLine(progress: value),
+    );
+  }
+}

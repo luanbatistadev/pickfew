@@ -6,7 +6,6 @@ class CategorySummary {
   final int bytes;
   final int cloudBytes;
   final String? coverAssetId;
-  final DateTime updatedAt;
 
   int get totalBytes => bytes + cloudBytes;
 
@@ -16,7 +15,6 @@ class CategorySummary {
     required this.bytes,
     this.cloudBytes = 0,
     this.coverAssetId,
-    required this.updatedAt,
   });
 
   @override
@@ -26,10 +24,8 @@ class CategorySummary {
       other.count == count &&
       other.bytes == bytes &&
       other.cloudBytes == cloudBytes &&
-      other.coverAssetId == coverAssetId &&
-      other.updatedAt == updatedAt;
+      other.coverAssetId == coverAssetId;
 
   @override
-  int get hashCode =>
-      Object.hash(id, count, bytes, cloudBytes, coverAssetId, updatedAt);
+  int get hashCode => Object.hash(id, count, bytes, cloudBytes, coverAssetId);
 }

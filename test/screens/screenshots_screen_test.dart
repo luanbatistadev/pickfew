@@ -8,6 +8,7 @@ import 'package:swipe/models/media_item.dart';
 import 'package:swipe/screens/screenshots_screen.dart';
 import 'package:swipe/services/asset_store.dart';
 import 'package:swipe/services/category_scanner.dart';
+import 'package:swipe/services/category_summary.dart';
 import 'package:swipe/services/screenshot_detector_service.dart';
 import 'package:swipe/widgets/image_viewer.dart';
 
@@ -21,10 +22,14 @@ class FakeScanner extends CategoryScanner {
   FakeScanner(this.groups)
     : super(store: AssetStore(), requestPermission: () async => true);
 
-  final Map<ScreenshotAge, ScreenshotGroup> groups;
+  Map<ScreenshotAge, ScreenshotGroup> groups;
+  var reads = 0;
 
   @override
-  Map<ScreenshotAge, ScreenshotGroup> screenshotGroups() => groups;
+  Map<ScreenshotAge, ScreenshotGroup> screenshotGroups() {
+    reads++;
+    return groups;
+  }
 
   @override
   int sizeOf(String id) => 2 * _mb;
@@ -117,5 +122,54 @@ void main() {
 
     expect(find.byType(ImageViewer), findsOneWidget);
     await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets('progress ticks only move the line, summary changes rebuild the '
+      'lists', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final scanner = FakeScanner({
+      ScreenshotAge.lastWeek: ScreenshotGroup(
+        age: ScreenshotAge.lastWeek,
+        items: [_shot('a')],
+      ),
+    });
+    addTearDown(scanner.dispose);
+    scanner.scanProgress.value = (done: 0, total: 100, paused: false);
+    await tester.pumpWidget(_app(ScreenshotsScreen(scanner: scanner)));
+    await tester.pump();
+    final readsAfterOpen = scanner.reads;
+
+    for (var done = 1; done <= 50; done++) {
+      scanner.scanProgress.value = (done: done, total: 100, paused: false);
+      scanner.summaries.value = {...scanner.summaries.value};
+      await tester.pump();
+    }
+    expect(scanner.reads, readsAfterOpen);
+    expect(find.text('Analisando sua galeria · 50 de 100'), findsOneWidget);
+    expect(find.byType(PrintTile), findsOneWidget);
+
+    scanner.groups = {
+      ScreenshotAge.lastWeek: ScreenshotGroup(
+        age: ScreenshotAge.lastWeek,
+        items: [_shot('a'), _shot('b')],
+      ),
+    };
+    scanner.summaries.value = {
+      CategoryId.screenshots: const CategorySummary(
+        id: CategoryId.screenshots,
+        count: 2,
+        bytes: 4,
+      ),
+    };
+    await tester.pump();
+    expect(scanner.reads, readsAfterOpen + 1);
+    expect(find.byType(PrintTile), findsNWidgets(2));
+
+    scanner.scanProgress.value = null;
+    await tester.pump();
+    expect(scanner.reads, readsAfterOpen + 2);
+    expect(find.textContaining('Analisando sua galeria'), findsNothing);
   });
 }

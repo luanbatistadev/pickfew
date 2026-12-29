@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
 import '../services/duplicate_detector_service.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
@@ -13,6 +15,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
+import 'scanner_list_refresh.dart';
 
 class DuplicatesScreen extends StatefulWidget {
   const DuplicatesScreen({super.key, required this.scanner});
@@ -23,41 +26,24 @@ class DuplicatesScreen extends StatefulWidget {
   State<DuplicatesScreen> createState() => _DuplicatesScreenState();
 }
 
-class _DuplicatesScreenState extends State<DuplicatesScreen> {
+class _DuplicatesScreenState extends State<DuplicatesScreen>
+    with ScannerListRefresh {
   final MediaService _mediaService = MediaService();
   final KeptMediaService _keptService = KeptMediaService();
-  late final Listenable _updates = Listenable.merge([
-    widget.scanner.summaries,
-    widget.scanner.scanProgress,
-  ]);
 
   bool _isDeleting = false;
   List<DuplicateGroup> _groups = [];
   final Set<String> _selectedToDelete = {};
-  ScanProgress? _progress;
-
-  bool get _isScanning => _progress != null && !_progress!.paused;
 
   @override
-  void initState() {
-    super.initState();
-    _read();
-    _updates.addListener(_refresh);
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _updates.removeListener(_refresh);
-    super.dispose();
-  }
+  CategoryId get category => CategoryId.duplicates;
 
-  void _read() {
+  @override
+  void readLists() {
     _groups = widget.scanner.duplicateGroups();
-    _progress = widget.scanner.scanProgress.value;
-  }
-
-  void _refresh() {
-    if (mounted) setState(_read);
   }
 
   void _toggleSelection(MediaItem item) {
@@ -129,7 +115,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     if (!mounted) return;
 
     setState(() {
-      _read();
+      readLists();
       _selectedToDelete.clear();
       _isDeleting = false;
     });
@@ -164,7 +150,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (!_isScanning && _groups.isEmpty) {
+    } else if (!isScanning && _groups.isEmpty) {
       body = const _EmptyWidget();
     } else {
       body = _DuplicatesList(
@@ -174,7 +160,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         onSelectAllExceptFirst: _selectAllExceptFirst,
         onKeepGroup: _keepGroup,
         onOpenViewer: _openViewer,
-        progress: _isScanning ? _progress : null,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
@@ -271,7 +257,7 @@ class _DuplicatesList extends StatelessWidget {
   final void Function(DuplicateGroup) onSelectAllExceptFirst;
   final void Function(DuplicateGroup) onKeepGroup;
   final void Function(DuplicateGroup, int) onOpenViewer;
-  final ScanProgress? progress;
+  final ValueListenable<ScanProgress?>? progress;
 
   const _DuplicatesList({
     required this.groups,
@@ -374,7 +360,7 @@ class _DuplicatesSummary extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final ScanProgress progress;
+  final ValueListenable<ScanProgress?> progress;
 
   const _ScanningIndicator({required this.progress});
 
@@ -387,7 +373,7 @@ class _ScanningIndicator extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ScanProgressLine(progress: progress),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }

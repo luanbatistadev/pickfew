@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../services/blur_detection_service.dart';
 import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/asset_thumbnail.dart';
@@ -10,6 +12,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
+import 'scanner_list_refresh.dart';
 
 class BlurryPhotosScreen extends StatefulWidget {
   const BlurryPhotosScreen({super.key, required this.scanner});
@@ -20,40 +23,23 @@ class BlurryPhotosScreen extends StatefulWidget {
   State<BlurryPhotosScreen> createState() => _BlurryPhotosScreenState();
 }
 
-class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
+class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
+    with ScannerListRefresh {
   final MediaService _mediaService = MediaService();
-  late final Listenable _updates = Listenable.merge([
-    widget.scanner.summaries,
-    widget.scanner.scanProgress,
-  ]);
 
   bool _isDeleting = false;
   List<BlurryPhoto> _blurryPhotos = [];
   final Set<String> _selectedToDelete = {};
-  ScanProgress? _progress;
-
-  bool get _isScanning => _progress != null && !_progress!.paused;
 
   @override
-  void initState() {
-    super.initState();
-    _read();
-    _updates.addListener(_refresh);
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _updates.removeListener(_refresh);
-    super.dispose();
-  }
+  CategoryId get category => CategoryId.blurry;
 
-  void _read() {
+  @override
+  void readLists() {
     _blurryPhotos = widget.scanner.blurryPhotos();
-    _progress = widget.scanner.scanProgress.value;
-  }
-
-  void _refresh() {
-    if (mounted) setState(_read);
   }
 
   void _toggleSelection(BlurryPhoto photo) {
@@ -110,7 +96,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
     if (!mounted) return;
 
     setState(() {
-      _read();
+      readLists();
       _selectedToDelete.clear();
       _isDeleting = false;
     });
@@ -132,7 +118,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (!_isScanning && _blurryPhotos.isEmpty) {
+    } else if (!isScanning && _blurryPhotos.isEmpty) {
       body = const _EmptyWidget();
     } else {
       body = _BlurryPhotosList(
@@ -143,7 +129,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
         onDeselectAll: _deselectAll,
         onOpenViewer: _openViewer,
         allSelected: _allSelected,
-        progress: _isScanning ? _progress : null,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
@@ -259,7 +245,7 @@ class _BlurryPhotosList extends StatelessWidget {
   final VoidCallback onDeselectAll;
   final void Function(int) onOpenViewer;
   final bool allSelected;
-  final ScanProgress? progress;
+  final ValueListenable<ScanProgress?>? progress;
 
   const _BlurryPhotosList({
     required this.photos,
@@ -400,7 +386,7 @@ class _BlurryPhotosHeader extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final ScanProgress progress;
+  final ValueListenable<ScanProgress?> progress;
 
   const _ScanningIndicator({required this.progress});
 
@@ -413,7 +399,7 @@ class _ScanningIndicator extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ScanProgressLine(progress: progress),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }

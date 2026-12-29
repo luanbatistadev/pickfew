@@ -107,7 +107,6 @@ CategorySummary _summary(CategoryId id, int count, int bytes) =>
       id: id,
       count: count,
       bytes: bytes,
-      updatedAt: DateTime(2026),
     );
 
 final _full = {
@@ -116,7 +115,6 @@ final _full = {
     count: 23,
     bytes: 6800 * _mb,
     coverAssetId: 'deleted-asset',
-    updatedAt: DateTime(2026),
   ),
   CategoryId.duplicates: _summary(CategoryId.duplicates, 412, 3100 * _mb),
   CategoryId.screenshots: _summary(CategoryId.screenshots, 1204, 2200 * _mb),
@@ -278,7 +276,6 @@ void main() {
           count: 3,
           bytes: 100 * _mb,
           cloudBytes: 200 * _mb,
-          updatedAt: DateTime(2026),
         ),
       },
     );

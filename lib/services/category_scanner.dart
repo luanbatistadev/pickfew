@@ -603,8 +603,7 @@ class CategoryScanner with WidgetsBindingObserver {
               CategoryId.duplicates => !pendingImage && _unverified == 0,
             };
 
-    final now = DateTime.now();
-    summaries.value = {
+    final next = {
       for (final MapEntry(key: id, value: entries) in found.entries)
         if (entries.isNotEmpty || ready(id))
           id: CategorySummary(
@@ -613,9 +612,9 @@ class CategoryScanner with WidgetsBindingObserver {
             bytes: entries.fold(0, (sum, r) => sum + (r.bytes ?? 0)),
             cloudBytes: entries.fold(0, (sum, r) => sum + (r.cloud ?? 0)),
             coverAssetId: entries.firstOrNull?.id,
-            updatedAt: now,
           ),
     };
+    if (!mapEquals(summaries.value, next)) summaries.value = next;
     final union = {
       for (final entries in found.values)
         for (final r in entries) r.id: r,

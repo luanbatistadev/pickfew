@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
 import '../services/media_service.dart';
 import '../services/screenshot_detector_service.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +14,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
+import 'scanner_list_refresh.dart';
 
 const _gridGap = 4.0;
 const _gridColumns = 3;
@@ -36,40 +39,23 @@ class ScreenshotsScreen extends StatefulWidget {
   State<ScreenshotsScreen> createState() => _ScreenshotsScreenState();
 }
 
-class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
+class _ScreenshotsScreenState extends State<ScreenshotsScreen>
+    with ScannerListRefresh {
   final _mediaService = MediaService();
   final Set<String> _selectedToDelete = {};
-  late final Listenable _updates = Listenable.merge([
-    widget.scanner.summaries,
-    widget.scanner.scanProgress,
-  ]);
 
   bool _isDeleting = false;
   Map<ScreenshotAge, ScreenshotGroup> _groups = {};
-  ScanProgress? _progress;
-
-  bool get _isScanning => _progress != null && !_progress!.paused;
 
   @override
-  void initState() {
-    super.initState();
-    _read();
-    _updates.addListener(_refresh);
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _updates.removeListener(_refresh);
-    super.dispose();
-  }
+  CategoryId get category => CategoryId.screenshots;
 
-  void _read() {
+  @override
+  void readLists() {
     _groups = widget.scanner.screenshotGroups();
-    _progress = widget.scanner.scanProgress.value;
-  }
-
-  void _refresh() {
-    if (mounted) setState(_read);
   }
 
   int _sizeOf(Iterable<String> ids) =>
@@ -135,7 +121,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
     if (!mounted) return;
 
     setState(() {
-      _read();
+      readLists();
       _selectedToDelete.clear();
       _isDeleting = false;
     });
@@ -171,7 +157,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (!_isScanning && _groups.isEmpty) {
+    } else if (!isScanning && _groups.isEmpty) {
       body = const _EmptyWidget();
     } else {
       body = _ScreenshotsGrid(
@@ -182,7 +168,7 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
         onSelectAll: _selectAllInGroup,
         onDeselectAll: _deselectAllInGroup,
         onOpenViewer: _openViewer,
-        progress: _isScanning ? _progress : null,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
@@ -289,7 +275,7 @@ class _ScreenshotsGrid extends StatelessWidget {
   final void Function(ScreenshotGroup) onSelectAll;
   final void Function(ScreenshotGroup) onDeselectAll;
   final void Function(List<MediaItem>, int) onOpenViewer;
-  final ScanProgress? progress;
+  final ValueListenable<ScanProgress?>? progress;
 
   const _ScreenshotsGrid({
     required this.groups,
@@ -553,7 +539,7 @@ class PrintTile extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final ScanProgress progress;
+  final ValueListenable<ScanProgress?> progress;
 
   const _ScanningIndicator({required this.progress});
 
@@ -565,7 +551,7 @@ class _ScanningIndicator extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ScanProgressLine(progress: progress),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }
