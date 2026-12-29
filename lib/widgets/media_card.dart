@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -36,12 +37,10 @@ Uint8List? cachedCardThumbnail(
   Size box,
 ) {
   final dpr = MediaQuery.devicePixelRatioOf(context);
-  return ThumbnailMemoryCache.instance.get(
-    ThumbnailMemoryCache.keyFor(
-      asset.id,
-      (box.width * dpr).round(),
-      (box.height * dpr).round(),
-    ),
+  return ThumbnailMemoryCache.instance.best(
+    asset.id,
+    (box.width * dpr).round(),
+    (box.height * dpr).round(),
   );
 }
 
@@ -87,6 +86,7 @@ class _MediaCardState extends State<MediaCard> {
   final _shareButtonKey = GlobalKey();
   final _videoKey = GlobalKey<VideoPreviewState>();
   final _livePhotoKey = GlobalKey<LivePhotoPreviewState>();
+  Completer<void>? _sharpCancel;
 
   @override
   void didChangeDependencies() {
@@ -107,17 +107,45 @@ class _MediaCardState extends State<MediaCard> {
   }
 
   void _loadData() {
+    _cancelSharp();
     final asset = widget.mediaItem.asset;
-    final cached = cachedCardThumbnail(context, asset, widget.boxSize);
+    final box = widget.boxSize;
+    final cached = cachedCardThumbnail(context, asset, box);
     if (cached != null) {
       _thumbnailNotifier.value = cached;
+      _loadSharp(asset, box);
       return;
     }
-    loadCardThumbnail(context, asset, widget.boxSize).then((data) {
-      if (!mounted || data == null) return;
-      if (widget.mediaItem.asset.id != asset.id) return;
-      _thumbnailNotifier.value = data;
+    loadCardThumbnail(context, asset, box).then((data) {
+      if (!mounted || widget.mediaItem.asset.id != asset.id) return;
+      if (data != null) _thumbnailNotifier.value = data;
+      _loadSharp(asset, box);
     });
+  }
+
+  void _loadSharp(AssetEntity asset, Size box) {
+    if (_sharpCancel != null || box != widget.boxSize) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cancel = Completer<void>();
+    _sharpCancel = cancel;
+    ThumbnailMemoryCache.instance
+        .loadSharp(
+          asset,
+          (box.width * dpr).round(),
+          (box.height * dpr).round(),
+          sharpThumbnailLoader,
+          cancel.future,
+        )
+        .then((data) {
+          if (data == null || cancel.isCompleted || !mounted) return;
+          _thumbnailNotifier.value = data;
+        });
+  }
+
+  void _cancelSharp() {
+    final cancel = _sharpCancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+    _sharpCancel = null;
   }
 
   void _showInfoSheet() {
@@ -194,7 +222,7 @@ class _MediaCardState extends State<MediaCard> {
     if (imageData == null || !mounted) return;
 
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final fullResLoader = localZoomData(
+    final fullResLoader = zoomImageData(
       widget.mediaItem.asset,
       ThumbnailSize(
         (widget.boxSize.width * dpr * mediaZoomScale).round(),
@@ -253,6 +281,7 @@ class _MediaCardState extends State<MediaCard> {
 
   @override
   void dispose() {
+    _cancelSharp();
     _thumbnailNotifier.dispose();
     _isSharingNotifier.dispose();
     super.dispose();

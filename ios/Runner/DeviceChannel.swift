@@ -8,6 +8,10 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let sizesQueue = DispatchQueue(label: "pickfew.device.sizes", qos: .utility)
   private let thumbnailQueue = DispatchQueue(label: "pickfew.device.thumbnail", qos: .userInitiated)
   private let thumbnailSlots = DispatchSemaphore(value: 4)
+  private let sharpQueue = DispatchQueue(label: "pickfew.device.sharp", qos: .userInitiated)
+  private let sharpSlots = DispatchSemaphore(value: 4)
+  private let sharpLock = NSLock()
+  private var sharpRequests: [String: PHImageRequestID] = [:]
   private var thermalObserver: NSObjectProtocol?
   private static let imageManager = PHCachingImageManager()
   private static let thumbnailTimeout: TimeInterval = 8
@@ -47,6 +51,10 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
         result(nil)
         return
       }
+      if args["allowNetwork"] as? Bool == true, let token = args["token"] as? String {
+        sharpThumbnail(id: id, width: width, height: height, token: token, result: result)
+        return
+      }
       let allowDegraded = args["allowDegraded"] as? Bool ?? true
       let slots = thumbnailSlots
       thumbnailQueue.async {
@@ -59,8 +67,94 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
           }
         }
       }
+    case "cancelThumbnail":
+      if let token = call.arguments as? String {
+        cancelSharp(token: token)
+      }
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func sharpThumbnail(id: String, width: Int, height: Int, token: String, result: @escaping FlutterResult) {
+    sharpLock.lock()
+    sharpRequests[token] = PHInvalidImageRequestID
+    sharpLock.unlock()
+    let slots = sharpSlots
+    sharpQueue.async { [weak self] in
+      guard let self, self.isSharpPending(token) else {
+        DispatchQueue.main.async { result(nil) }
+        return
+      }
+      slots.wait()
+      guard self.isSharpPending(token) else {
+        slots.signal()
+        DispatchQueue.main.async { result(nil) }
+        return
+      }
+      let requestID = Self.sharpImage(id: id, width: width, height: height) { [weak self] image in
+        self?.finishSharp(token: token)
+        DispatchQueue.global(qos: .userInitiated).async {
+          let data = image?.jpegData(compressionQuality: 0.85).map(FlutterStandardTypedData.init(bytes:))
+          slots.signal()
+          DispatchQueue.main.async { result(data) }
+        }
+      }
+      self.sharpLock.lock()
+      let pending = self.sharpRequests[token] != nil
+      if pending {
+        self.sharpRequests[token] = requestID
+      }
+      self.sharpLock.unlock()
+      if !pending && requestID != PHInvalidImageRequestID {
+        Self.imageManager.cancelImageRequest(requestID)
+      }
+    }
+  }
+
+  private func isSharpPending(_ token: String) -> Bool {
+    sharpLock.lock()
+    defer { sharpLock.unlock() }
+    return sharpRequests[token] != nil
+  }
+
+  private func finishSharp(token: String) {
+    sharpLock.lock()
+    sharpRequests[token] = nil
+    sharpLock.unlock()
+  }
+
+  private func cancelSharp(token: String) {
+    sharpLock.lock()
+    let requestID = sharpRequests.removeValue(forKey: token)
+    sharpLock.unlock()
+    if let requestID, requestID != PHInvalidImageRequestID {
+      Self.imageManager.cancelImageRequest(requestID)
+    }
+  }
+
+  private static func sharpImage(
+    id: String, width: Int, height: Int,
+    completion: @escaping (UIImage?) -> Void
+  ) -> PHImageRequestID {
+    guard width > 0, height > 0,
+          let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
+    else {
+      completion(nil)
+      return PHInvalidImageRequestID
+    }
+    let options = PHImageRequestOptions()
+    options.isNetworkAccessAllowed = true
+    options.deliveryMode = .highQualityFormat
+    options.resizeMode = .exact
+    return imageManager.requestImage(
+      for: asset,
+      targetSize: CGSize(width: width, height: height),
+      contentMode: .aspectFill,
+      options: options
+    ) { image, _ in
+      completion(image)
     }
   }
 

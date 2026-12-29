@@ -76,9 +76,23 @@ Future<Uint8List?> localThumbnailData(
   return asset.thumbnailDataWithSize(size, quality: 80);
 }
 
-Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
+Future<Uint8List?> sharpThumbnailData(
+  AssetEntity asset,
+  ThumbnailSize size, {
+  Future<void>? cancelled,
+}) async {
+  if (!useNativeThumbnails) return null;
+  return _device.sharpThumbnail(
+    asset.id,
+    size.width,
+    size.height,
+    cancelled: cancelled,
+  );
+}
+
+Future<Uint8List?> zoomImageData(AssetEntity asset, ThumbnailSize size) async {
   if (useNativeThumbnails) {
-    return _device.thumbnail(asset.id, size.width, size.height);
+    return _device.sharpThumbnail(asset.id, size.width, size.height);
   }
   try {
     if (!await asset.isLocallyAvailable(isOrigin: true)) return null;

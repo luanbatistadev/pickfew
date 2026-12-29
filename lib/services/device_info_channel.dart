@@ -15,6 +15,8 @@ class DeviceInfoChannel {
   static const _methods = MethodChannel('pickfew/device');
   static const _thermalEvents = EventChannel('pickfew/device/thermal');
   static const _thumbnailTimeout = Duration(seconds: 8);
+  static const _sharpTimeout = Duration(seconds: 30);
+  static var _nextSharpToken = 0;
 
   Future<T?> _invoke<T>(String method, [Object? arguments]) async {
     try {
@@ -82,6 +84,37 @@ class DeviceInfoChannel {
     'height': height,
     'allowDegraded': allowDegraded,
   }).timeout(_thumbnailTimeout, onTimeout: () => null);
+
+  Future<Uint8List?> sharpThumbnail(
+    String id,
+    int width,
+    int height, {
+    Future<void>? cancelled,
+  }) {
+    final token = 'sharp${_nextSharpToken++}';
+    var done = false;
+    void cancel() {
+      if (!done) _invoke<void>('cancelThumbnail', token);
+    }
+
+    cancelled?.then((_) => cancel());
+    return _invoke<Uint8List>('thumbnail', {
+          'id': id,
+          'width': width,
+          'height': height,
+          'allowDegraded': false,
+          'allowNetwork': true,
+          'token': token,
+        })
+        .timeout(
+          _sharpTimeout,
+          onTimeout: () {
+            cancel();
+            return null;
+          },
+        )
+        .whenComplete(() => done = true);
+  }
 
   Future<ThermalLevel> thermalLevel() async =>
       _parseThermal(await _invoke<String>('thermalLevel'));

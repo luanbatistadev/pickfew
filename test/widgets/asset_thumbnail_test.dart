@@ -81,21 +81,45 @@ final _png = Uint8List.fromList(const [
   0x82,
 ]);
 
-Widget _host(AssetEntity asset, ThumbnailLoader loader, {double dpr = 3}) {
+final _sharpPng = Uint8List.fromList([..._png]);
+
+Future<Uint8List?> _noSharp(
+  AssetEntity asset,
+  int widthPx,
+  int heightPx,
+  Future<void> cancelled,
+) async => null;
+
+Widget _host(
+  AssetEntity asset,
+  ThumbnailLoader loader, {
+  double dpr = 3,
+  double size = 120,
+  SharpThumbnailLoader sharpLoader = _noSharp,
+}) {
   return MediaQuery(
     data: MediaQueryData(devicePixelRatio: dpr),
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
         child: SizedBox(
-          width: 120,
-          height: 120,
-          child: AssetThumbnail(asset: asset, loader: loader),
+          width: size,
+          height: size,
+          child: AssetThumbnail(
+            asset: asset,
+            loader: loader,
+            sharpLoader: sharpLoader,
+          ),
         ),
       ),
     ),
   );
 }
+
+List<Uint8List> _shownImages(WidgetTester tester) => [
+  for (final image in tester.widgetList<Image>(find.byType(Image)))
+    (image.image as MemoryImage).bytes,
+];
 
 void main() {
   setUp(ThumbnailMemoryCache.instance.clear);
@@ -289,5 +313,148 @@ void main() {
     await tester.pump();
     expect(calls, 2);
     await tester.pump(const Duration(seconds: 9));
+  });
+
+  testWidgets('a 200 pt tile at dpr 3 asks the sharp stage for at least 600 px', (
+    tester,
+  ) async {
+    final sizes = <List<int>>[];
+    final asset = AssetEntity(id: 's1', typeInt: 1, width: 10, height: 10);
+    await tester.pumpWidget(
+      _host(
+        asset,
+        (a, w, h) async => _png,
+        size: 200,
+        sharpLoader: (a, w, h, cancelled) async {
+          sizes.add([w, h]);
+          return null;
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    debugPrint('sharp request for 200 pt at dpr 3: ${sizes.single}');
+    expect(sizes.single[0], greaterThanOrEqualTo(600));
+    expect(sizes.single[1], greaterThanOrEqualTo(600));
+  });
+
+  test('sharp request size rounds up to a bucket and keeps the aspect', () {
+    expect(sharpRequestSize(600, 600), (width: 1024, height: 1024));
+    expect(sharpRequestSize(600, 810), (width: 759, height: 1024));
+    expect(sharpRequestSize(200, 100), (width: 256, height: 128));
+    expect(sharpRequestSize(3000, 1500), (width: 3000, height: 1500));
+  });
+
+  testWidgets('the sharp image replaces the local one and later loads get it', (
+    tester,
+  ) async {
+    final asset = AssetEntity(id: 's2', typeInt: 1, width: 10, height: 10);
+    var sharpCalls = 0;
+    Future<Uint8List?> sharp(AssetEntity a, int w, int h, Future<void> c) async {
+      sharpCalls++;
+      return _sharpPng;
+    }
+
+    await tester.pumpWidget(
+      _host(asset, (a, w, h) async => _png, sharpLoader: sharp),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_shownImages(tester).last, same(_sharpPng));
+    final opacities = tester
+        .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+        .map((o) => o.opacity);
+    expect(opacities.last, 1);
+
+    final cache = ThumbnailMemoryCache.instance;
+    expect(cache.get(ThumbnailMemoryCache.keyFor('s2', 360, 360)), isNull);
+    expect(
+      cache.get(ThumbnailMemoryCache.keyFor('s2', 360, 360, sharp: true)),
+      same(_sharpPng),
+    );
+    expect(
+      await cache.load(asset, 360, 360, (a, w, h) async => _png),
+      same(_sharpPng),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _host(asset, (a, w, h) async => _png, sharpLoader: sharp),
+    );
+    await tester.pump();
+    expect(_shownImages(tester), [same(_sharpPng)]);
+    expect(sharpCalls, 1);
+  });
+
+  testWidgets('disposing the tile cancels the sharp request', (tester) async {
+    final asset = AssetEntity(id: 's3', typeInt: 1, width: 10, height: 10);
+    final pending = Completer<Uint8List?>();
+    Future<void>? cancelled;
+    var wasCancelled = false;
+
+    await tester.pumpWidget(
+      _host(
+        asset,
+        (a, w, h) async => _png,
+        sharpLoader: (a, w, h, c) {
+          cancelled = c..then((_) => wasCancelled = true);
+          return pending.future;
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(cancelled, isNotNull);
+    expect(wasCancelled, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(wasCancelled, isTrue);
+
+    pending.complete(_sharpPng);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed sharp stage keeps the local image silently', (
+    tester,
+  ) async {
+    final asset = AssetEntity(id: 's4', typeInt: 1, width: 10, height: 10);
+    await tester.pumpWidget(
+      _host(
+        asset,
+        (a, w, h) async => _png,
+        sharpLoader: (a, w, h, c) async => throw StateError('offline'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    expect(_shownImages(tester), [same(_png)]);
+    expect(
+      ThumbnailMemoryCache.instance.get(
+        ThumbnailMemoryCache.keyFor('s4', 360, 360),
+      ),
+      same(_png),
+    );
+  });
+
+  testWidgets('the sharp stage still runs when there is no local rendition', (
+    tester,
+  ) async {
+    final asset = AssetEntity(id: 's5', typeInt: 1, width: 10, height: 10);
+    await tester.pumpWidget(
+      _host(
+        asset,
+        (a, w, h) async => null,
+        sharpLoader: (a, w, h, c) async => _sharpPng,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_shownImages(tester), [same(_sharpPng)]);
   });
 }

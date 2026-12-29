@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../services/photo_source.dart';
@@ -20,6 +23,44 @@ Future<Uint8List?> localThumbnailLoader(
   }
 }
 
+typedef SharpThumbnailLoader =
+    Future<Uint8List?> Function(
+      AssetEntity asset,
+      int widthPx,
+      int heightPx,
+      Future<void> cancelled,
+    );
+
+Future<Uint8List?> sharpThumbnailLoader(
+  AssetEntity asset,
+  int widthPx,
+  int heightPx,
+  Future<void> cancelled,
+) async {
+  try {
+    return await sharpThumbnailData(
+      asset,
+      ThumbnailSize(widthPx, heightPx),
+      cancelled: cancelled,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+const _sharpBuckets = [256, 512, 1024, 2048];
+
+({int width, int height}) sharpRequestSize(int widthPx, int heightPx) {
+  final longest = widthPx > heightPx ? widthPx : heightPx;
+  if (longest <= 0) return (width: widthPx, height: heightPx);
+  final bucket = _sharpBuckets.firstWhere(
+    (size) => size >= longest,
+    orElse: () => longest,
+  );
+  final scale = bucket / longest;
+  return (width: (widthPx * scale).ceil(), height: (heightPx * scale).ceil());
+}
+
 class ThumbnailMemoryCache {
   ThumbnailMemoryCache._(this.maxBytes);
 
@@ -34,8 +75,16 @@ class ThumbnailMemoryCache {
 
   final _entries = <String, Uint8List>{};
 
-  static String keyFor(String id, int widthPx, int heightPx) =>
-      '$id@${widthPx}x$heightPx';
+  static String keyFor(
+    String id,
+    int widthPx,
+    int heightPx, {
+    bool sharp = false,
+  }) => '$id@${widthPx}x$heightPx${sharp ? '#sharp' : ''}';
+
+  Uint8List? best(String id, int widthPx, int heightPx) =>
+      get(keyFor(id, widthPx, heightPx, sharp: true)) ??
+      get(keyFor(id, widthPx, heightPx));
 
   Uint8List? get(String key) {
     final data = _entries.remove(key);
@@ -65,7 +114,7 @@ class ThumbnailMemoryCache {
     ThumbnailLoader loader,
   ) {
     final key = keyFor(asset.id, widthPx, heightPx);
-    final cached = get(key);
+    final cached = best(asset.id, widthPx, heightPx);
     if (cached != null) return Future.value(cached);
     final running = _inFlight[key];
     if (running != null) return running;
@@ -91,6 +140,30 @@ class ThumbnailMemoryCache {
     try {
       final data = await loader(asset, widthPx, heightPx);
       if (data != null && generation == _generation) put(key, data);
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> loadSharp(
+    AssetEntity asset,
+    int widthPx,
+    int heightPx,
+    SharpThumbnailLoader loader,
+    Future<void> cancelled,
+  ) async {
+    final key = keyFor(asset.id, widthPx, heightPx, sharp: true);
+    final cached = get(key);
+    if (cached != null) return cached;
+    final generation = _generation;
+    final size = sharpRequestSize(widthPx, heightPx);
+    try {
+      final data = await loader(asset, size.width, size.height, cancelled);
+      if (data == null || generation != _generation) return data;
+      put(key, data);
+      final local = _entries.remove(keyFor(asset.id, widthPx, heightPx));
+      if (local != null) _bytes -= local.lengthInBytes;
       return data;
     } catch (_) {
       return null;
@@ -124,11 +197,13 @@ class AssetThumbnail extends StatefulWidget {
     required this.asset,
     this.fit = BoxFit.cover,
     this.loader = localThumbnailLoader,
+    this.sharpLoader = sharpThumbnailLoader,
   });
 
   final AssetEntity asset;
   final BoxFit fit;
   final ThumbnailLoader loader;
+  final SharpThumbnailLoader sharpLoader;
 
   @override
   State<AssetThumbnail> createState() => _AssetThumbnailState();
@@ -138,37 +213,108 @@ class _AssetThumbnailState extends State<AssetThumbnail> {
   String? _key;
   Uint8List? _data;
   bool _visible = false;
+  Uint8List? _sharp;
+  bool _sharpVisible = false;
+  Completer<void>? _sharpCancel;
 
   void _resolve(int widthPx, int heightPx) {
     final key = ThumbnailMemoryCache.keyFor(widget.asset.id, widthPx, heightPx);
     if (key == _key) return;
     _key = key;
-    final cached = ThumbnailMemoryCache.instance.get(key);
-    if (cached != null) {
-      _data = cached;
+    _cancelSharp();
+    final cache = ThumbnailMemoryCache.instance;
+    final sharp = cache.get(
+      ThumbnailMemoryCache.keyFor(
+        widget.asset.id,
+        widthPx,
+        heightPx,
+        sharp: true,
+      ),
+    );
+    if (sharp != null) {
+      _data = sharp;
       _visible = true;
       return;
     }
-    ThumbnailMemoryCache.instance
-        .load(widget.asset, widthPx, heightPx, widget.loader)
+    final cached = cache.get(key);
+    if (cached != null) {
+      _data = cached;
+      _visible = true;
+      _startSharp(widthPx, heightPx, key);
+      return;
+    }
+    cache.load(widget.asset, widthPx, heightPx, widget.loader).then((data) {
+      if (!mounted || _key != key) return;
+      if (data != null) {
+        setState(() => _data = data);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _key == key) setState(() => _visible = true);
+        });
+      }
+      _startSharp(widthPx, heightPx, key);
+    });
+  }
+
+  void _startSharp(int widthPx, int heightPx, String key) {
+    if (!mounted || _key != key || _sharpCancel != null) return;
+    final cache = ThumbnailMemoryCache.instance;
+    final sharpKey = ThumbnailMemoryCache.keyFor(
+      widget.asset.id,
+      widthPx,
+      heightPx,
+      sharp: true,
+    );
+    final cachedSharp = cache.get(sharpKey);
+    if (cachedSharp != null && identical(cachedSharp, _data)) return;
+    if (Scrollable.recommendDeferredLoadingForContext(context)) {
+      SchedulerBinding.instance.scheduleFrameCallback(
+        (_) => _startSharp(widthPx, heightPx, key),
+      );
+      return;
+    }
+    final cancel = Completer<void>();
+    _sharpCancel = cancel;
+    cache
+        .loadSharp(
+          widget.asset,
+          widthPx,
+          heightPx,
+          widget.sharpLoader,
+          cancel.future,
+        )
         .then((data) {
-          if (data == null) return;
+          if (data == null || cancel.isCompleted) return;
           if (!mounted || _key != key) return;
-          setState(() => _data = data);
+          setState(() => _sharp = data);
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _key == key) setState(() => _visible = true);
+            if (mounted && _key == key) setState(() => _sharpVisible = true);
           });
         });
+  }
+
+  void _cancelSharp() {
+    final cancel = _sharpCancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+    _sharpCancel = null;
+    _sharp = null;
+    _sharpVisible = false;
   }
 
   @override
   void didUpdateWidget(AssetThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.asset.id != widget.asset.id) {
+      _cancelSharp();
       _key = null;
       _data = null;
       _visible = false;
     }
+  }
+
+  @override
+  void dispose() {
+    _cancelSharp();
+    super.dispose();
   }
 
   @override
@@ -185,6 +331,7 @@ class _AssetThumbnailState extends State<AssetThumbnail> {
           _resolve(widthPx, heightPx);
         }
         final data = _data;
+        final sharp = _sharp;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -195,6 +342,16 @@ class _AssetThumbnailState extends State<AssetThumbnail> {
                 duration: const Duration(milliseconds: 150),
                 child: Image.memory(
                   data,
+                  fit: widget.fit,
+                  gaplessPlayback: true,
+                ),
+              ),
+            if (sharp != null)
+              AnimatedOpacity(
+                opacity: _sharpVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Image.memory(
+                  sharp,
                   fit: widget.fit,
                   gaplessPlayback: true,
                 ),
