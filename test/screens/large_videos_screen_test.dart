@@ -9,8 +9,11 @@ import 'package:photo_manager/photo_manager.dart';
 
 import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
+import 'package:swipe/screens/large_video_viewer.dart';
 import 'package:swipe/screens/large_videos_screen.dart';
 import 'package:swipe/services/category_scanner.dart';
+import 'package:swipe/services/kept_media_service.dart';
+import 'package:swipe/widgets/delete_confirm_dialog.dart';
 
 const _mb = 1024 * 1024;
 
@@ -28,6 +31,19 @@ Widget _app(Widget home) => MaterialApp(
   ],
   supportedLocales: AppLocalizations.supportedLocales,
   home: home,
+);
+
+Finder _circleOf(String duration) => find.descendant(
+  of: find.ancestor(
+    of: find.text(duration),
+    matching: find.byType(LargeVideoCell),
+  ),
+  matching: find.byType(Icon),
+);
+
+Finder _circleAt(int index) => find.descendant(
+  of: find.byType(LargeVideoCell).at(index),
+  matching: find.byType(Icon),
 );
 
 Future<void> _pump(
@@ -79,7 +95,7 @@ void main() {
       {'a': 150 * _mb, 'b': 250 * _mb},
     );
 
-    await tester.tap(find.text('01:05'));
+    await tester.tap(_circleOf('01:05'));
     await tester.pump();
     expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
     expect(
@@ -87,11 +103,11 @@ void main() {
       isNotNull,
     );
 
-    await tester.tap(find.text('01:30'));
+    await tester.tap(_circleOf('01:30'));
     await tester.pump();
     expect(find.text('2 vídeos, 400.0 MB'), findsOneWidget);
 
-    await tester.tap(find.byType(LargeVideoCell).last);
+    await tester.tap(_circleAt(1));
     await tester.pump();
     expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
   });
@@ -112,9 +128,9 @@ void main() {
       isNull,
     );
 
-    await tester.tap(find.byType(LargeVideoCell).first);
+    await tester.tap(_circleAt(0));
     await tester.pump();
-    await tester.tap(find.byType(LargeVideoCell).first);
+    await tester.tap(_circleAt(0));
     await tester.pump();
 
     expect(find.text('Selecione vídeos'), findsOneWidget);
@@ -186,7 +202,7 @@ void main() {
     );
 
     expect(find.text('150.0 MB'), findsOneWidget);
-    await tester.tap(find.text('01:05'));
+    await tester.tap(_circleOf('01:05'));
     await tester.pump();
     expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
   });
@@ -206,7 +222,7 @@ void main() {
       [for (var i = 0; i < 9; i++) _video('v$i', 3725)],
       {for (var i = 0; i < 9; i++) 'v$i': 2048 * _mb},
     );
-    await tester.tap(find.text('62:05').first);
+    await tester.tap(_circleAt(0));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
@@ -229,8 +245,8 @@ void main() {
       onDeleted: (ids) => forgotten = ids,
     );
 
-    await tester.tap(find.text('01:05'));
-    await tester.tap(find.text('01:30'));
+    await tester.tap(_circleOf('01:05'));
+    await tester.tap(_circleOf('01:30'));
     await tester.pump();
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
@@ -240,5 +256,186 @@ void main() {
     expect(forgotten, {'a'});
     expect(find.text('01:05'), findsNothing);
     expect(find.text('01:30'), findsOneWidget);
+  });
+
+  group('viewer', () {
+    const device = MethodChannel('pickfew/device');
+    const photos = MethodChannel('com.fluttercandies/photo_manager');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final deviceCalls = <MethodCall>[];
+    final deleteCalls = <Object?>[];
+
+    setUp(() {
+      KeptMediaService.resetInstance();
+      deviceCalls.clear();
+      deleteCalls.clear();
+      messenger.setMockMethodCallHandler(device, (call) async {
+        deviceCalls.add(call);
+        if (call.method == 'playableVideo') {
+          throw PlatformException(code: 'unavailable');
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(photos, (call) async {
+        if (call.method != 'deleteWithIds') return null;
+        deleteCalls.add(call.arguments);
+        return ['a'];
+      });
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(device, null);
+      messenger.setMockMethodCallHandler(photos, null);
+      KeptMediaService.resetInstance();
+    });
+
+    Future<void> pumpTwo(
+      WidgetTester tester, {
+      ValueChanged<Set<String>>? onDeleted,
+    }) => _pump(
+      tester,
+      [_video('a', 65), _video('b', 90)],
+      {'a': 150 * _mb, 'b': 250 * _mb},
+      onDeleted: onDeleted,
+    );
+
+    testWidgets('tapping a tile opens the viewer on that video', (
+      tester,
+    ) async {
+      await pumpTwo(tester);
+
+      await tester.tap(find.text('01:30'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LargeVideoViewer), findsOneWidget);
+      expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
+      expect(find.text('Selecione vídeos'), findsNothing);
+      final request = deviceCalls.lastWhere((c) => c.method == 'playableVideo');
+      expect(request.arguments, {'id': 'b', 'allowNetwork': true});
+      expect(find.text('Não deu para carregar o vídeo'), findsOneWidget);
+      expect(find.text('Tentar novamente'), findsOneWidget);
+    });
+
+    testWidgets('swiping moves to the next video and loads only that one', (
+      tester,
+    ) async {
+      await pumpTwo(tester);
+      await tester.tap(find.text('01:05'));
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await tester.pumpAndSettle();
+
+      expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
+      expect(
+        [
+          for (final call in deviceCalls)
+            if (call.method == 'playableVideo') (call.arguments as Map)['id'],
+        ],
+        ['a', 'b'],
+      );
+    });
+
+    testWidgets('the circle toggles selection without opening the viewer', (
+      tester,
+    ) async {
+      await pumpTwo(tester);
+
+      await tester.tap(_circleOf('01:05'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LargeVideoViewer), findsNothing);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.text('1 vídeo, 150.0 MB'), findsOneWidget);
+      final circle = find.ancestor(
+        of: _circleOf('01:05'),
+        matching: find.byWidgetPredicate(
+          (w) => w is SizedBox && w.width == 44 && w.height == 44,
+        ),
+      );
+      expect(tester.getSize(circle), const Size(44, 44));
+
+      await tester.longPress(find.text('01:30'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LargeVideoViewer), findsNothing);
+      expect(find.text('2 vídeos, 400.0 MB'), findsOneWidget);
+    });
+
+    testWidgets('Manter keeps the video, drops it and shows the next', (
+      tester,
+    ) async {
+      await pumpTwo(tester);
+      await tester.tap(find.text('01:05'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Manter'));
+      await tester.pumpAndSettle();
+
+      expect(KeptMediaService().isKept('a'), isTrue);
+      expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(LargeVideoViewer), findsNothing);
+      expect(find.text('01:05'), findsNothing);
+      expect(find.text('01:30'), findsOneWidget);
+    });
+
+    testWidgets('Apagar runs the delete flow and advances', (tester) async {
+      Set<String>? forgotten;
+      await pumpTwo(tester, onDeleted: (ids) => forgotten = ids);
+      await tester.tap(find.text('01:05'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Apagar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeleteConfirmDialog), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DeleteConfirmDialog),
+          matching: find.text('Apagar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(deleteCalls, hasLength(1));
+      expect(forgotten, {'a'});
+      expect(find.byType(LargeVideoViewer), findsOneWidget);
+      expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
+    });
+
+    testWidgets('the viewer closes when its last video is gone', (
+      tester,
+    ) async {
+      await _pump(tester, [_video('a', 65)], {'a': 150 * _mb});
+      await tester.tap(find.text('01:05'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Manter'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LargeVideoViewer), findsNothing);
+      expect(find.text('Tudo limpo por aqui'), findsOneWidget);
+    });
+
+    testWidgets('leaving while loading cancels the request', (tester) async {
+      final pending = Completer<String?>();
+      messenger.setMockMethodCallHandler(device, (call) async {
+        deviceCalls.add(call);
+        return call.method == 'playableVideo' ? pending.future : null;
+      });
+      await pumpTwo(tester);
+      await tester.tap(find.text('01:05'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+
+      final cancel = deviceCalls.where((c) => c.method == 'cancelPlayableVideo');
+      expect(cancel.single.arguments, 'a');
+      pending.complete(null);
+    });
   });
 }

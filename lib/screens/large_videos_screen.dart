@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
+import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
+import 'large_video_viewer.dart';
 
 class LargeVideosScreen extends StatefulWidget {
   const LargeVideosScreen({super.key, required this.load, this.onDeleted});
@@ -69,13 +71,17 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   int _sizeOfIds(Set<String> ids) =>
       ids.fold(0, (sum, id) => sum + (_sizes[id] ?? 0));
 
-  Future<void> _deleteSelected() async {
+  Future<void> _deleteSelected() {
     final ids = _selected.value;
-    final toDelete = [
+    return _delete([
       for (final entry in _items.value ?? const <SizedMedia>[])
         if (ids.contains(entry.item.asset.id)) entry.item,
-    ];
+    ]);
+  }
+
+  Future<void> _delete(List<MediaItem> toDelete) async {
     if (toDelete.isEmpty) return;
+    final ids = {for (final item in toDelete) item.asset.id};
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -100,14 +106,37 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
           backgroundColor: AppColors.success,
         ),
       );
-      _selected.value = {};
-      _items.value = [
-        for (final entry in _items.value ?? const <SizedMedia>[])
-          if (!deleted.contains(entry.item.asset.id)) entry,
-      ];
+      _drop(ids, deleted);
     } finally {
       if (mounted) _isDeleting.value = false;
     }
+  }
+
+  void _drop(Set<String> unselect, Set<String> remove) {
+    _selected.value = _selected.value.difference(unselect);
+    _items.value = [
+      for (final entry in _items.value ?? const <SizedMedia>[])
+        if (!remove.contains(entry.item.asset.id)) entry,
+    ];
+  }
+
+  Future<void> _keep(SizedMedia entry) async {
+    final id = entry.item.asset.id;
+    await KeptMediaService().addKept(id);
+    if (mounted) _drop({id}, {id});
+  }
+
+  void _open(SizedMedia entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LargeVideoViewer(
+          items: _items,
+          initialId: entry.item.asset.id,
+          onDelete: (entry) => _delete([entry.item]),
+          onKeep: _keep,
+        ),
+      ),
+    );
   }
 
   @override
@@ -147,7 +176,8 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
                       item: items[index].item,
                       sizeBytes: _sizes[items[index].item.asset.id] ?? 0,
                       isSelected: selected.contains(items[index].item.asset.id),
-                      onTap: () => _toggle(items[index].item),
+                      onTap: () => _open(items[index]),
+                      onToggle: () => _toggle(items[index].item),
                     ),
                   ),
                 ),
@@ -194,17 +224,20 @@ class LargeVideoCell extends StatelessWidget {
     required this.sizeBytes,
     required this.isSelected,
     required this.onTap,
+    required this.onToggle,
   });
 
   final MediaItem item;
   final int sizeBytes;
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onToggle,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Stack(
@@ -227,20 +260,36 @@ class LargeVideoCell extends StatelessWidget {
               ),
             ),
             if (isSelected)
-              ColoredBox(
-                color: AppColors.primary.withValues(alpha: 0.35),
-                child: const Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(
-                      Icons.check_circle,
-                      color: AppColors.surface,
-                      size: 24,
+              ColoredBox(color: AppColors.primary.withValues(alpha: 0.35)),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Semantics(
+                button: true,
+                selected: isSelected,
+                label: isSelected ? context.l10n.deselect : context.l10n.select,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onToggle,
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          isSelected
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          color: AppColors.surface,
+                          size: 24,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),

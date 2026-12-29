@@ -97,6 +97,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allClean => 'All clean here';
 
   @override
+  String get loadingFromICloud => 'Loading from iCloud';
+
+  @override
+  String get videoLoadFailed => 'Couldn\'t load the video';
+
+  @override
   String get selectVideos => 'Select videos';
 
   @override

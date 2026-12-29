@@ -50,6 +50,8 @@
   "copyLabel": "Cópia",
   "largeVideosTitle": "Vídeos grandes",
   "allClean": "Tudo limpo por aqui",
+  "loadingFromICloud": "Carregando do iCloud",
+  "videoLoadFailed": "Não deu para carregar o vídeo",
   "selectVideos": "Selecione vídeos",
   "videosSelectionLabel": "{count, plural, =0{Nenhum vídeo} =1{1 vídeo} other{{count} vídeos}}, {size}",
   "@videosSelectionLabel": {

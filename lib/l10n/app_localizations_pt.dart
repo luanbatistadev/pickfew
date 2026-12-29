@@ -104,6 +104,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get allClean => 'Tudo limpo por aqui';
 
   @override
+  String get loadingFromICloud => 'Carregando do iCloud';
+
+  @override
+  String get videoLoadFailed => 'Não deu para carregar o vídeo';
+
+  @override
   String get selectVideos => 'Selecione vídeos';
 
   @override

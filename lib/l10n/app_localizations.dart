@@ -229,6 +229,18 @@ abstract class AppLocalizations {
   /// **'Tudo limpo por aqui'**
   String get allClean;
 
+  /// No description provided for @loadingFromICloud.
+  ///
+  /// In pt, this message translates to:
+  /// **'Carregando do iCloud'**
+  String get loadingFromICloud;
+
+  /// No description provided for @videoLoadFailed.
+  ///
+  /// In pt, this message translates to:
+  /// **'Não deu para carregar o vídeo'**
+  String get videoLoadFailed;
+
   /// No description provided for @selectVideos.
   ///
   /// In pt, this message translates to:
