@@ -1,0 +1,189 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:swipe/services/asset_store.dart';
+
+class FailingStore extends AssetStore {
+  @override
+  Future<void> writeRows(
+    Database database,
+    List<AssetRecord> rows,
+    List<String> deletes,
+  ) async => throw StateError('disk full');
+}
+
+Future<Database> memoryDatabase() => databaseFactory.openDatabase(
+  inMemoryDatabasePath,
+  options: OpenDatabaseOptions(singleInstance: false),
+);
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  test(
+    'migrating keeps the old cached hashes and drops the old tables',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('pickfew');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = join(dir.path, 'photo_hashes.db');
+      final legacy = await openDatabase(
+        path,
+        version: 1,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE photo_hash (asset_id TEXT PRIMARY KEY, '
+          'modified INTEGER NOT NULL, hash INTEGER NOT NULL)',
+        ),
+      );
+      await legacy.insert('photo_hash', {
+        'asset_id': 'a',
+        'modified': 100,
+        'hash': -123456789012345,
+      });
+      await legacy.execute(
+        'CREATE TABLE category_summary (id TEXT PRIMARY KEY, count INTEGER)',
+      );
+      await legacy.close();
+
+      final database = await openPickfewDatabase(path: path);
+      final store = AssetStore();
+      await store.openWith(database);
+
+      expect(store.records['a']!.hash, -123456789012345);
+      expect(store.records['a']!.modified, 100);
+      expect(store.records['a']!.analyzed, isFalse);
+      final tables = await database.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+      );
+      expect(
+        tables.map((t) => t['name']),
+        isNot(anyOf(contains('photo_hash'), contains('category_summary'))),
+      );
+      expect(await database.getVersion(), 2);
+      await database.close();
+    },
+  );
+
+  test('diff finds inserted, updated, deleted and metadata-only changes', () {
+    const kept = AssetRecord(id: 'kept', modified: 1, hash: 7, analyzed: true);
+    const edited = AssetRecord(
+      id: 'edited',
+      modified: 1,
+      hash: 8,
+      analyzed: true,
+    );
+    const starred = AssetRecord(
+      id: 'starred',
+      modified: 1,
+      hash: 9,
+      analyzed: true,
+    );
+    const gone = AssetRecord(id: 'gone', modified: 1, analyzed: true);
+    final stored = {
+      for (final r in [kept, edited, starred, gone]) r.id: r,
+    };
+
+    final diff = diffStamps(stored, const [
+      AssetRecord(id: 'kept', modified: 1),
+      AssetRecord(id: 'edited', modified: 2),
+      AssetRecord(id: 'starred', modified: 1, favorite: true),
+      AssetRecord(id: 'new', modified: 5),
+    ]);
+
+    final upserts = {for (final r in diff.upserts) r.id: r};
+    expect(upserts.keys, unorderedEquals(['edited', 'starred', 'new']));
+    expect(upserts['edited']!.hash, isNull);
+    expect(upserts['edited']!.analyzed, isFalse);
+    expect(upserts['starred']!.favorite, isTrue);
+    expect(upserts['starred']!.hash, 9);
+    expect(upserts['starred']!.analyzed, isTrue);
+    expect(upserts['new']!.analyzed, isFalse);
+    expect(diff.deletes, ['gone']);
+  });
+
+  test('a scoped diff only deletes ids inside the scope', () {
+    final stored = {
+      'a': const AssetRecord(id: 'a', modified: 1),
+      'b': const AssetRecord(id: 'b', modified: 1),
+    };
+
+    final diff = diffStamps(stored, const [], scope: {'a', 'missing'});
+
+    expect(diff.deletes, ['a']);
+    expect(diff.upserts, isEmpty);
+  });
+
+  test('rows, token and verified groups survive a reload', () async {
+    final database = await memoryDatabase();
+    final store = AssetStore();
+    await store.openWith(database);
+
+    await store.write(
+      [
+        const AssetRecord(
+          id: 'a',
+          modified: 1,
+          blur: 12.5,
+          bytes: 10,
+          analyzed: true,
+        ),
+      ],
+      newToken: Uint8List.fromList([1, 2, 3]),
+      markComplete: true,
+    );
+    store.verified['a|b'] = [
+      ['a', 'b'],
+    ];
+    await store.saveVerified();
+    await store.write(const [], deletes: const []);
+
+    final reloaded = AssetStore();
+    await reloaded.openWith(database);
+    expect(reloaded.records['a']!.blur, 12.5);
+    expect(reloaded.records['a']!.bytes, 10);
+    expect(reloaded.records['a']!.analyzed, isTrue);
+    expect(reloaded.token, [1, 2, 3]);
+    expect(reloaded.complete, isTrue);
+    expect(reloaded.verified['a|b'], [
+      ['a', 'b'],
+    ]);
+    await database.close();
+  });
+
+  test('the token is not saved when the rows fail to commit', () async {
+    final database = await memoryDatabase();
+    final store = FailingStore();
+    await store.openWith(database);
+
+    await store.write([
+      const AssetRecord(id: 'a', modified: 1),
+    ], newToken: Uint8List.fromList([9]));
+
+    expect(store.token, isNull);
+    final reloaded = AssetStore();
+    await reloaded.openWith(database);
+    expect(reloaded.token, isNull);
+    await database.close();
+  });
+
+  test('more than one write batch lands in full', () async {
+    final database = await memoryDatabase();
+    final store = AssetStore();
+    await store.openWith(database);
+
+    await store.write([
+      for (var i = 0; i < 1203; i++) AssetRecord(id: 'id$i', modified: i),
+    ]);
+    await store.write(const [], deletes: ['id0', 'id1']);
+
+    final reloaded = AssetStore();
+    await reloaded.openWith(database);
+    expect(reloaded.records, hasLength(1201));
+    await database.close();
+  });
+}
