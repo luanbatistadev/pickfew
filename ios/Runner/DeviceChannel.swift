@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import Photos
 import UIKit
@@ -8,6 +9,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let thumbnailQueue = DispatchQueue(label: "pickfew.device.thumbnail", qos: .userInitiated)
   private let thumbnailSlots = DispatchSemaphore(value: 4)
   private var thermalObserver: NSObjectProtocol?
+  private var videoRequests: [String: PHImageRequestID] = [:]
   private static let imageManager = PHCachingImageManager()
   private static let thumbnailTimeout: TimeInterval = 8
 
@@ -58,6 +60,17 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
           }
         }
       }
+    case "playableVideo":
+      guard let args = call.arguments as? [String: Any], let id = args["id"] as? String else {
+        result(nil)
+        return
+      }
+      playableVideo(id: id, allowNetwork: args["allowNetwork"] as? Bool ?? false, result: result)
+    case "cancelPlayableVideo":
+      if let id = call.arguments as? String {
+        cancelVideoRequest(id)
+      }
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -81,6 +94,43 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
     thermalObserver = nil
     return nil
+  }
+
+  private func playableVideo(id: String, allowNetwork: Bool, result: @escaping FlutterResult) {
+    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+      result(FlutterError(code: "notFound", message: nil, details: nil))
+      return
+    }
+    cancelVideoRequest(id)
+    let options = PHVideoRequestOptions()
+    options.version = .original
+    options.deliveryMode = .highQualityFormat
+    options.isNetworkAccessAllowed = allowNetwork
+    var requestID = PHInvalidImageRequestID
+    requestID = PHImageManager.default().requestAVAsset(forVideo: asset, options: options) {
+      [weak self] avAsset, _, info in
+      DispatchQueue.main.async {
+        if self?.videoRequests[id] == requestID {
+          self?.videoRequests.removeValue(forKey: id)
+        }
+        if info?[PHImageCancelledKey] as? Bool == true {
+          result(nil)
+          return
+        }
+        guard let url = (avAsset as? AVURLAsset)?.url else {
+          let error = info?[PHImageErrorKey] as? NSError
+          result(FlutterError(code: "unavailable", message: error?.localizedDescription, details: nil))
+          return
+        }
+        result(url.absoluteString)
+      }
+    }
+    videoRequests[id] = requestID
+  }
+
+  private func cancelVideoRequest(_ id: String) {
+    guard let request = videoRequests.removeValue(forKey: id) else { return }
+    PHImageManager.default().cancelImageRequest(request)
   }
 
   private func replyOffMain(_ result: @escaping FlutterResult, on queue: DispatchQueue, work: @escaping () -> Any) {

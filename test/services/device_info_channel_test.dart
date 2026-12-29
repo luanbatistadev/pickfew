@@ -197,4 +197,31 @@ void main() {
 
     expect(await deviceInfo.thermalChanges().toList(), [ThermalLevel.nominal]);
   });
+
+  test('only the video viewer asks for network access', () async {
+    final calls = <MethodCall>[];
+    mockMethods((call) {
+      calls.add(call);
+      return call.method == 'playableVideo' ? 'file:///v.mov' : null;
+    });
+
+    expect(await deviceInfo.playableVideoUrl('v'), 'file:///v.mov');
+    await deviceInfo.thumbnail('v', 10, 10);
+    await deviceInfo.fileSizes(['v']);
+    await deviceInfo.localFileSizes(['v']);
+    await deviceInfo.cancelPlayableVideo('v');
+
+    final byMethod = {for (final call in calls) call.method: call.arguments};
+    expect(byMethod['playableVideo'], {'id': 'v', 'allowNetwork': true});
+    for (final method in ['thumbnail', 'fileSizes', 'localFileSizes']) {
+      final args = byMethod[method];
+      expect(args is Map && args['allowNetwork'] == true, isFalse);
+    }
+    expect(byMethod['cancelPlayableVideo'], 'v');
+  });
+
+  test('playableVideoUrl surfaces native errors for the retry state', () async {
+    mockMethods((_) => throw PlatformException(code: 'unavailable'));
+    expect(deviceInfo.playableVideoUrl('v'), throwsA(isA<PlatformException>()));
+  });
 }
