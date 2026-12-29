@@ -22,6 +22,7 @@ const _thumbnailConcurrency = 4;
 const _verifyConcurrency = 8;
 const _verifyChunkMembers = 200;
 const _flushRows = 500;
+const _maxAttempts = 3;
 const _stampPage = 500;
 const _chunkPause = Duration(milliseconds: 30);
 const _changeDebounce = Duration(seconds: 2);
@@ -60,6 +61,7 @@ class CategoryScanner with WidgetsBindingObserver {
   final KeptMediaService _kept = KeptMediaService();
   final _clock = Stopwatch()..start();
   final _forgotten = <String>{};
+  final _failed = <String>{};
 
   Future<void>? _loaded;
   Future<void>? _running;
@@ -319,7 +321,7 @@ class CategoryScanner with WidgetsBindingObserver {
     ];
     final images = [
       for (final r in records)
-        if (!r.analyzed && r.isImage) r.id,
+        if (!r.analyzed && r.isImage && !_failed.contains(r.id)) r.id,
     ];
     _total = unsized.length + images.length;
     _done = 0;
@@ -360,10 +362,15 @@ class CategoryScanner with WidgetsBindingObserver {
       final results = await _analyze(chunk);
       for (final record in chunk) {
         final result = results[record.id];
+        final failed =
+            (record.hash ?? result?.hash) == null || result?.blur == null;
+        final attempts = record.attempts + (failed ? 1 : 0);
+        if (failed) _failed.add(record.id);
         buffer[record.id] = record.withAnalysis(
           hash: result?.hash,
           blur: result?.blur,
-          analyzed: true,
+          attempts: attempts,
+          analyzed: !failed || attempts >= _maxAttempts,
         );
       }
       _report(_done += chunk.length, _total);
@@ -503,7 +510,9 @@ class CategoryScanner with WidgetsBindingObserver {
       ],
     };
     final unsizedVideo = records.any((r) => r.isVideo && !r.sized);
-    final pendingImage = records.any((r) => r.isImage && !r.analyzed);
+    final pendingImage = records.any(
+      (r) => r.isImage && !r.analyzed && !_failed.contains(r.id),
+    );
     bool ready(CategoryId id) =>
         _store.complete ||
         _detected &&

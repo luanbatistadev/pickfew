@@ -26,6 +26,7 @@ class AssetRecord {
   final double? blur;
   final int? bytes;
   final int? cloud;
+  final int attempts;
   final bool analyzed;
 
   const AssetRecord({
@@ -42,6 +43,7 @@ class AssetRecord {
     this.blur,
     this.bytes,
     this.cloud,
+    this.attempts = 0,
     this.analyzed = false,
   });
 
@@ -76,6 +78,7 @@ class AssetRecord {
     blur: blur,
     bytes: bytes,
     cloud: cloud,
+    attempts: attempts,
     analyzed: analyzed,
   );
 
@@ -84,6 +87,7 @@ class AssetRecord {
     double? blur,
     int? bytes,
     int? cloud,
+    int? attempts,
     bool? analyzed,
   }) => AssetRecord(
     id: id,
@@ -99,6 +103,7 @@ class AssetRecord {
     blur: blur ?? this.blur,
     bytes: bytes ?? this.bytes,
     cloud: cloud ?? this.cloud,
+    attempts: attempts ?? this.attempts,
     analyzed: analyzed ?? this.analyzed,
   );
 
@@ -116,6 +121,7 @@ class AssetRecord {
     'blur': blur,
     'bytes': bytes,
     'cloud': cloud,
+    'attempts': attempts,
     'analyzed': analyzed ? 1 : 0,
   };
 
@@ -133,6 +139,7 @@ class AssetRecord {
     blur: (row['blur'] as num?)?.toDouble(),
     bytes: row['bytes'] as int?,
     cloud: row['cloud'] as int?,
+    attempts: row['attempts'] as int? ?? 0,
     analyzed: row['analyzed'] == 1,
   );
 }
@@ -191,8 +198,15 @@ Future<void> migratePickfewSchema(Database db) async {
     'blur REAL, '
     'bytes INTEGER, '
     'cloud INTEGER, '
+    'attempts INTEGER NOT NULL DEFAULT 0, '
     'analyzed INTEGER NOT NULL DEFAULT 0)',
   );
+  final columns = await db.rawQuery('PRAGMA table_info(asset)');
+  if (!columns.any((column) => column['name'] == 'attempts')) {
+    await db.execute(
+      'ALTER TABLE asset ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
+    );
+  }
   await db.execute(
     'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB)',
   );

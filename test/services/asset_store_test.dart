@@ -186,4 +186,33 @@ void main() {
     expect(reloaded.records, hasLength(1201));
     await database.close();
   });
+
+  test(
+    'a store from before the retry counter gains it and keeps its rows',
+    () async {
+      final database = await memoryDatabase();
+      await database.execute(
+        'CREATE TABLE asset (id TEXT PRIMARY KEY, '
+        'modified INTEGER NOT NULL, created INTEGER NOT NULL DEFAULT 0, '
+        'kind INTEGER NOT NULL DEFAULT 1, '
+        'is_screenshot INTEGER NOT NULL DEFAULT 0, '
+        'favorite INTEGER NOT NULL DEFAULT 0, width INTEGER NOT NULL DEFAULT 0, '
+        'height INTEGER NOT NULL DEFAULT 0, '
+        'duration INTEGER NOT NULL DEFAULT 0, hash INTEGER, blur REAL, '
+        'bytes INTEGER, cloud INTEGER, analyzed INTEGER NOT NULL DEFAULT 0)',
+      );
+      await database.insert('asset', {'id': 'a', 'modified': 1, 'hash': 5});
+
+      final store = AssetStore();
+      await store.openWith(database);
+      expect(store.records['a']!.hash, 5);
+      expect(store.records['a']!.attempts, 0);
+
+      await store.write([store.records['a']!.withAnalysis(attempts: 2)]);
+      final reloaded = AssetStore();
+      await reloaded.openWith(database);
+      expect(reloaded.records['a']!.attempts, 2);
+      await database.close();
+    },
+  );
 }
