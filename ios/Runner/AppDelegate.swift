@@ -24,6 +24,9 @@ import flutter_local_notifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     deviceChannel.register(with: engineBridge.applicationRegistrar.messenger())
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PickfewStreamingVideo") {
+      registrar.register(StreamingVideoFactory(messenger: registrar.messenger()), withId: "pickfew/video")
+    }
   }
 
   override func application(

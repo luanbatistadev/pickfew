@@ -14,6 +14,7 @@ import 'package:swipe/screens/large_videos_screen.dart';
 import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/kept_media_service.dart';
 import 'package:swipe/widgets/delete_confirm_dialog.dart';
+import 'package:swipe/widgets/streaming_video_player.dart';
 
 const _mb = 1024 * 1024;
 
@@ -259,25 +260,21 @@ void main() {
   });
 
   group('viewer', () {
-    const device = MethodChannel('pickfew/device');
     const photos = MethodChannel('com.fluttercandies/photo_manager');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final deviceCalls = <MethodCall>[];
+    final mediaUrlIds = <Object?>[];
     final deleteCalls = <Object?>[];
 
     setUp(() {
       KeptMediaService.resetInstance();
-      deviceCalls.clear();
+      mediaUrlIds.clear();
       deleteCalls.clear();
-      messenger.setMockMethodCallHandler(device, (call) async {
-        deviceCalls.add(call);
-        if (call.method == 'playableVideo') {
-          throw PlatformException(code: 'unavailable');
-        }
-        return null;
-      });
       messenger.setMockMethodCallHandler(photos, (call) async {
+        if (call.method == 'getMediaUrl') {
+          mediaUrlIds.add((call.arguments as Map)['id']);
+          return null;
+        }
         if (call.method != 'deleteWithIds') return null;
         deleteCalls.add(call.arguments);
         return ['a'];
@@ -285,7 +282,6 @@ void main() {
     });
 
     tearDown(() {
-      messenger.setMockMethodCallHandler(device, null);
       messenger.setMockMethodCallHandler(photos, null);
       KeptMediaService.resetInstance();
     });
@@ -311,8 +307,8 @@ void main() {
       expect(find.byType(LargeVideoViewer), findsOneWidget);
       expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
       expect(find.text('Selecione vídeos'), findsNothing);
-      final request = deviceCalls.lastWhere((c) => c.method == 'playableVideo');
-      expect(request.arguments, {'id': 'b', 'allowNetwork': true});
+      expect(mediaUrlIds, ['b']);
+      expect(find.byType(UiKitView), findsNothing);
       expect(find.text('Não deu para carregar o vídeo'), findsOneWidget);
       expect(find.text('Tentar novamente'), findsOneWidget);
     });
@@ -328,13 +324,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('01:30 · 250.0 MB'), findsOneWidget);
-      expect(
-        [
-          for (final call in deviceCalls)
-            if (call.method == 'playableVideo') (call.arguments as Map)['id'],
-        ],
-        ['a', 'b'],
-      );
+      expect(mediaUrlIds, ['a', 'b']);
     });
 
     testWidgets('the circle toggles selection without opening the viewer', (
@@ -419,23 +409,109 @@ void main() {
       expect(find.text('Tudo limpo por aqui'), findsOneWidget);
     });
 
-    testWidgets('leaving while loading cancels the request', (tester) async {
-      final pending = Completer<String?>();
-      messenger.setMockMethodCallHandler(device, (call) async {
-        deviceCalls.add(call);
-        return call.method == 'playableVideo' ? pending.future : null;
+    group('on iOS', () {
+      final created = <Map<Object?, Object?>>[];
+      final viewCalls = <String>[];
+
+      setUp(() {
+        created.clear();
+        viewCalls.clear();
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+          call,
+        ) async {
+          if (call.method != 'create') return null;
+          final args = call.arguments as Map;
+          final params = const StandardMessageCodec().decodeMessage(
+            ByteData.sublistView(args['params'] as Uint8List),
+          );
+          created.add({'id': args['id'], 'viewType': args['viewType'], 'params': params});
+          final channel = MethodChannel('pickfew/video/${args['id']}');
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            viewCalls.add(call.method);
+            return null;
+          });
+          return null;
+        });
       });
-      await pumpTwo(tester);
-      await tester.tap(find.text('01:05'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
 
-      await tester.tap(find.byType(CloseButton));
-      await tester.pumpAndSettle();
+      tearDown(() {
+        messenger.setMockMethodCallHandler(
+          SystemChannels.platform_views,
+          null,
+        );
+        for (final view in created) {
+          messenger.setMockMethodCallHandler(
+            MethodChannel('pickfew/video/${view['id']}'),
+            null,
+          );
+        }
+      });
 
-      final cancel = deviceCalls.where((c) => c.method == 'cancelPlayableVideo');
-      expect(cancel.single.arguments, 'a');
-      pending.complete(null);
+      Future<void> sendEvent(String method, Map<String, Object?> args) async {
+        await messenger.handlePlatformMessage(
+          'pickfew/video/${created.last['id']}',
+          const StandardMethodCodec().encodeMethodCall(MethodCall(method, args)),
+          (_) {},
+        );
+      }
+
+      testWidgets(
+        'the viewer streams through the native view with network allowed',
+        (tester) async {
+          await pumpTwo(tester);
+          await tester.tap(find.text('01:05'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+
+          expect(find.byType(UiKitView), findsOneWidget);
+          expect(created.single['viewType'], 'pickfew/video');
+          expect(created.single['params'], {'id': 'a', 'allowNetwork': true});
+          expect(mediaUrlIds, isEmpty);
+
+          await sendEvent('state', {'status': 'loading', 'progress': 0.25});
+          await tester.pump();
+          expect(find.text('Carregando do iCloud'), findsOneWidget);
+
+          await sendEvent('state', {'status': 'ready', 'duration': 65000});
+          await sendEvent('position', {'position': 1000, 'playing': true});
+          await tester.pumpAndSettle();
+          expect(find.byType(Slider), findsOneWidget);
+
+          await tester.tap(find.byType(StreamingVideoControls));
+          await tester.pump();
+          expect(viewCalls, contains('pause'));
+
+          await tester.tap(find.byType(CloseButton));
+          await tester.pumpAndSettle();
+          expect(viewCalls.last, 'dispose');
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'an error offers retry and retry creates a fresh native view',
+        (tester) async {
+          await pumpTwo(tester);
+          await tester.tap(find.text('01:05'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+
+          await sendEvent('state', {'status': 'error'});
+          await tester.pumpAndSettle();
+          expect(find.text('Não deu para carregar o vídeo'), findsOneWidget);
+
+          await tester.tap(find.text('Tentar novamente'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+
+          expect(created, hasLength(2));
+          expect(viewCalls, contains('dispose'));
+          expect(created.last['params'], {'id': 'a', 'allowNetwork': true});
+          await sendEvent('state', {'status': 'error'});
+          await tester.pumpAndSettle();
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
     });
   });
 }

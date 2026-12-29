@@ -7,11 +7,10 @@ import 'package:video_player/video_player.dart';
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../services/category_scanner.dart';
-import '../services/device_info_channel.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/asset_thumbnail.dart';
-import '../widgets/gradient_progress_indicator.dart';
+import '../widgets/streaming_video_player.dart';
 
 class LargeVideoViewer extends StatefulWidget {
   const LargeVideoViewer({
@@ -113,14 +112,19 @@ class _LargeVideoViewerState extends State<LargeVideoViewer> {
                     controller: _pages,
                     itemCount: items.length,
                     onPageChanged: (index) => _page.value = index,
-                    itemBuilder: (context, index) => index == page
-                        ? LargeVideoPlayer(
+                    itemBuilder: (context, index) => index != page
+                        ? AssetThumbnail(
+                            asset: items[index].item.asset,
+                            fit: BoxFit.contain,
+                          )
+                        : defaultTargetPlatform == TargetPlatform.iOS
+                        ? StreamingVideoPlayer(
                             key: ValueKey(items[index].item.asset.id),
                             entry: items[index],
                           )
-                        : AssetThumbnail(
-                            asset: items[index].item.asset,
-                            fit: BoxFit.contain,
+                        : LargeVideoPlayer(
+                            key: ValueKey(items[index].item.asset.id),
+                            entry: items[index],
                           ),
                   ),
                 ),
@@ -181,12 +185,9 @@ class LargeVideoPlayer extends StatefulWidget {
 }
 
 class _LargeVideoPlayerState extends State<LargeVideoPlayer> {
-  final _device = DeviceInfoChannel();
   final _status = ValueNotifier(_PlayerStatus.loading);
   VideoPlayerController? _controller;
   bool _disposed = false;
-
-  String get _id => widget.entry.item.asset.id;
 
   @override
   void initState() {
@@ -197,9 +198,6 @@ class _LargeVideoPlayerState extends State<LargeVideoPlayer> {
   @override
   void dispose() {
     _disposed = true;
-    if (_status.value == _PlayerStatus.loading && _controller == null) {
-      _device.cancelPlayableVideo(_id);
-    }
     _controller?.dispose();
     _status.dispose();
     super.dispose();
@@ -208,12 +206,13 @@ class _LargeVideoPlayerState extends State<LargeVideoPlayer> {
   Future<void> _load() async {
     _status.value = _PlayerStatus.loading;
     try {
-      final url = await _device.playableVideoUrl(_id);
-      if (_disposed || url == null) return;
+      final url = await widget.entry.item.asset.getMediaUrl();
+      if (_disposed) return;
+      if (url == null) throw StateError('no media url');
       final uri = Uri.parse(url);
-      final controller = _controller = uri.isScheme('file')
-          ? VideoPlayerController.file(File(uri.toFilePath()))
-          : VideoPlayerController.networkUrl(uri);
+      final controller = _controller = uri.isScheme('content')
+          ? VideoPlayerController.contentUri(uri)
+          : VideoPlayerController.file(File(uri.toFilePath()));
       await controller.initialize();
       if (_disposed) return;
       await controller.play();
@@ -245,53 +244,10 @@ class _LargeVideoPlayerState extends State<LargeVideoPlayer> {
             onTogglePlay: _togglePlay,
           );
         }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            AssetThumbnail(
-              asset: widget.entry.item.asset,
-              fit: BoxFit.contain,
-            ),
-            ColoredBox(color: AppColors.textPrimary.withValues(alpha: 0.4)),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: status == _PlayerStatus.failed
-                    ? [
-                        const Icon(
-                          Icons.cloud_off,
-                          color: AppColors.surface,
-                          size: 40,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          context.l10n.videoLoadFailed,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.body.copyWith(
-                            color: AppColors.surface,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _load,
-                          child: Text(context.l10n.retry),
-                        ),
-                      ]
-                    : [
-                        const GradientProgressIndicator(),
-                        if (widget.entry.cloudBytes > 0) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            context.l10n.loadingFromICloud,
-                            style: AppTextStyles.body.copyWith(
-                              color: AppColors.surface,
-                            ),
-                          ),
-                        ],
-                      ],
-              ),
-            ),
-          ],
+        return VideoLoadingOverlay(
+          entry: widget.entry,
+          failed: status == _PlayerStatus.failed,
+          onRetry: _load,
         );
       },
     );
@@ -327,24 +283,7 @@ class LargeVideoControls extends StatelessWidget {
           valueListenable: controller,
           builder: (context, value, _) => value.isPlaying
               ? const SizedBox.shrink()
-              : IgnorePointer(
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.textPrimary.withValues(alpha: 0.6),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Icon(
-                          Icons.play_arrow,
-                          color: AppColors.surface,
-                          size: 40,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              : const IgnorePointer(child: Center(child: PlayBadge())),
         ),
         Positioned(
           left: 16,

@@ -83,14 +83,6 @@ class DeviceInfoChannel {
     'allowDegraded': allowDegraded,
   }).timeout(_thumbnailTimeout, onTimeout: () => null);
 
-  Future<String?> playableVideoUrl(String id) => _methods.invokeMethod<String>(
-    'playableVideo',
-    {'id': id, 'allowNetwork': true},
-  );
-
-  Future<void> cancelPlayableVideo(String id) =>
-      _invoke<void>('cancelPlayableVideo', id);
-
   Future<ThermalLevel> thermalLevel() async =>
       _parseThermal(await _invoke<String>('thermalLevel'));
 

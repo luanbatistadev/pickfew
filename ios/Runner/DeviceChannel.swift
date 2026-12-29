@@ -9,7 +9,6 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let thumbnailQueue = DispatchQueue(label: "pickfew.device.thumbnail", qos: .userInitiated)
   private let thumbnailSlots = DispatchSemaphore(value: 4)
   private var thermalObserver: NSObjectProtocol?
-  private var videoRequests: [String: PHImageRequestID] = [:]
   private static let imageManager = PHCachingImageManager()
   private static let thumbnailTimeout: TimeInterval = 8
 
@@ -60,17 +59,6 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
           }
         }
       }
-    case "playableVideo":
-      guard let args = call.arguments as? [String: Any], let id = args["id"] as? String else {
-        result(nil)
-        return
-      }
-      playableVideo(id: id, allowNetwork: args["allowNetwork"] as? Bool ?? false, result: result)
-    case "cancelPlayableVideo":
-      if let id = call.arguments as? String {
-        cancelVideoRequest(id)
-      }
-      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -94,43 +82,6 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
     thermalObserver = nil
     return nil
-  }
-
-  private func playableVideo(id: String, allowNetwork: Bool, result: @escaping FlutterResult) {
-    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
-      result(FlutterError(code: "notFound", message: nil, details: nil))
-      return
-    }
-    cancelVideoRequest(id)
-    let options = PHVideoRequestOptions()
-    options.version = .original
-    options.deliveryMode = .highQualityFormat
-    options.isNetworkAccessAllowed = allowNetwork
-    var requestID = PHInvalidImageRequestID
-    requestID = PHImageManager.default().requestAVAsset(forVideo: asset, options: options) {
-      [weak self] avAsset, _, info in
-      DispatchQueue.main.async {
-        if self?.videoRequests[id] == requestID {
-          self?.videoRequests.removeValue(forKey: id)
-        }
-        if info?[PHImageCancelledKey] as? Bool == true {
-          result(nil)
-          return
-        }
-        guard let url = (avAsset as? AVURLAsset)?.url else {
-          let error = info?[PHImageErrorKey] as? NSError
-          result(FlutterError(code: "unavailable", message: error?.localizedDescription, details: nil))
-          return
-        }
-        result(url.absoluteString)
-      }
-    }
-    videoRequests[id] = requestID
-  }
-
-  private func cancelVideoRequest(_ id: String) {
-    guard let request = videoRequests.removeValue(forKey: id) else { return }
-    PHImageManager.default().cancelImageRequest(request)
   }
 
   private func replyOffMain(_ result: @escaping FlutterResult, on queue: DispatchQueue, work: @escaping () -> Any) {
@@ -300,5 +251,185 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       return false
     }
     return !available.boolValue
+  }
+}
+
+final class StreamingVideoFactory: NSObject, FlutterPlatformViewFactory {
+  private let messenger: FlutterBinaryMessenger
+
+  init(messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+  }
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    let params = args as? [String: Any] ?? [:]
+    return StreamingVideoView(
+      frame: frame,
+      viewId: viewId,
+      assetId: params["id"] as? String ?? "",
+      allowNetwork: params["allowNetwork"] as? Bool ?? false,
+      messenger: messenger
+    )
+  }
+}
+
+final class PlayerLayerView: UIView {
+  override class var layerClass: AnyClass { AVPlayerLayer.self }
+
+  var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
+final class StreamingVideoView: NSObject, FlutterPlatformView {
+  private let container: PlayerLayerView
+  private let channel: FlutterMethodChannel
+  private var requestID = PHInvalidImageRequestID
+  private var player: AVPlayer?
+  private var statusObservation: NSKeyValueObservation?
+  private var timeObserver: Any?
+  private var isReady = false
+  private var released = false
+
+  init(frame: CGRect, viewId: Int64, assetId: String, allowNetwork: Bool, messenger: FlutterBinaryMessenger) {
+    container = PlayerLayerView(frame: frame)
+    container.backgroundColor = .clear
+    container.playerLayer.videoGravity = .resizeAspect
+    channel = FlutterMethodChannel(name: "pickfew/video/\(viewId)", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+    request(assetId: assetId, allowNetwork: allowNetwork)
+  }
+
+  deinit {
+    release()
+  }
+
+  func view() -> UIView {
+    container
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "play":
+      player?.play()
+    case "pause":
+      player?.pause()
+    case "seek":
+      if let millis = call.arguments as? Int {
+        player?.seek(to: CMTime(value: CMTimeValue(millis), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+      }
+    case "position":
+      result(Self.millis(player?.currentTime()))
+      return
+    case "duration":
+      result(Self.millis(player?.currentItem?.duration))
+      return
+    case "dispose":
+      release()
+    default:
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    result(nil)
+  }
+
+  private func request(assetId: String, allowNetwork: Bool) {
+    guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetId], options: nil).firstObject else {
+      DispatchQueue.main.async { [weak self] in self?.send(["status": "error"]) }
+      return
+    }
+    let options = PHVideoRequestOptions()
+    options.isNetworkAccessAllowed = allowNetwork
+    options.deliveryMode = .automatic
+    options.progressHandler = { [weak self] progress, _, _, _ in
+      DispatchQueue.main.async {
+        self?.send(["status": "loading", "progress": progress])
+      }
+    }
+    requestID = PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) {
+      [weak self] item, info in
+      DispatchQueue.main.async {
+        self?.received(item, info: info)
+      }
+    }
+  }
+
+  private func received(_ item: AVPlayerItem?, info: [AnyHashable: Any]?) {
+    requestID = PHInvalidImageRequestID
+    guard !released, info?[PHImageCancelledKey] as? Bool != true else { return }
+    guard let item else {
+      let error = info?[PHImageErrorKey] as? NSError
+      send(["status": "error", "message": error?.localizedDescription ?? ""])
+      return
+    }
+    let player = AVPlayer(playerItem: item)
+    self.player = player
+    container.playerLayer.player = player
+    statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+      DispatchQueue.main.async {
+        self?.statusChanged(item)
+      }
+    }
+    timeObserver = player.addPeriodicTimeObserver(
+      forInterval: CMTime(value: 1, timescale: 4),
+      queue: .main
+    ) { [weak self] time in
+      guard let self, let player = self.player else { return }
+      self.channel.invokeMethod(
+        "position",
+        arguments: ["position": Self.millis(time), "playing": player.timeControlStatus != .paused]
+      )
+    }
+  }
+
+  private func statusChanged(_ item: AVPlayerItem) {
+    guard !released else { return }
+    switch item.status {
+    case .readyToPlay:
+      guard !isReady else { return }
+      isReady = true
+      try? AVAudioSession.sharedInstance().setCategory(.playback)
+      send(["status": "ready", "duration": Self.millis(item.duration)])
+      player?.play()
+    case .failed:
+      send(["status": "error", "message": item.error?.localizedDescription ?? ""])
+    default:
+      break
+    }
+  }
+
+  private func send(_ state: [String: Any]) {
+    guard !released else { return }
+    channel.invokeMethod("state", arguments: state)
+  }
+
+  private func release() {
+    guard !released else { return }
+    released = true
+    if requestID != PHInvalidImageRequestID {
+      PHImageManager.default().cancelImageRequest(requestID)
+      requestID = PHInvalidImageRequestID
+    }
+    statusObservation?.invalidate()
+    statusObservation = nil
+    if let timeObserver {
+      player?.removeTimeObserver(timeObserver)
+    }
+    timeObserver = nil
+    player?.pause()
+    player?.replaceCurrentItem(with: nil)
+    container.playerLayer.player = nil
+    player = nil
+    channel.setMethodCallHandler(nil)
+  }
+
+  private static func millis(_ time: CMTime?) -> Int {
+    guard let time, time.isNumeric else { return 0 }
+    return Int(time.seconds * 1000)
   }
 }
