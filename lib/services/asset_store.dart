@@ -208,6 +208,11 @@ Future<void> migratePickfewSchema(Database db) async {
     );
   }
   await db.execute(
+    'UPDATE asset SET modified = modified / 1000 * 1000, '
+    'created = created / 1000 * 1000 '
+    'WHERE modified % 1000 != 0 OR created % 1000 != 0',
+  );
+  await db.execute(
     'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value BLOB)',
   );
   await db.execute(

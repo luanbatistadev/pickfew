@@ -85,14 +85,14 @@ void main() {
     expect(await deviceInfo.thermalLevel(), ThermalLevel.nominal);
   });
 
-  test('assetStamps unpacks the parallel columns', () async {
+  test('assetStamps unpacks the parallel columns at whole seconds', () async {
     Object? sentArgs;
     mockMethods((call) {
       sentArgs = call.arguments;
       return {
         'ids': ['a', 'b'],
-        'modified': Int64List.fromList([10, 20]),
-        'created': Int64List.fromList([1, 2]),
+        'modified': Int64List.fromList([1735400000123, 1735400001999]),
+        'created': Int64List.fromList([1735300000456, 2]),
         'width': Int64List.fromList([100, 200]),
         'height': Int64List.fromList([50, 60]),
         'duration': Int64List.fromList([0, 4500]),
@@ -110,7 +110,9 @@ void main() {
     expect(stamps.first.isImage, isTrue);
     expect(stamps.last.favorite, isTrue);
     expect(stamps.last.isVideo, isTrue);
-    expect(stamps.last.modified, 20);
+    expect(stamps.first.modified, 1735400000000);
+    expect(stamps.first.created, 1735300000000);
+    expect(stamps.last.modified, 1735400001000);
     expect(stamps.last.duration, 4500);
     expect(stamps.last.width, 200);
     expect(stamps.last.analyzed, isFalse);

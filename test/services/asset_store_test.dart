@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:swipe/services/asset_store.dart';
+import 'package:swipe/services/device_info_channel.dart';
 
 class FailingStore extends AssetStore {
   @override
@@ -27,8 +28,10 @@ void main() {
   });
 
   test(
-    'migrating keeps the old cached hashes and drops the old tables',
+    'migrating keeps the old cached hashes through a native stamp diff and '
+    'drops the old tables',
     () async {
+      const legacyModified = 1735400000000;
       final dir = await Directory.systemTemp.createTemp('pickfew');
       addTearDown(() => dir.delete(recursive: true));
       final path = join(dir.path, 'photo_hashes.db');
@@ -42,7 +45,7 @@ void main() {
       );
       await legacy.insert('photo_hash', {
         'asset_id': 'a',
-        'modified': 100,
+        'modified': legacyModified,
         'hash': -123456789012345,
       });
       await legacy.execute(
@@ -55,8 +58,20 @@ void main() {
       await store.openWith(database);
 
       expect(store.records['a']!.hash, -123456789012345);
-      expect(store.records['a']!.modified, 100);
+      expect(store.records['a']!.modified, legacyModified);
       expect(store.records['a']!.analyzed, isFalse);
+      final native = unpackStamps({
+        'ids': ['a'],
+        'modified': Int64List.fromList([legacyModified + 734]),
+        'created': Int64List.fromList([1735300000456]),
+        'width': Int64List.fromList([10]),
+        'height': Int64List.fromList([10]),
+        'duration': Int64List.fromList([0]),
+        'kinds': Uint8List.fromList([kindImage]),
+        'flags': Uint8List.fromList([0]),
+      });
+      final diff = diffStamps(store.records, native);
+      expect(diff.upserts.single.hash, -123456789012345);
       final tables = await database.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table'",
       );
@@ -215,4 +230,23 @@ void main() {
       await database.close();
     },
   );
+
+  test('a store with millisecond stamps is moved to whole seconds', () async {
+    final database = await memoryDatabase();
+    await migratePickfewSchema(database);
+    await database.insert('asset', {
+      'id': 'a',
+      'modified': 1735400000734,
+      'created': 1735300000456,
+      'hash': 5,
+    });
+
+    final store = AssetStore();
+    await store.openWith(database);
+
+    expect(store.records['a']!.modified, 1735400000000);
+    expect(store.records['a']!.created, 1735300000000);
+    expect(store.records['a']!.hash, 5);
+    await database.close();
+  });
 }

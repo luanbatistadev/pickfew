@@ -21,6 +21,8 @@ typedef LibraryChange = ({
   List<String> deleted,
 });
 
+int wholeSeconds(int millis) => millis ~/ 1000 * 1000;
+
 List<AssetRecord> unpackStamps(Map<Object?, Object?> packed) {
   final ids = (packed['ids'] as List<Object?>? ?? const []).cast<String>();
   final modified = packed['modified'] as Int64List;
@@ -34,8 +36,8 @@ List<AssetRecord> unpackStamps(Map<Object?, Object?> packed) {
     for (var i = 0; i < ids.length; i++)
       AssetRecord(
         id: ids[i],
-        modified: modified[i],
-        created: created[i],
+        modified: wholeSeconds(modified[i]),
+        created: wholeSeconds(created[i]),
         kind: kinds[i],
         isScreenshot: flags[i] & 1 != 0,
         favorite: flags[i] & 2 != 0,
