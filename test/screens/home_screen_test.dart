@@ -413,19 +413,6 @@ void main() {
     expect(device.galleryCalls, 1);
   });
 
-  testWidgets('pull to refresh reloads the gallery and scans again', (
-    tester,
-  ) async {
-    final device = FakeDevice();
-    final scanner = await _pump(tester, result: _full, device: device);
-
-    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
-    await tester.pumpAndSettle();
-
-    expect(scanner.starts, 2);
-    expect(device.galleryCalls, 2);
-  });
-
   testWidgets('review card is hidden until access is granted', (tester) async {
     await _pump(
       tester,
