@@ -137,12 +137,14 @@ class MediaService {
     return deleteByIds(ids);
   }
 
-  Future<int> deleteByIds(List<String> ids) async {
+  Future<int> deleteByIds(List<String> ids) async =>
+      (await deleteReturningIds(ids)).length;
+
+  Future<List<String>> deleteReturningIds(List<String> ids) async {
     try {
-      final List<String> result = await PhotoManager.editor.deleteWithIds(ids);
-      return result.length;
+      return await PhotoManager.editor.deleteWithIds(ids);
     } catch (e) {
-      return 0;
+      return const [];
     }
   }
 

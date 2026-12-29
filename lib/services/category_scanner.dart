@@ -132,6 +132,9 @@ class CategoryScanner with WidgetsBindingObserver {
     }
   }
 
+  void forgetLargeVideos(Set<String> ids) =>
+      _found[CategoryId.largeVideos]?.removeWhere((id, _) => ids.contains(id));
+
   List<SizedMedia> _bySize(List<SizedMedia> entries) =>
       [...entries]..sort((a, b) => _total(b).compareTo(_total(a)));
 

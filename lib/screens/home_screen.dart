@@ -189,7 +189,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       CategoryId.duplicates => const DuplicatesScreen(),
       CategoryId.blurry => const BlurryPhotosScreen(),
       CategoryId.screenshots => const ScreenshotsScreen(),
-      CategoryId.largeVideos => LargeVideosScreen(load: _scanner.largeVideos),
+      CategoryId.largeVideos => LargeVideosScreen(
+        load: _scanner.largeVideos,
+        onDeleted: _scanner.forgetLargeVideos,
+      ),
     };
     _scanner.hold();
     await _push(screen);

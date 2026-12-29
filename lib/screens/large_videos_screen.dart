@@ -11,9 +11,10 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/gradient_progress_indicator.dart';
 
 class LargeVideosScreen extends StatefulWidget {
-  const LargeVideosScreen({super.key, required this.load});
+  const LargeVideosScreen({super.key, required this.load, this.onDeleted});
 
   final Stream<List<SizedMedia>> Function() load;
+  final ValueChanged<Set<String>>? onDeleted;
 
   @override
   State<LargeVideosScreen> createState() => _LargeVideosScreenState();
@@ -88,23 +89,22 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
 
     _isDeleting.value = true;
     try {
-      final deletedCount = await MediaService().deleteMultipleMedia(toDelete);
+      final deleted = (await MediaService().deleteReturningIds([
+        for (final item in toDelete) item.asset.id,
+      ])).toSet();
+      widget.onDeleted?.call(deleted);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.l10n.deletedSnack(deletedCount)),
+          content: Text(context.l10n.deletedSnack(deleted.length)),
           backgroundColor: AppColors.success,
         ),
       );
       _selected.value = {};
-      if (deletedCount == toDelete.length) {
-        _items.value = [
-          for (final entry in _items.value ?? const <SizedMedia>[])
-            if (!ids.contains(entry.item.asset.id)) entry,
-        ];
-      } else {
-        await _load();
-      }
+      _items.value = [
+        for (final entry in _items.value ?? const <SizedMedia>[])
+          if (!deleted.contains(entry.item.asset.id)) entry,
+      ];
     } finally {
       if (mounted) _isDeleting.value = false;
     }

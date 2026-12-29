@@ -347,6 +347,21 @@ void main() {
     scanner.dispose();
   });
 
+  test('deleted large videos leave the in-memory result', () async {
+    final scanner = scannerWith(
+      device: FakeDevice({'a': 200 * mb, 'b': 300 * mb}),
+      cache: await memoryCache(),
+      videos: () => videoStream([video('a'), video('b')], Calls()),
+    );
+    await scanner.start();
+
+    scanner.forgetLargeVideos({'b'});
+
+    final list = await scanner.largeVideos().first;
+    expect(list.map((v) => v.item.asset.id), ['a']);
+    scanner.dispose();
+  });
+
   test('without a scan result large videos arrive batch by batch', () async {
     final batches = StreamController<List<AssetEntity>>();
     final scanner = scannerWith(

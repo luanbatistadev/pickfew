@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -33,10 +34,12 @@ Future<void> _pump(
   List<MediaItem> items,
   Map<String, int> sizes, {
   Stream<List<SizedMedia>> Function()? load,
+  ValueChanged<Set<String>>? onDeleted,
 }) async {
   await tester.pumpWidget(
     _app(
       LargeVideosScreen(
+        onDeleted: onDeleted,
         load:
             load ??
             () => Stream.value([
@@ -151,5 +154,35 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a partial delete drops only the deleted videos', (tester) async {
+    const channel = MethodChannel('com.fluttercandies/photo_manager');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'deleteWithIds' ? ['a'] : null,
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Set<String>? forgotten;
+    await _pump(
+      tester,
+      [_video('a', 65), _video('b', 90)],
+      {'a': 150 * _mb, 'b': 250 * _mb},
+      onDeleted: (ids) => forgotten = ids,
+    );
+
+    await tester.tap(find.text('01:05'));
+    await tester.tap(find.text('01:30'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apagar'));
+    await tester.pumpAndSettle();
+
+    expect(forgotten, {'a'});
+    expect(find.text('01:05'), findsNothing);
+    expect(find.text('01:30'), findsOneWidget);
   });
 }
