@@ -1,6 +1,14 @@
-import 'dart:typed_data';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
+
+import 'device_info_channel.dart';
+
+@visibleForTesting
+bool useNativeThumbnails = Platform.isIOS;
+
+final _device = DeviceInfoChannel();
 
 abstract class PhotoSource {
   Future<int> count();
@@ -55,11 +63,13 @@ Future<Uint8List?> localThumbnailData(
   AssetEntity asset,
   ThumbnailSize size,
 ) async {
+  if (useNativeThumbnails) return _nativeThumbnail(asset, size);
   if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
   return asset.thumbnailDataWithSize(size, quality: 80);
 }
 
 Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
+  if (useNativeThumbnails) return _nativeThumbnail(asset, size);
   try {
     if (!await asset.isLocallyAvailable(isOrigin: true)) return null;
     return await asset.thumbnailDataWithSize(size, quality: 90);
@@ -67,3 +77,6 @@ Future<Uint8List?> localZoomData(AssetEntity asset, ThumbnailSize size) async {
     return null;
   }
 }
+
+Future<Uint8List?> _nativeThumbnail(AssetEntity asset, ThumbnailSize size) =>
+    _device.thumbnail(asset.id, size.width, size.height);

@@ -60,6 +60,30 @@ void main() {
     expect(await deviceInfo.thermalLevel(), ThermalLevel.nominal);
   });
 
+  test('thumbnail sends id and size and returns the bytes', () async {
+    Object? sentArgs;
+    String? sentMethod;
+    mockMethods((call) {
+      sentMethod = call.method;
+      sentArgs = call.arguments;
+      return Uint8List.fromList([1, 2, 3]);
+    });
+
+    final bytes = await deviceInfo.thumbnail('abc', 200, 300);
+
+    expect(sentMethod, 'thumbnail');
+    expect(sentArgs, {'id': 'abc', 'width': 200, 'height': 300});
+    expect(bytes, [1, 2, 3]);
+  });
+
+  test('thumbnail returns null on platform error or without native side', () async {
+    mockMethods((_) => throw PlatformException(code: 'boom'));
+    expect(await deviceInfo.thumbnail('abc', 10, 10), isNull);
+
+    messenger.setMockMethodCallHandler(channel, null);
+    expect(await deviceInfo.thumbnail('abc', 10, 10), isNull);
+  });
+
   test('storage falls back to zeros on PlatformException', () async {
     mockMethods((_) => throw PlatformException(code: 'boom'));
 

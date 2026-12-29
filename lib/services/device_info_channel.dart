@@ -51,6 +51,13 @@ class DeviceInfoChannel {
     );
   }
 
+  Future<Uint8List?> thumbnail(String id, int width, int height) =>
+      _invoke<Uint8List>('thumbnail', {
+        'id': id,
+        'width': width,
+        'height': height,
+      });
+
   Future<ThermalLevel> thermalLevel() async =>
       _parseThermal(await _invoke<String>('thermalLevel'));
 

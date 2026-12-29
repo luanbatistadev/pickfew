@@ -5,6 +5,8 @@ import UIKit
 final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let galleryQueue = DispatchQueue(label: "pickfew.device.gallery", qos: .utility)
   private let sizesQueue = DispatchQueue(label: "pickfew.device.sizes", qos: .utility)
+  private let thumbnailQueue = DispatchQueue(
+    label: "pickfew.device.thumbnail", qos: .userInitiated, attributes: .concurrent)
   private var thermalObserver: NSObjectProtocol?
 
   func register(with messenger: FlutterBinaryMessenger) {
@@ -27,6 +29,24 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       replyOffMain(result, on: sizesQueue) { Self.localFileSizes(ids) }
     case "galleryBytes":
       replyOffMain(result, on: galleryQueue) { Self.galleryBytes() }
+    case "thumbnail":
+      guard let args = call.arguments as? [String: Any],
+            let id = args["id"] as? String,
+            let width = args["width"] as? Int,
+            let height = args["height"] as? Int
+      else {
+        result(nil)
+        return
+      }
+      let queue = thumbnailQueue
+      queue.async {
+        Self.thumbnail(id: id, width: width, height: height) { image in
+          queue.async {
+            let data = image?.jpegData(compressionQuality: 0.8).map(FlutterStandardTypedData.init(bytes:))
+            DispatchQueue.main.async { result(data) }
+          }
+        }
+      }
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -74,6 +94,30 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     case .serious: return "serious"
     case .critical: return "critical"
     default: return "nominal"
+    }
+  }
+
+  private static func thumbnail(
+    id: String, width: Int, height: Int, completion: @escaping (UIImage?) -> Void
+  ) {
+    guard width > 0, height > 0,
+          let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
+    else {
+      completion(nil)
+      return
+    }
+    let options = PHImageRequestOptions()
+    options.isNetworkAccessAllowed = false
+    options.deliveryMode = .highQualityFormat
+    options.isSynchronous = false
+    options.resizeMode = .fast
+    PHImageManager.default().requestImage(
+      for: asset,
+      targetSize: CGSize(width: width, height: height),
+      contentMode: .aspectFill,
+      options: options
+    ) { image, _ in
+      completion(image)
     }
   }
 
