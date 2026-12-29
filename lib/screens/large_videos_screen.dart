@@ -13,7 +13,7 @@ import '../widgets/gradient_progress_indicator.dart';
 class LargeVideosScreen extends StatefulWidget {
   const LargeVideosScreen({super.key, required this.load});
 
-  final Future<List<SizedMedia>> Function() load;
+  final Stream<List<SizedMedia>> Function() load;
 
   @override
   State<LargeVideosScreen> createState() => _LargeVideosScreenState();
@@ -40,11 +40,18 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
   }
 
   Future<void> _load() async {
-    var items = <SizedMedia>[];
+    List<SizedMedia>? latest;
     try {
-      items = await widget.load();
+      await for (final items in widget.load()) {
+        if (!mounted) return;
+        latest = items;
+        if (items.isNotEmpty) _show(items);
+      }
     } catch (_) {}
-    if (!mounted) return;
+    if (mounted) _show(latest ?? const []);
+  }
+
+  void _show(List<SizedMedia> items) {
     _sizes = {for (final entry in items) entry.item.asset.id: entry.bytes};
     _items.value = items;
   }

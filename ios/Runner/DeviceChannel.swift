@@ -27,6 +27,9 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     case "localFileSizes":
       let ids = call.arguments as? [String] ?? []
       replyOffMain(result, on: sizesQueue) { Self.localFileSizes(ids) }
+    case "longVideos":
+      let limit = call.arguments as? Int ?? 300
+      replyOffMain(result, on: sizesQueue) { Self.longVideos(limit: limit) }
     case "galleryBytes":
       replyOffMain(result, on: galleryQueue) { Self.galleryBytes() }
     case "thumbnail":
@@ -119,6 +122,17 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     ) { image, _ in
       completion(image)
     }
+  }
+
+  private static func longVideos(limit: Int) -> [String] {
+    let options = PHFetchOptions()
+    options.sortDescriptors = [NSSortDescriptor(key: "duration", ascending: false)]
+    options.fetchLimit = limit
+    var ids: [String] = []
+    PHAsset.fetchAssets(with: .video, options: options).enumerateObjects { asset, _, _ in
+      ids.append(asset.localIdentifier)
+    }
+    return ids
   }
 
   private static func localFileSizes(_ ids: [String]) -> [String: Int64] {

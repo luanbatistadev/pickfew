@@ -51,6 +51,11 @@ class DeviceInfoChannel {
     );
   }
 
+  Future<List<String>> longVideos(int limit) async {
+    final result = await _invoke<List<Object?>>('longVideos', limit);
+    return [...?result?.whereType<String>()];
+  }
+
   Future<Uint8List?> thumbnail(String id, int width, int height) =>
       _invoke<Uint8List>('thumbnail', {
         'id': id,

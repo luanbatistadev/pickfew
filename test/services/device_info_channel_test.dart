@@ -60,6 +60,21 @@ void main() {
     expect(await deviceInfo.thermalLevel(), ThermalLevel.nominal);
   });
 
+  test('longVideos sends the limit and returns ids in order', () async {
+    Object? sentArgs;
+    mockMethods((call) {
+      sentArgs = call.arguments;
+      return ['long', 'short'];
+    });
+
+    expect(await deviceInfo.longVideos(300), ['long', 'short']);
+    expect(sentArgs, 300);
+  });
+
+  test('longVideos is empty without a native side', () async {
+    expect(await deviceInfo.longVideos(300), isEmpty);
+  });
+
   test('thumbnail sends id and size and returns the bytes', () async {
     Object? sentArgs;
     String? sentMethod;

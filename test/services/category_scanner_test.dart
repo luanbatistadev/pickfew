@@ -311,9 +311,51 @@ void main() {
     expect(summary.count, 2);
     expect(summary.bytes, 400 * mb);
     expect(summary.coverAssetId, 'big');
-    final list = await scanner.largeVideos();
+    final list = await scanner.largeVideos().last;
     expect(list.map((v) => v.item.asset.id), ['big', 'edge']);
     expect(list.map((v) => v.bytes), [300 * mb, 100 * mb]);
+    scanner.dispose();
+  });
+
+  test('large videos come from the finished scan even while held', () async {
+    final calls = Calls();
+    final scanner = scannerWith(
+      device: FakeDevice({'big': 300 * mb}),
+      cache: await memoryCache(),
+      calls: calls,
+      videos: () => videoStream([video('big')], calls),
+    );
+    await scanner.start();
+    scanner.hold();
+
+    final list = await scanner.largeVideos().first;
+
+    expect(list.map((v) => v.item.asset.id), ['big']);
+    expect(calls.names.where((name) => name == 'videos'), hasLength(1));
+    scanner.dispose();
+  });
+
+  test('without a scan result large videos arrive batch by batch', () async {
+    final batches = StreamController<List<AssetEntity>>();
+    final scanner = scannerWith(
+      device: FakeDevice({'a': 200 * mb, 'b': 300 * mb}),
+      cache: await memoryCache(),
+      videos: () => batches.stream,
+    );
+    final received = <List<String>>[];
+    final done = scanner.largeVideos().listen(
+      (list) => received.add([for (final v in list) v.item.asset.id]),
+    );
+
+    batches.add([video('a')]);
+    await pumpEventQueue();
+    expect(received, [
+      ['a'],
+    ]);
+    batches.add([video('b')]);
+    unawaited(batches.close());
+    await done.asFuture<void>();
+    expect(received.last, ['b', 'a']);
     scanner.dispose();
   });
 
@@ -374,7 +416,7 @@ void main() {
     expect(summaries[CategoryId.largeVideos]!.count, 1);
     expect(summaries[CategoryId.largeVideos]!.bytes, 200 * mb);
     expect(summaries[CategoryId.largeVideos]!.coverAssetId, 'v');
-    final list = await scanner.largeVideos();
+    final list = await scanner.largeVideos().last;
     expect(list.map((v) => v.item.asset.id), ['v']);
     scanner.dispose();
   });

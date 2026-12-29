@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -15,6 +16,7 @@ import 'screenshot_detector_service.dart';
 
 const largeVideoBytes = 100 * 1024 * 1024;
 const _videoBatchSize = 100;
+const _longVideoLimit = 300;
 const _batchPause = Duration(milliseconds: 30);
 const _scanOrder = [
   CategoryId.screenshots,
@@ -47,6 +49,7 @@ class CategoryScanner with WidgetsBindingObserver {
   StreamSubscription<void>? _subscription;
   StreamSubscription<ThermalLevel>? _thermal;
   Completer<void>? _current;
+  CategoryId? _active;
   bool _paused = false;
   bool _held = false;
   bool _stopped = false;
@@ -70,7 +73,9 @@ class CategoryScanner with WidgetsBindingObserver {
        _duplicates =
            duplicates ?? DuplicateDetectorService().detectDuplicatesStream,
        _blurry = blurry ?? BlurDetectionService().detectBlurryPhotosStream,
-       _videoBatches = videoBatches ?? _deviceVideoBatches {
+       _videoBatches =
+           videoBatches ??
+           (Platform.isIOS ? _longVideoBatches(device) : _deviceVideoBatches) {
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -108,7 +113,15 @@ class CategoryScanner with WidgetsBindingObserver {
     _subscription?.resume();
   }
 
-  Future<List<SizedMedia>> largeVideos() async {
+  Stream<List<SizedMedia>> largeVideos() async* {
+    final known = _found[CategoryId.largeVideos];
+    if (known != null && _active != CategoryId.largeVideos) {
+      yield _bySize([
+        for (final entry in known.values)
+          if (!_kept.isKept(entry.item.asset.id)) entry,
+      ]);
+      return;
+    }
     final found = <SizedMedia>[];
     await for (final batch in _videoBatches()) {
       final items = _eligible(batch);
@@ -117,10 +130,12 @@ class CategoryScanner with WidgetsBindingObserver {
         final bytes = sizes[item.asset.id] ?? 0;
         if (bytes >= largeVideoBytes) found.add((item: item, bytes: bytes));
       }
+      yield _bySize(found);
     }
-    found.sort((a, b) => b.bytes.compareTo(a.bytes));
-    return found;
   }
+
+  List<SizedMedia> _bySize(List<SizedMedia> entries) =>
+      [...entries]..sort((a, b) => b.bytes.compareTo(a.bytes));
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -215,7 +230,9 @@ class CategoryScanner with WidgetsBindingObserver {
         );
     if (_paused) _subscription!.pause();
     if (_held) _subscription!.pause();
+    _active = id;
     await done.future;
+    _active = null;
     if (_stopped) return;
 
     final summary = _summaryOf(id, found);
@@ -331,6 +348,17 @@ class CategoryScanner with WidgetsBindingObserver {
 
 Future<bool> _requestPhotoPermission() async =>
     (await PhotoManager.requestPermissionExtend()).hasAccess;
+
+Stream<List<AssetEntity>> Function() _longVideoBatches(
+  DeviceInfoChannel? device,
+) => () async* {
+  final ids = await (device ?? DeviceInfoChannel()).longVideos(_longVideoLimit);
+  for (var start = 0; start < ids.length; start += _videoBatchSize) {
+    final slice = ids.sublist(start, min(start + _videoBatchSize, ids.length));
+    final assets = await Future.wait(slice.map(AssetEntity.fromId));
+    yield assets.nonNulls.toList();
+  }
+};
 
 Stream<List<AssetEntity>> _deviceVideoBatches() async* {
   final albums = await PhotoManager.getAssetPathList(

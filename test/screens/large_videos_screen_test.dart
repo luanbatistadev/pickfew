@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,17 +32,17 @@ Future<void> _pump(
   WidgetTester tester,
   List<MediaItem> items,
   Map<String, int> sizes, {
-  Future<List<SizedMedia>> Function()? load,
+  Stream<List<SizedMedia>> Function()? load,
 }) async {
   await tester.pumpWidget(
     _app(
       LargeVideosScreen(
         load:
             load ??
-            () async => [
+            () => Stream.value([
               for (final item in items)
                 (item: item, bytes: sizes[item.asset.id] ?? 0),
-            ],
+            ]),
       ),
     ),
   );
@@ -97,8 +99,21 @@ void main() {
   });
 
   testWidgets('throwing load shows the empty state', (tester) async {
-    await _pump(tester, [], {}, load: () async => throw StateError('x'));
+    await _pump(tester, [], {}, load: () => Stream.error(StateError('x')));
     expect(find.text('Tudo limpo por aqui'), findsOneWidget);
+  });
+
+  testWidgets('a slow source shows the first videos without waiting the end', (
+    tester,
+  ) async {
+    final source = StreamController<List<SizedMedia>>();
+    addTearDown(source.close);
+    await tester.pumpWidget(_app(LargeVideosScreen(load: () => source.stream)));
+    source.add([(item: _video('a', 65), bytes: 150 * _mb)]);
+    await tester.pump();
+
+    expect(find.text('01:05'), findsOneWidget);
+    expect(find.text('Tudo limpo por aqui'), findsNothing);
   });
 
   testWidgets('missing size hides the size badge', (tester) async {
