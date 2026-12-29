@@ -159,19 +159,25 @@ void main() {
     mockMethods((call) {
       sentMethod = call.method;
       sentArgs = call.arguments;
-      return Uint8List.fromList([1, 2, 3]);
+      return {
+        'data': Uint8List.fromList([1, 2, 3]),
+        'degraded': false,
+      };
     });
 
-    final bytes = await deviceInfo.thumbnail('abc', 200, 300);
+    final thumbnail = await deviceInfo.thumbnail('abc', 200, 300);
 
     expect(sentMethod, 'thumbnail');
-    expect(sentArgs, {
+    final args = Map.of(sentArgs as Map);
+    expect(args.remove('token'), isA<String>());
+    expect(args, {
       'id': 'abc',
       'width': 200,
       'height': 300,
       'allowDegraded': true,
     });
-    expect(bytes, [1, 2, 3]);
+    expect(thumbnail?.bytes, [1, 2, 3]);
+    expect(thumbnail?.degraded, isFalse);
   });
 
   test('thumbnail returns null on platform error or without native side', () async {

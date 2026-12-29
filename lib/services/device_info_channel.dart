@@ -14,6 +14,8 @@ class DeviceStorage {
 
 enum ThermalLevel { nominal, fair, serious, critical }
 
+typedef Thumbnail = ({Uint8List bytes, bool degraded});
+
 typedef LibraryChange = ({
   bool full,
   Uint8List? token,
@@ -52,9 +54,9 @@ class DeviceInfoChannel {
   static const _methods = MethodChannel('pickfew/device');
   static const _thermalEvents = EventChannel('pickfew/device/thermal');
   static const _libraryEvents = EventChannel('pickfew/device/library');
-  static const _thumbnailTimeout = Duration(seconds: 8);
-  static const _sharpTimeout = Duration(seconds: 30);
-  static var _nextSharpToken = 0;
+  static const _thumbnailTimeout = Duration(seconds: 10);
+  static const _sharpTimeout = Duration(seconds: 25);
+  static var _nextImageToken = 0;
 
   Future<T?> _invoke<T>(String method, [Object? arguments]) async {
     try {
@@ -128,47 +130,68 @@ class DeviceInfoChannel {
       .receiveBroadcastStream()
       .handleError((Object e) => debugPrint('Library changes failed: $e'));
 
-  Future<Uint8List?> thumbnail(
+  Future<Thumbnail?> thumbnail(
     String id,
     int width,
     int height, {
     bool allowDegraded = true,
-  }) => _invoke<Uint8List>('thumbnail', {
-    'id': id,
-    'width': width,
-    'height': height,
-    'allowDegraded': allowDegraded,
-  }).timeout(_thumbnailTimeout, onTimeout: () => null);
+    Future<void>? cancelled,
+  }) => _image(
+    {
+      'id': id,
+      'width': width,
+      'height': height,
+      'allowDegraded': allowDegraded,
+    },
+    _thumbnailTimeout,
+    cancelled,
+  );
 
   Future<Uint8List?> sharpThumbnail(
     String id,
     int width,
     int height, {
     Future<void>? cancelled,
-  }) {
-    final token = 'sharp${_nextSharpToken++}';
+  }) async => (await _image(
+    {
+      'id': id,
+      'width': width,
+      'height': height,
+      'allowDegraded': false,
+      'allowNetwork': true,
+    },
+    _sharpTimeout,
+    cancelled,
+  ))?.bytes;
+
+  Future<Thumbnail?> _image(
+    Map<String, Object> arguments,
+    Duration timeout,
+    Future<void>? cancelled,
+  ) async {
+    final token = 'image${_nextImageToken++}';
     var done = false;
     void cancel() {
       if (!done) _invoke<void>('cancelThumbnail', token);
     }
 
     cancelled?.then((_) => cancel());
-    return _invoke<Uint8List>('thumbnail', {
-          'id': id,
-          'width': width,
-          'height': height,
-          'allowDegraded': false,
-          'allowNetwork': true,
-          'token': token,
-        })
-        .timeout(
-          _sharpTimeout,
-          onTimeout: () {
-            cancel();
-            return null;
-          },
-        )
-        .whenComplete(() => done = true);
+    final reply =
+        await _invoke<Map<Object?, Object?>>('thumbnail', {
+              ...arguments,
+              'token': token,
+            })
+            .timeout(
+              timeout,
+              onTimeout: () {
+                cancel();
+                return null;
+              },
+            )
+            .whenComplete(() => done = true);
+    final bytes = reply?['data'];
+    if (bytes is! Uint8List) return null;
+    return (bytes: bytes, degraded: reply?['degraded'] != false);
   }
 
   Future<ThermalLevel> thermalLevel() async =>

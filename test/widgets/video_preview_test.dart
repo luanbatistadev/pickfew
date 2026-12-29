@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import 'package:swipe/models/media_item.dart';
+import 'package:swipe/services/device_info_channel.dart';
 import 'package:swipe/widgets/asset_thumbnail.dart';
 import 'package:swipe/widgets/live_photo_preview.dart';
 import 'package:swipe/widgets/video_preview.dart';
@@ -97,9 +98,14 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final requests = <String>[];
-    Future<Uint8List?> loader(AssetEntity a, int w, int h) async {
+    Future<Thumbnail?> loader(
+      AssetEntity a,
+      int w,
+      int h,
+      Future<void> c,
+    ) async {
       requests.add('${a.id}@${w}x$h');
-      return _png;
+      return (bytes: _png, degraded: true);
     }
 
     await tester.pumpWidget(
@@ -125,7 +131,7 @@ void main() {
         mediaItem: item,
         boxSize: const Size(360, 600),
         thumbnail: poster,
-        loader: (a, w, h) async => null,
+        loader: (a, w, h, c) async => null,
       ),
     );
 

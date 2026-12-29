@@ -14,6 +14,14 @@ Future<Uint8List?> localThumbnailData(
   AssetEntity asset,
   ThumbnailSize size, {
   bool allowDegraded = true,
+}) async =>
+    (await localThumbnail(asset, size, allowDegraded: allowDegraded))?.bytes;
+
+Future<Thumbnail?> localThumbnail(
+  AssetEntity asset,
+  ThumbnailSize size, {
+  bool allowDegraded = true,
+  Future<void>? cancelled,
 }) async {
   if (useNativeThumbnails) {
     return _device.thumbnail(
@@ -21,10 +29,12 @@ Future<Uint8List?> localThumbnailData(
       size.width,
       size.height,
       allowDegraded: allowDegraded,
+      cancelled: cancelled,
     );
   }
   if (!await asset.isLocallyAvailable(isOrigin: false)) return null;
-  return asset.thumbnailDataWithSize(size, quality: 80);
+  final bytes = await asset.thumbnailDataWithSize(size, quality: 80);
+  return bytes == null ? null : (bytes: bytes, degraded: false);
 }
 
 Future<Uint8List?> sharpThumbnailData(
@@ -41,9 +51,18 @@ Future<Uint8List?> sharpThumbnailData(
   );
 }
 
-Future<Uint8List?> zoomImageData(AssetEntity asset, ThumbnailSize size) async {
+Future<Uint8List?> zoomImageData(
+  AssetEntity asset,
+  ThumbnailSize size, {
+  Future<void>? cancelled,
+}) async {
   if (useNativeThumbnails) {
-    return _device.sharpThumbnail(asset.id, size.width, size.height);
+    return _device.sharpThumbnail(
+      asset.id,
+      size.width,
+      size.height,
+      cancelled: cancelled,
+    );
   }
   try {
     if (!await asset.isLocallyAvailable(isOrigin: true)) return null;

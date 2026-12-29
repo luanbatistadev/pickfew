@@ -10,12 +10,13 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let thumbnailSlots = DispatchSemaphore(value: 4)
   private let sharpQueue = DispatchQueue(label: "pickfew.device.sharp", qos: .userInitiated)
   private let sharpSlots = DispatchSemaphore(value: 4)
-  private let sharpLock = NSLock()
-  private var sharpRequests: [String: PHImageRequestID] = [:]
+  private let jobsLock = NSLock()
+  private var jobs: [String: ImageJob] = [:]
   private var thermalObserver: NSObjectProtocol?
   private let libraryChanges = LibraryChanges()
-  private static let imageManager = PHCachingImageManager()
+  static let imageManager = PHCachingImageManager()
   private static let thumbnailTimeout: TimeInterval = 8
+  private static let sharpTimeout: TimeInterval = 20
 
   func register(with messenger: FlutterBinaryMessenger) {
     let methods = FlutterMethodChannel(name: "pickfew/device", binaryMessenger: messenger)
@@ -57,25 +58,22 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
         result(nil)
         return
       }
-      if args["allowNetwork"] as? Bool == true, let token = args["token"] as? String {
-        sharpThumbnail(id: id, width: width, height: height, token: token, result: result)
+      let token = args["token"] as? String ?? UUID().uuidString
+      if args["allowNetwork"] as? Bool == true {
+        let job = ImageJob(slots: sharpSlots, reply: result)
+        run(job, token: token, on: sharpQueue, timeout: Self.sharpTimeout) { job in
+          Self.sharpImage(id: id, width: width, height: height, job: job)
+        }
         return
       }
       let allowDegraded = args["allowDegraded"] as? Bool ?? true
-      let slots = thumbnailSlots
-      thumbnailQueue.async {
-        slots.wait()
-        Self.thumbnail(id: id, width: width, height: height, allowDegraded: allowDegraded) { image in
-          DispatchQueue.global(qos: .userInitiated).async {
-            let data = image?.jpegData(compressionQuality: 0.8).map(FlutterStandardTypedData.init(bytes:))
-            slots.signal()
-            DispatchQueue.main.async { result(data) }
-          }
-        }
+      let job = ImageJob(slots: thumbnailSlots, reply: result)
+      run(job, token: token, on: thumbnailQueue, timeout: Self.thumbnailTimeout) { job in
+        Self.thumbnail(id: id, width: width, height: height, allowDegraded: allowDegraded, job: job)
       }
     case "cancelThumbnail":
       if let token = call.arguments as? String {
-        cancelSharp(token: token)
+        cancel(token: token)
       }
       result(nil)
     default:
@@ -83,71 +81,47 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  private func sharpThumbnail(id: String, width: Int, height: Int, token: String, result: @escaping FlutterResult) {
-    sharpLock.lock()
-    sharpRequests[token] = PHInvalidImageRequestID
-    sharpLock.unlock()
-    let slots = sharpSlots
-    sharpQueue.async { [weak self] in
-      guard let self, self.isSharpPending(token) else {
-        DispatchQueue.main.async { result(nil) }
+  private func run(
+    _ job: ImageJob, token: String, on queue: DispatchQueue, timeout: TimeInterval,
+    request: @escaping (ImageJob) -> PHImageRequestID
+  ) {
+    jobsLock.lock()
+    jobs[token] = job
+    jobsLock.unlock()
+    job.onFinish = { [weak self] in
+      guard let self else { return }
+      self.jobsLock.lock()
+      if self.jobs[token] === job {
+        self.jobs[token] = nil
+      }
+      self.jobsLock.unlock()
+    }
+    queue.async {
+      guard !job.isFinished else { return }
+      job.slots.wait()
+      guard job.acquire() else {
+        job.slots.signal()
         return
       }
-      slots.wait()
-      guard self.isSharpPending(token) else {
-        slots.signal()
-        DispatchQueue.main.async { result(nil) }
-        return
-      }
-      let requestID = Self.sharpImage(id: id, width: width, height: height) { [weak self] image in
-        self?.finishSharp(token: token)
-        DispatchQueue.global(qos: .userInitiated).async {
-          let data = image?.jpegData(compressionQuality: 0.85).map(FlutterStandardTypedData.init(bytes:))
-          slots.signal()
-          DispatchQueue.main.async { result(data) }
-        }
-      }
-      self.sharpLock.lock()
-      let pending = self.sharpRequests[token] != nil
-      if pending {
-        self.sharpRequests[token] = requestID
-      }
-      self.sharpLock.unlock()
-      if !pending && requestID != PHInvalidImageRequestID {
-        Self.imageManager.cancelImageRequest(requestID)
+      job.setRequest(request(job))
+      DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
+        job.timeOut()
       }
     }
   }
 
-  private func isSharpPending(_ token: String) -> Bool {
-    sharpLock.lock()
-    defer { sharpLock.unlock() }
-    return sharpRequests[token] != nil
+  private func cancel(token: String) {
+    jobsLock.lock()
+    let job = jobs.removeValue(forKey: token)
+    jobsLock.unlock()
+    job?.cancel()
   }
 
-  private func finishSharp(token: String) {
-    sharpLock.lock()
-    sharpRequests[token] = nil
-    sharpLock.unlock()
-  }
-
-  private func cancelSharp(token: String) {
-    sharpLock.lock()
-    let requestID = sharpRequests.removeValue(forKey: token)
-    sharpLock.unlock()
-    if let requestID, requestID != PHInvalidImageRequestID {
-      Self.imageManager.cancelImageRequest(requestID)
-    }
-  }
-
-  private static func sharpImage(
-    id: String, width: Int, height: Int,
-    completion: @escaping (UIImage?) -> Void
-  ) -> PHImageRequestID {
+  private static func sharpImage(id: String, width: Int, height: Int, job: ImageJob) -> PHImageRequestID {
     guard width > 0, height > 0,
           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
     else {
-      completion(nil)
+      job.finish(nil, degraded: true)
       return PHInvalidImageRequestID
     }
     let options = PHImageRequestOptions()
@@ -160,7 +134,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       contentMode: .aspectFill,
       options: options
     ) { image, _ in
-      completion(image)
+      job.finish(image, degraded: false, quality: 0.85)
     }
   }
 
@@ -210,37 +184,19 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   }
 
   private static func thumbnail(
-    id: String, width: Int, height: Int, allowDegraded: Bool,
-    completion: @escaping (UIImage?) -> Void
-  ) {
+    id: String, width: Int, height: Int, allowDegraded: Bool, job: ImageJob
+  ) -> PHImageRequestID {
     guard width > 0, height > 0,
           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
     else {
-      completion(nil)
-      return
+      job.finish(nil, degraded: true)
+      return PHInvalidImageRequestID
     }
     let options = PHImageRequestOptions()
     options.isNetworkAccessAllowed = false
     options.deliveryMode = .opportunistic
     options.resizeMode = .fast
-    let lock = NSLock()
-    var best: UIImage?
-    var finished = false
-    let finish: (UIImage?) -> Void = { image in
-      lock.lock()
-      guard !finished else {
-        lock.unlock()
-        return
-      }
-      finished = true
-      let value = image ?? best
-      lock.unlock()
-      completion(value)
-    }
-    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + thumbnailTimeout) {
-      finish(nil)
-    }
-    imageManager.requestImage(
+    return imageManager.requestImage(
       for: asset,
       targetSize: CGSize(width: width, height: height),
       contentMode: .aspectFill,
@@ -249,13 +205,11 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       let degraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
       if degraded && image != nil {
         if allowDegraded {
-          lock.lock()
-          best = image
-          lock.unlock()
+          job.keepDegraded(image)
         }
         return
       }
-      finish(image)
+      job.finish(image, degraded: image == nil)
     }
   }
 
@@ -440,6 +394,95 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       return false
     }
     return !available.boolValue
+  }
+}
+
+final class ImageJob {
+  let slots: DispatchSemaphore
+  var onFinish: (() -> Void)?
+  private let reply: FlutterResult
+  private let lock = NSLock()
+  private var finished = false
+  private var acquired = false
+  private var requestID = PHInvalidImageRequestID
+  private var degradedImage: UIImage?
+
+  init(slots: DispatchSemaphore, reply: @escaping FlutterResult) {
+    self.slots = slots
+    self.reply = reply
+  }
+
+  var isFinished: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return finished
+  }
+
+  func acquire() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !finished else { return false }
+    acquired = true
+    return true
+  }
+
+  func setRequest(_ id: PHImageRequestID) {
+    lock.lock()
+    let cancelNow = finished
+    if !finished {
+      requestID = id
+    }
+    lock.unlock()
+    if cancelNow && id != PHInvalidImageRequestID {
+      DeviceChannel.imageManager.cancelImageRequest(id)
+    }
+  }
+
+  func keepDegraded(_ image: UIImage?) {
+    lock.lock()
+    degradedImage = image
+    lock.unlock()
+  }
+
+  func cancel() {
+    finish(nil, degraded: true, cancelRequest: true)
+  }
+
+  func timeOut() {
+    lock.lock()
+    let fallback = degradedImage
+    lock.unlock()
+    finish(fallback, degraded: true, cancelRequest: true)
+  }
+
+  func finish(_ image: UIImage?, degraded: Bool, quality: CGFloat = 0.8, cancelRequest: Bool = false) {
+    lock.lock()
+    guard !finished else {
+      lock.unlock()
+      return
+    }
+    finished = true
+    let release = acquired
+    let pending = requestID
+    let fallback = image ?? degradedImage
+    degradedImage = nil
+    lock.unlock()
+    if cancelRequest && pending != PHInvalidImageRequestID {
+      DeviceChannel.imageManager.cancelImageRequest(pending)
+    }
+    if release {
+      slots.signal()
+    }
+    onFinish?()
+    onFinish = nil
+    let isDegraded = degraded || image == nil
+    let reply = self.reply
+    DispatchQueue.global(qos: .userInitiated).async {
+      let data = fallback?.jpegData(compressionQuality: quality).map(FlutterStandardTypedData.init(bytes:))
+      DispatchQueue.main.async {
+        reply(["data": data ?? NSNull(), "degraded": isDegraded])
+      }
+    }
   }
 }
 

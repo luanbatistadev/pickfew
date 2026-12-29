@@ -21,7 +21,8 @@ void main() {
     photoCalls.clear();
     messenger.setMockMethodCallHandler(deviceChannel, (call) async {
       deviceCalls.add(call);
-      return Uint8List.fromList([7]);
+      if (call.method != 'thumbnail') return null;
+      return {'data': Uint8List.fromList([7]), 'degraded': true};
     });
     messenger.setMockMethodCallHandler(photoChannel, (call) async {
       photoCalls.add(call.method);
@@ -48,7 +49,9 @@ void main() {
 
       expect(bytes, [7]);
       expect(deviceCalls.single.method, 'thumbnail');
-      expect(deviceCalls.single.arguments, {
+      final args = Map.of(deviceCalls.single.arguments as Map);
+      expect(args.remove('token'), isA<String>());
+      expect(args, {
         'id': 'cloud',
         'width': 64,
         'height': 32,
@@ -69,6 +72,73 @@ void main() {
     expect(args['height'], 600);
     expect(args['allowNetwork'], isTrue);
     expect(photoCalls, isEmpty);
+  });
+
+  test('a local thumbnail reports whether it is the final rendition', () async {
+    useNativeThumbnails = true;
+    messenger.setMockMethodCallHandler(deviceChannel, (call) async {
+      return {'data': Uint8List.fromList([5]), 'degraded': false};
+    });
+
+    final thumbnail = await localThumbnail(asset, const ThumbnailSize(64, 64));
+
+    expect(thumbnail?.bytes, [5]);
+    expect(thumbnail?.degraded, isFalse);
+  });
+
+  test('a disposed cell cancels its local request by token', () async {
+    useNativeThumbnails = true;
+    final pending = Completer<Object?>();
+    messenger.setMockMethodCallHandler(deviceChannel, (call) {
+      deviceCalls.add(call);
+      if (call.method == 'thumbnail') return pending.future;
+      return Future.value();
+    });
+    final cancel = Completer<void>();
+
+    final result = localThumbnail(
+      asset,
+      const ThumbnailSize(64, 64),
+      cancelled: cancel.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    cancel.complete();
+    await Future<void>.delayed(Duration.zero);
+    pending.complete(null);
+
+    expect(await result, isNull);
+    expect(deviceCalls.last.method, 'cancelThumbnail');
+    expect(
+      deviceCalls.last.arguments,
+      (deviceCalls.first.arguments as Map)['token'],
+    );
+  });
+
+  test('closing the zoom cancels its sharp request', () async {
+    useNativeThumbnails = true;
+    final pending = Completer<Object?>();
+    messenger.setMockMethodCallHandler(deviceChannel, (call) {
+      deviceCalls.add(call);
+      if (call.method == 'thumbnail') return pending.future;
+      return Future.value();
+    });
+    final closed = Completer<void>();
+
+    final result = zoomImageData(
+      asset,
+      const ThumbnailSize(800, 600),
+      cancelled: closed.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    closed.complete();
+    await Future<void>.delayed(Duration.zero);
+    pending.complete(null);
+
+    expect(await result, isNull);
+    expect(deviceCalls.map((call) => call.method), [
+      'thumbnail',
+      'cancelThumbnail',
+    ]);
   });
 
   test('sharp thumbnails allow the network and cancel by token', () async {

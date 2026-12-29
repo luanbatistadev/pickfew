@@ -222,12 +222,14 @@ class _MediaCardState extends State<MediaCard> {
     if (imageData == null || !mounted) return;
 
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final closed = Completer<void>();
     final fullResLoader = zoomImageData(
       widget.mediaItem.asset,
       ThumbnailSize(
         (widget.boxSize.width * dpr * mediaZoomScale).round(),
         (widget.boxSize.height * dpr * mediaZoomScale).round(),
       ),
+      cancelled: closed.future,
     );
 
     await Navigator.of(context).push(
@@ -245,6 +247,7 @@ class _MediaCardState extends State<MediaCard> {
         reverseTransitionDuration: const Duration(milliseconds: 250),
       ),
     );
+    closed.complete();
   }
 
   Future<void> _shareMedia() async {
