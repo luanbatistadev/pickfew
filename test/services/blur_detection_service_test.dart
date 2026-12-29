@@ -1,10 +1,13 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_manager/photo_manager.dart';
+import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
+import 'package:swipe/screens/blurry_photos_screen.dart';
 import 'package:swipe/services/blur_detection_service.dart';
 
 AssetEntity photo(String id) =>
@@ -199,11 +202,18 @@ void main() {
     });
   });
 
-  test('blur label follows the score bands', () {
+  test('blur level follows the score bands and is localized', () async {
     BlurryPhoto photoWith(double score) =>
         BlurryPhoto(item: MediaItem.fromAsset(photo('x')), blurScore: score);
-    expect(photoWith(10).blurLabel, 'Muito borrada');
-    expect(photoWith(30).blurLabel, 'Borrada');
-    expect(photoWith(80).blurLabel, 'Levemente borrada');
+    expect(photoWith(10).blurLevel, BlurLevel.heavy);
+    expect(photoWith(30).blurLevel, BlurLevel.medium);
+    expect(photoWith(80).blurLevel, BlurLevel.light);
+
+    final pt = await AppLocalizations.delegate.load(const Locale('pt'));
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    final es = await AppLocalizations.delegate.load(const Locale('es'));
+    expect(blurLevelLabel(pt, BlurLevel.heavy), 'Muito borrada');
+    expect(blurLevelLabel(en, BlurLevel.medium), 'Blurry');
+    expect(blurLevelLabel(es, BlurLevel.light), 'Ligeramente borrosa');
   });
 }

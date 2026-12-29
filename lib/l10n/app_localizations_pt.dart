@@ -261,12 +261,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get deselect => 'Desmarcar';
 
   @override
-  String get selectAll => 'Selecionar todos';
-
-  @override
-  String get deselectAll => 'Desmarcar todos';
-
-  @override
   String estimatedSavings(String size) {
     return 'Libera ~$size';
   }
@@ -424,9 +418,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get printsEmptyTitle => 'Nenhum print encontrado';
 
   @override
-  String get scanningMorePrints => 'Procurando mais prints...';
-
-  @override
   String groupPrintCount(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -489,6 +480,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get blurryEmptyTitle => 'Nenhuma foto borrada encontrada';
+
+  @override
+  String get blurLevelHeavy => 'Muito borrada';
+
+  @override
+  String get blurLevelMedium => 'Borrada';
+
+  @override
+  String get blurLevelLight => 'Levemente borrada';
 
   @override
   String get blurryEmptySubtitle => 'Suas fotos estão nítidas!';

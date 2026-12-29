@@ -457,18 +457,6 @@ abstract class AppLocalizations {
   /// **'Desmarcar'**
   String get deselect;
 
-  /// No description provided for @selectAll.
-  ///
-  /// In pt, this message translates to:
-  /// **'Selecionar todos'**
-  String get selectAll;
-
-  /// No description provided for @deselectAll.
-  ///
-  /// In pt, this message translates to:
-  /// **'Desmarcar todos'**
-  String get deselectAll;
-
   /// No description provided for @estimatedSavings.
   ///
   /// In pt, this message translates to:
@@ -595,12 +583,6 @@ abstract class AppLocalizations {
   /// **'Nenhum print encontrado'**
   String get printsEmptyTitle;
 
-  /// No description provided for @scanningMorePrints.
-  ///
-  /// In pt, this message translates to:
-  /// **'Procurando mais prints...'**
-  String get scanningMorePrints;
-
   /// No description provided for @groupPrintCount.
   ///
   /// In pt, this message translates to:
@@ -672,6 +654,24 @@ abstract class AppLocalizations {
   /// In pt, this message translates to:
   /// **'Nenhuma foto borrada encontrada'**
   String get blurryEmptyTitle;
+
+  /// No description provided for @blurLevelHeavy.
+  ///
+  /// In pt, this message translates to:
+  /// **'Muito borrada'**
+  String get blurLevelHeavy;
+
+  /// No description provided for @blurLevelMedium.
+  ///
+  /// In pt, this message translates to:
+  /// **'Borrada'**
+  String get blurLevelMedium;
+
+  /// No description provided for @blurLevelLight.
+  ///
+  /// In pt, this message translates to:
+  /// **'Levemente borrada'**
+  String get blurLevelLight;
 
   /// No description provided for @blurryEmptySubtitle.
   ///

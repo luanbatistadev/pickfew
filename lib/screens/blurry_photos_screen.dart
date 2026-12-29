@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../l10n/l10n_extension.dart';
 import '../services/blur_detection_service.dart';
 import '../services/category_scanner.dart';
@@ -13,6 +14,13 @@ import '../widgets/gradient_progress_indicator.dart';
 import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
 import 'scanner_list_refresh.dart';
+
+String blurLevelLabel(AppLocalizations l10n, BlurLevel level) =>
+    switch (level) {
+      BlurLevel.heavy => l10n.blurLevelHeavy,
+      BlurLevel.medium => l10n.blurLevelMedium,
+      BlurLevel.light => l10n.blurLevelLight,
+    };
 
 class BlurryPhotosScreen extends StatefulWidget {
   const BlurryPhotosScreen({super.key, required this.scanner});
@@ -457,7 +465,7 @@ class _BlurryPhotoThumb extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  photo.blurLabel,
+                  blurLevelLabel(context.l10n, photo.blurLevel),
                   style: const TextStyle(
                     color: AppColors.surface,
                     fontSize: 10,

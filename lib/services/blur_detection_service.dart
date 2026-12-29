@@ -7,16 +7,18 @@ const blurThreshold = 100.0;
 const _analysisSize = 384;
 const _tileGrid = 4;
 
+enum BlurLevel { heavy, medium, light }
+
 class BlurryPhoto {
   final MediaItem item;
   final double blurScore;
 
   BlurryPhoto({required this.item, required this.blurScore});
 
-  String get blurLabel {
-    if (blurScore < 20) return 'Muito borrada';
-    if (blurScore < 50) return 'Borrada';
-    return 'Levemente borrada';
+  BlurLevel get blurLevel {
+    if (blurScore < 20) return BlurLevel.heavy;
+    if (blurScore < 50) return BlurLevel.medium;
+    return BlurLevel.light;
   }
 }
 

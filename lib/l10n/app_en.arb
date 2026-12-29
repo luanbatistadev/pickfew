@@ -98,8 +98,6 @@
   "undo": "Undo",
   "select": "Select",
   "deselect": "Deselect",
-  "selectAll": "Select all",
-  "deselectAll": "Deselect all",
   "estimatedSavings": "Frees up ~{size}",
   "@estimatedSavings": {
     "placeholders": {
@@ -208,7 +206,6 @@
   "reviewDone": "Review complete!",
   "deleteNowOrContinue": "Delete now or keep going?",
   "printsEmptyTitle": "No screenshots found",
-  "scanningMorePrints": "Looking for more screenshots...",
   "groupPrintCount": "{count, plural, =0{No screenshots} =1{1 screenshot} other{{count} screenshots}}",
   "printsSectionMeta": "{count} · {size}",
   "printsMarkAll": "Select all",
@@ -228,6 +225,9 @@
   "ageOlderThan6Months": "Older than 6 months",
   "blurryTitle": "Blurry photos",
   "blurryEmptyTitle": "No blurry photos found",
+  "blurLevelHeavy": "Very blurry",
+  "blurLevelMedium": "Blurry",
+  "blurLevelLight": "Slightly blurry",
   "blurryEmptySubtitle": "Your photos are sharp!",
   "blurryCount": "{count, plural, =0{No blurry photos} =1{1{plus} blurry photo} other{{count}{plus} blurry photos}}",
   "@blurryCount": {

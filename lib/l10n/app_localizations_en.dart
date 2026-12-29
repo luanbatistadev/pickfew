@@ -254,12 +254,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deselect => 'Deselect';
 
   @override
-  String get selectAll => 'Select all';
-
-  @override
-  String get deselectAll => 'Deselect all';
-
-  @override
   String estimatedSavings(String size) {
     return 'Frees up ~$size';
   }
@@ -417,9 +411,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printsEmptyTitle => 'No screenshots found';
 
   @override
-  String get scanningMorePrints => 'Looking for more screenshots...';
-
-  @override
   String groupPrintCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -478,6 +469,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blurryEmptyTitle => 'No blurry photos found';
+
+  @override
+  String get blurLevelHeavy => 'Very blurry';
+
+  @override
+  String get blurLevelMedium => 'Blurry';
+
+  @override
+  String get blurLevelLight => 'Slightly blurry';
 
   @override
   String get blurryEmptySubtitle => 'Your photos are sharp!';

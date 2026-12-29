@@ -147,8 +147,6 @@
   "undo": "Desfazer",
   "select": "Selecionar",
   "deselect": "Desmarcar",
-  "selectAll": "Selecionar todos",
-  "deselectAll": "Desmarcar todos",
   "estimatedSavings": "Libera ~{size}",
   "@estimatedSavings": {
     "placeholders": {
@@ -257,7 +255,6 @@
   "reviewDone": "Revisão concluída!",
   "deleteNowOrContinue": "Apagar agora ou continuar?",
   "printsEmptyTitle": "Nenhum print encontrado",
-  "scanningMorePrints": "Procurando mais prints...",
   "groupPrintCount": "{count, plural, =0{Nenhum print} =1{1 print} other{{count} prints}}",
   "@groupPrintCount": {
     "placeholders": {
@@ -299,6 +296,9 @@
   "ageOlderThan6Months": "Mais de 6 meses",
   "blurryTitle": "Fotos borradas",
   "blurryEmptyTitle": "Nenhuma foto borrada encontrada",
+  "blurLevelHeavy": "Muito borrada",
+  "blurLevelMedium": "Borrada",
+  "blurLevelLight": "Levemente borrada",
   "blurryEmptySubtitle": "Suas fotos estão nítidas!",
   "blurryCount": "{count, plural, =0{Nenhuma foto borrada} =1{1{plus} foto borrada} other{{count}{plus} fotos borradas}}",
   "@blurryCount": {
