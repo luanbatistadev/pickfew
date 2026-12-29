@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'asset_store.dart';
 
 class DeviceStorage {
   final int totalBytes;
@@ -11,9 +14,42 @@ class DeviceStorage {
 
 enum ThermalLevel { nominal, fair, serious, critical }
 
+typedef LibraryChange = ({
+  bool full,
+  Uint8List? token,
+  List<String> changed,
+  List<String> deleted,
+});
+
+List<AssetRecord> unpackStamps(Map<Object?, Object?> packed) {
+  final ids = (packed['ids'] as List<Object?>? ?? const []).cast<String>();
+  final modified = packed['modified'] as Int64List;
+  final created = packed['created'] as Int64List;
+  final width = packed['width'] as Int64List;
+  final height = packed['height'] as Int64List;
+  final duration = packed['duration'] as Int64List;
+  final kinds = packed['kinds'] as Uint8List;
+  final flags = packed['flags'] as Uint8List;
+  return [
+    for (var i = 0; i < ids.length; i++)
+      AssetRecord(
+        id: ids[i],
+        modified: modified[i],
+        created: created[i],
+        kind: kinds[i],
+        isScreenshot: flags[i] & 1 != 0,
+        favorite: flags[i] & 2 != 0,
+        width: width[i],
+        height: height[i],
+        duration: duration[i],
+      ),
+  ];
+}
+
 class DeviceInfoChannel {
   static const _methods = MethodChannel('pickfew/device');
   static const _thermalEvents = EventChannel('pickfew/device/thermal');
+  static const _libraryEvents = EventChannel('pickfew/device/library');
   static const _thumbnailTimeout = Duration(seconds: 8);
   static const _sharpTimeout = Duration(seconds: 30);
   static var _nextSharpToken = 0;
@@ -68,10 +104,27 @@ class DeviceInfoChannel {
     );
   }
 
-  Future<List<String>> longVideos(int limit) async {
-    final result = await _invoke<List<Object?>>('longVideos', limit);
-    return [...?result?.whereType<String>()];
+  Future<List<AssetRecord>?> assetStamps([List<String>? ids]) async {
+    final result = await _invoke<Map<Object?, Object?>>('assetStamps', ids);
+    return result == null ? null : unpackStamps(result);
   }
+
+  Future<LibraryChange?> changesSince(Uint8List? token) async {
+    final result = await _invoke<Map<Object?, Object?>>('changesSince', token);
+    if (result == null) return null;
+    List<String> ids(String key) =>
+        (result[key] as List<Object?>? ?? const []).cast<String>();
+    return (
+      full: result['full'] == true,
+      token: result['token'] as Uint8List?,
+      changed: [...ids('inserted'), ...ids('updated')],
+      deleted: ids('deleted'),
+    );
+  }
+
+  Stream<void> libraryChanges() => _libraryEvents
+      .receiveBroadcastStream()
+      .handleError((Object e) => debugPrint('Library changes failed: $e'));
 
   Future<Uint8List?> thumbnail(
     String id,

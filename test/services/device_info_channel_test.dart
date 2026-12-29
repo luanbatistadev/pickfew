@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swipe/services/device_info_channel.dart';
@@ -84,19 +85,70 @@ void main() {
     expect(await deviceInfo.thermalLevel(), ThermalLevel.nominal);
   });
 
-  test('longVideos sends the limit and returns ids in order', () async {
+  test('assetStamps unpacks the parallel columns', () async {
     Object? sentArgs;
     mockMethods((call) {
       sentArgs = call.arguments;
-      return ['long', 'short'];
+      return {
+        'ids': ['a', 'b'],
+        'modified': Int64List.fromList([10, 20]),
+        'created': Int64List.fromList([1, 2]),
+        'width': Int64List.fromList([100, 200]),
+        'height': Int64List.fromList([50, 60]),
+        'duration': Int64List.fromList([0, 4500]),
+        'kinds': Uint8List.fromList([1, 2]),
+        'flags': Uint8List.fromList([1, 2]),
+      };
     });
 
-    expect(await deviceInfo.longVideos(300), ['long', 'short']);
-    expect(sentArgs, 300);
+    final stamps = (await deviceInfo.assetStamps(['a', 'b']))!;
+
+    expect(sentArgs, ['a', 'b']);
+    expect(stamps.map((s) => s.id), ['a', 'b']);
+    expect(stamps.first.isScreenshot, isTrue);
+    expect(stamps.first.favorite, isFalse);
+    expect(stamps.first.isImage, isTrue);
+    expect(stamps.last.favorite, isTrue);
+    expect(stamps.last.isVideo, isTrue);
+    expect(stamps.last.modified, 20);
+    expect(stamps.last.duration, 4500);
+    expect(stamps.last.width, 200);
+    expect(stamps.last.analyzed, isFalse);
   });
 
-  test('longVideos is empty without a native side', () async {
-    expect(await deviceInfo.longVideos(300), isEmpty);
+  test('assetStamps is null without a native side', () async {
+    expect(await deviceInfo.assetStamps(), isNull);
+  });
+
+  test('changesSince merges inserted and updated and keeps the token', () async {
+    Object? sentArgs;
+    mockMethods((call) {
+      sentArgs = call.arguments;
+      return {
+        'inserted': ['a'],
+        'updated': ['b'],
+        'deleted': ['c'],
+        'token': Uint8List.fromList([9]),
+      };
+    });
+
+    final change = (await deviceInfo.changesSince(Uint8List.fromList([7])))!;
+
+    expect(sentArgs, [7]);
+    expect(change.full, isFalse);
+    expect(change.changed, ['a', 'b']);
+    expect(change.deleted, ['c']);
+    expect(change.token, [9]);
+  });
+
+  test('changesSince reports a full diff', () async {
+    mockMethods((_) => {'full': true});
+
+    final change = (await deviceInfo.changesSince(null))!;
+
+    expect(change.full, isTrue);
+    expect(change.token, isNull);
+    expect(change.changed, isEmpty);
   });
 
   test('thumbnail sends id and size and returns the bytes', () async {

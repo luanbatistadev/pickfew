@@ -13,6 +13,7 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
   private let sharpLock = NSLock()
   private var sharpRequests: [String: PHImageRequestID] = [:]
   private var thermalObserver: NSObjectProtocol?
+  private let libraryChanges = LibraryChanges()
   private static let imageManager = PHCachingImageManager()
   private static let thumbnailTimeout: TimeInterval = 8
 
@@ -23,6 +24,8 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
     let events = FlutterEventChannel(name: "pickfew/device/thermal", binaryMessenger: messenger)
     events.setStreamHandler(self)
+    let library = FlutterEventChannel(name: "pickfew/device/library", binaryMessenger: messenger)
+    library.setStreamHandler(libraryChanges)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -37,9 +40,12 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     case "fileSizes":
       let ids = call.arguments as? [String] ?? []
       replyOffMain(result, on: sizesQueue) { Self.fileSizes(ids) }
-    case "longVideos":
-      let limit = call.arguments as? Int ?? 300
-      replyOffMain(result, on: sizesQueue) { Self.longVideos(limit: limit) }
+    case "assetStamps":
+      let ids = call.arguments as? [String]
+      replyOffMain(result, on: galleryQueue) { Self.assetStamps(ids) }
+    case "changesSince":
+      let token = call.arguments as? FlutterStandardTypedData
+      replyOffMain(result, on: galleryQueue) { Self.changesSince(token?.data) }
     case "galleryBytes":
       replyOffMain(result, on: galleryQueue) { Self.galleryBytes() }
     case "thumbnail":
@@ -253,15 +259,104 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
     }
   }
 
-  private static func longVideos(limit: Int) -> [String] {
-    let options = PHFetchOptions()
-    options.sortDescriptors = [NSSortDescriptor(key: "duration", ascending: false)]
-    options.fetchLimit = limit
-    var ids: [String] = []
-    PHAsset.fetchAssets(with: .video, options: options).enumerateObjects { asset, _, _ in
-      ids.append(asset.localIdentifier)
+  private static func assetStamps(_ ids: [String]?) -> [String: Any] {
+    let assets: PHFetchResult<PHAsset>
+    if let ids {
+      assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+    } else {
+      let options = PHFetchOptions()
+      options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+      assets = PHAsset.fetchAssets(with: options)
     }
-    return ids
+    let count = assets.count
+    var identifiers: [String] = []
+    identifiers.reserveCapacity(count)
+    var modified: [Int64] = []
+    var created: [Int64] = []
+    var width: [Int64] = []
+    var height: [Int64] = []
+    var duration: [Int64] = []
+    var kinds: [UInt8] = []
+    var flags: [UInt8] = []
+    modified.reserveCapacity(count)
+    created.reserveCapacity(count)
+    width.reserveCapacity(count)
+    height.reserveCapacity(count)
+    duration.reserveCapacity(count)
+    kinds.reserveCapacity(count)
+    flags.reserveCapacity(count)
+    assets.enumerateObjects { asset, _, _ in
+      identifiers.append(asset.localIdentifier)
+      modified.append(millis(asset.modificationDate ?? asset.creationDate))
+      created.append(millis(asset.creationDate))
+      width.append(Int64(asset.pixelWidth))
+      height.append(Int64(asset.pixelHeight))
+      duration.append(Int64(asset.duration * 1000))
+      kinds.append(UInt8(clamping: asset.mediaType.rawValue))
+      var flag: UInt8 = 0
+      if asset.mediaSubtypes.contains(.photoScreenshot) { flag |= 1 }
+      if asset.isFavorite { flag |= 2 }
+      flags.append(flag)
+    }
+    return [
+      "ids": identifiers,
+      "modified": packed(modified),
+      "created": packed(created),
+      "width": packed(width),
+      "height": packed(height),
+      "duration": packed(duration),
+      "kinds": FlutterStandardTypedData(bytes: Data(kinds)),
+      "flags": FlutterStandardTypedData(bytes: Data(flags)),
+    ]
+  }
+
+  private static func millis(_ date: Date?) -> Int64 {
+    Int64((date?.timeIntervalSince1970 ?? 0) * 1000)
+  }
+
+  private static func packed(_ values: [Int64]) -> FlutterStandardTypedData {
+    values.withUnsafeBufferPointer { FlutterStandardTypedData(int64: Data(buffer: $0)) }
+  }
+
+  private static func changesSince(_ data: Data?) -> [String: Any] {
+    guard #available(iOS 16, *) else { return ["full": true] }
+    let library = PHPhotoLibrary.shared()
+    let current = archived(library.currentChangeToken)
+    guard let data,
+          let token = try? NSKeyedUnarchiver.unarchivedObject(ofClass: PHPersistentChangeToken.self, from: data)
+    else {
+      return ["full": true, "token": current]
+    }
+    do {
+      let changes = try library.fetchPersistentChanges(since: token)
+      var inserted = Set<String>()
+      var updated = Set<String>()
+      var deleted = Set<String>()
+      var latest = token
+      for change in changes {
+        let details = try change.changeDetails(for: .asset)
+        inserted.formUnion(details.insertedLocalIdentifiers)
+        updated.formUnion(details.updatedLocalIdentifiers)
+        deleted.formUnion(details.deletedLocalIdentifiers)
+        latest = change.changeToken
+      }
+      return [
+        "inserted": Array(inserted),
+        "updated": Array(updated),
+        "deleted": Array(deleted),
+        "token": archived(latest),
+      ]
+    } catch {
+      return ["full": true, "token": current]
+    }
+  }
+
+  @available(iOS 16, *)
+  private static func archived(_ token: PHPersistentChangeToken) -> Any {
+    guard let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true) else {
+      return NSNull()
+    }
+    return FlutterStandardTypedData(bytes: data)
   }
 
   private static func fileSizes(_ ids: [String]) -> [String: [String: Int64]] {
@@ -345,6 +440,33 @@ final class DeviceChannel: NSObject, FlutterStreamHandler {
       return false
     }
     return !available.boolValue
+  }
+}
+
+final class LibraryChanges: NSObject, FlutterStreamHandler, PHPhotoLibraryChangeObserver {
+  private var sink: FlutterEventSink?
+  private var assets: PHFetchResult<PHAsset>?
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    sink = events
+    assets = PHAsset.fetchAssets(with: nil)
+    PHPhotoLibrary.shared().register(self)
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    PHPhotoLibrary.shared().unregisterChangeObserver(self)
+    sink = nil
+    assets = nil
+    return nil
+  }
+
+  func photoLibraryDidChange(_ changeInstance: PHChange) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let assets = self.assets else { return }
+      self.assets = changeInstance.changeDetails(for: assets)?.fetchResultAfterChanges ?? assets
+      self.sink?("changed")
+    }
   }
 }
 
