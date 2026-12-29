@@ -1,827 +1,727 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/services/blur_detection_service.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:swipe/services/asset_store.dart';
 import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/category_summary.dart';
-import 'package:swipe/services/category_summary_cache.dart';
 import 'package:swipe/services/device_info_channel.dart';
-import 'package:swipe/services/duplicate_detector_service.dart';
 import 'package:swipe/services/kept_media_service.dart';
-import 'package:swipe/services/screenshot_detector_service.dart';
 
 const mb = 1024 * 1024;
 
-AssetEntity photo(String id, {bool favorite = false}) => AssetEntity(
+AssetRecord image(
+  String id, {
+  int modified = 1,
+  int created = 0,
+  bool screenshot = false,
+  bool favorite = false,
+  int width = 10,
+}) => AssetRecord(
   id: id,
-  typeInt: 1,
-  width: 10,
-  height: 10,
-  isFavorite: favorite,
+  modified: modified,
+  created: created,
+  isScreenshot: screenshot,
+  favorite: favorite,
+  width: width,
+  height: width,
 );
 
-AssetEntity video(String id, {bool favorite = false}) => AssetEntity(
-  id: id,
-  typeInt: 2,
-  width: 10,
-  height: 10,
-  isFavorite: favorite,
-);
-
-MediaItem item(AssetEntity asset) => MediaItem.fromAsset(asset);
+AssetRecord video(String id, {int modified = 1, bool favorite = false}) =>
+    AssetRecord(
+      id: id,
+      modified: modified,
+      kind: kindVideo,
+      favorite: favorite,
+      width: 10,
+      height: 10,
+    );
 
 class FakeDevice extends DeviceInfoChannel {
+  List<AssetRecord> library;
   final Map<String, int> sizes;
   final Map<String, int> cloud;
+  LibraryChange? change;
+  Completer<void>? changeGate;
   final thermal = StreamController<ThermalLevel>.broadcast();
+  final libraryEvents = StreamController<void>.broadcast();
   final List<List<String>> sizeCalls = [];
+  final List<List<String>?> stampCalls = [];
+  final List<Uint8List?> tokensSent = [];
 
-  FakeDevice([this.sizes = const {}, this.cloud = const {}]);
+  FakeDevice(
+    this.library, {
+    this.sizes = const {},
+    this.cloud = const {},
+    this.change,
+  });
+
+  @override
+  Future<LibraryChange?> changesSince(Uint8List? token) async {
+    tokensSent.add(token);
+    await changeGate?.future;
+    return change ??
+        (
+          full: true,
+          token: Uint8List.fromList([1]),
+          changed: <String>[],
+          deleted: <String>[],
+        );
+  }
+
+  @override
+  Future<List<AssetRecord>?> assetStamps([List<String>? ids]) async {
+    stampCalls.add(ids);
+    if (ids == null) return library;
+    return [
+      for (final r in library)
+        if (ids.contains(r.id)) r,
+    ];
+  }
 
   @override
   Future<({Map<String, int> local, Map<String, int> cloud})> fileSizes(
     List<String> assetIds,
-  ) async => (
-    local: await localFileSizes(assetIds),
-    cloud: {
-      for (final id in assetIds)
-        if (cloud.containsKey(id)) id: cloud[id]!,
-    },
-  );
-
-  @override
-  Future<Map<String, int>> localFileSizes(List<String> assetIds) async {
+  ) async {
     sizeCalls.add(assetIds);
-    return {
-      for (final id in assetIds)
-        if (sizes.containsKey(id)) id: sizes[id]!,
-    };
+    return (
+      local: {
+        for (final id in assetIds)
+          if (sizes.containsKey(id)) id: sizes[id]!,
+      },
+      cloud: {
+        for (final id in assetIds)
+          if (cloud.containsKey(id)) id: cloud[id]!,
+      },
+    );
   }
 
   @override
   Stream<ThermalLevel> thermalChanges() => thermal.stream;
+
+  @override
+  Stream<void> libraryChanges() => libraryEvents.stream;
 }
 
-class Calls {
-  final List<String> names = [];
-}
+class FakeAnalyzer {
+  final Map<String, int> hashes;
+  final Map<String, double> blur;
+  final Duration delay;
+  final List<String> analyzed = [];
 
-Stream<ScreenshotScanProgress> screenshotStream(
-  List<AssetEntity> assets,
-  Calls calls,
-) async* {
-  calls.names.add('screenshots');
-  yield ScreenshotScanProgress(
-    current: assets.length,
-    total: assets.length,
-    groups: {
-      ScreenshotAge.lastWeek: ScreenshotGroup(
-        age: ScreenshotAge.lastWeek,
-        items: assets.map(item).toList(),
-      ),
-    },
-    isComplete: true,
-  );
-}
+  FakeAnalyzer({
+    this.hashes = const {},
+    this.blur = const {},
+    this.delay = Duration.zero,
+  });
 
-Stream<DuplicateScanProgress> duplicateStream(
-  List<DuplicateGroup> groups,
-  Calls calls,
-) async* {
-  calls.names.add('duplicates');
-  for (final group in groups) {
-    yield DuplicateScanProgress(current: 0, total: 0, newGroup: group);
+  Future<Map<String, ImageAnalysis>> call(List<AssetRecord> images) async {
+    if (delay > Duration.zero) await Future.delayed(delay);
+    analyzed.addAll(images.map((r) => r.id));
+    return {
+      for (final r in images)
+        r.id: (hash: r.hash == null ? hashes[r.id] : null, blur: blur[r.id]),
+    };
   }
-  yield const DuplicateScanProgress(current: 0, total: 0, isComplete: true);
 }
 
-Stream<BlurryScanProgress> blurryStream(
-  List<AssetEntity> assets,
-  Calls calls,
-) async* {
-  calls.names.add('blurry');
-  yield BlurryScanProgress(
-    current: assets.length,
-    total: assets.length,
-    blurryPhotos: [
-      for (final asset in assets) BlurryPhoto(item: item(asset), blurScore: 1),
-    ],
-    isComplete: true,
+class FakeVerifier {
+  final List<List<String>> calls = [];
+
+  Future<List<List<String>>> call(List<List<String>> candidates) async {
+    calls.addAll(candidates);
+    return candidates;
+  }
+}
+
+const sharedHash = 0x0F0F0F0F0F0F0F0F;
+const otherHash = 0x00FF00FF00FF00FF;
+
+Future<AssetStore> openStore([Database? database]) async {
+  final store = AssetStore();
+  await store.openWith(
+    database ??
+        await databaseFactory.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
   );
-}
-
-Stream<List<AssetEntity>> videoStream(
-  List<AssetEntity> assets,
-  Calls calls,
-) async* {
-  calls.names.add('videos');
-  yield assets;
+  return store;
 }
 
 CategoryScanner scannerWith({
   required FakeDevice device,
-  required CategorySummaryCache cache,
-  Calls? calls,
-  List<AssetEntity> screenshots = const [],
-  List<DuplicateGroup> duplicates = const [],
-  List<AssetEntity> blurry = const [],
-  Stream<List<AssetEntity>> Function()? videos,
-  Stream<ScreenshotScanProgress> Function()? screenshotSource,
-  Stream<DuplicateScanProgress> Function()? duplicateSource,
+  required AssetStore store,
+  FakeAnalyzer? analyzer,
+  FakeVerifier? verifier,
   bool permission = true,
-}) {
-  final log = calls ?? Calls();
-  return CategoryScanner(
-    device: device,
-    cache: cache,
-    requestPermission: () async => permission,
-    screenshots: screenshotSource ?? () => screenshotStream(screenshots, log),
-    duplicates: duplicateSource ?? () => duplicateStream(duplicates, log),
-    blurry: () => blurryStream(blurry, log),
-    videoBatches: videos ?? () => videoStream(const [], log),
-  );
-}
+}) => CategoryScanner(
+  device: device,
+  store: store,
+  requestPermission: () async => permission,
+  analyze: (analyzer ?? FakeAnalyzer()).call,
+  verify: (verifier ?? FakeVerifier()).call,
+  fallbackStamps: () async => throw StateError('no fallback in tests'),
+);
 
-Future<CategorySummaryCache> memoryCache() async => CategorySummaryCache();
+Future<void> until(bool Function() condition) async {
+  for (var i = 0; i < 1000 && !condition(); i++) {
+    await Future.delayed(const Duration(milliseconds: 5));
+  }
+  expect(condition(), isTrue);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   setUp(KeptMediaService.resetInstance);
 
-  test('publishes cached summaries before scanning', () async {
-    final cache = await memoryCache();
-    final cached = CategorySummary(
-      id: CategoryId.screenshots,
-      count: 5,
-      bytes: 500,
-      updatedAt: DateTime(2026),
-    );
-    await cache.save(cached);
-    final calls = Calls();
-    final scanner = scannerWith(
-      device: FakeDevice(),
-      cache: cache,
-      calls: calls,
-    );
-
-    final run = scanner.start();
-
-    expect(scanner.summaries.value[CategoryId.screenshots], cached);
-    expect(calls.names, isEmpty);
-    await run;
-    scanner.dispose();
-  });
-
-  test('pause stops between batches and resume continues without repeating '
-      'work', () async {
-    var produced = 0;
-    Stream<ScreenshotScanProgress> batches() async* {
-      final items = <MediaItem>[];
-      for (var i = 0; i < 6; i++) {
-        produced++;
-        items.add(item(photo('s$i')));
-        yield ScreenshotScanProgress(
-          current: i + 1,
-          total: 6,
-          groups: {
-            ScreenshotAge.lastWeek: ScreenshotGroup(
-              age: ScreenshotAge.lastWeek,
-              items: List.of(items),
-            ),
-          },
-        );
-      }
-    }
-
-    final device = FakeDevice({for (var i = 0; i < 6; i++) 's$i': 10});
-    final scanner = scannerWith(
-      device: device,
-      cache: await memoryCache(),
-      screenshotSource: batches,
-    );
-
-    final run = scanner.start();
-    while (produced < 1) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    scanner.pause();
-    await Future.delayed(const Duration(milliseconds: 100));
-    final whilePaused = produced;
-    await Future.delayed(const Duration(milliseconds: 200));
-
-    expect(produced, whilePaused);
-    expect(produced, lessThan(6));
-    expect(scanner.isScanning.value, isTrue);
-
-    scanner.resume();
-    await run;
-
-    expect(produced, 6);
-    final summary = scanner.summaries.value[CategoryId.screenshots]!;
-    expect(summary.count, 6);
-    expect(summary.bytes, 60);
-    expect(
-      device.sizeCalls.expand((ids) => ids).where((id) => id.startsWith('s')),
-      hasLength(6),
-    );
-    expect(scanner.isScanning.value, isFalse);
-    scanner.dispose();
-  });
-
-  test('app lifecycle pauses and resumes the scan', () async {
-    var produced = 0;
-    Stream<ScreenshotScanProgress> batches() async* {
-      for (var i = 0; i < 20; i++) {
-        produced++;
-        yield ScreenshotScanProgress(current: i, total: 20, groups: const {});
-      }
-    }
-
-    final scanner = scannerWith(
-      device: FakeDevice(),
-      cache: await memoryCache(),
-      screenshotSource: batches,
-    );
-
-    final run = scanner.start();
-    while (produced < 1) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    scanner.didChangeAppLifecycleState(AppLifecycleState.inactive);
-    scanner.didChangeAppLifecycleState(AppLifecycleState.paused);
-    await Future.delayed(const Duration(milliseconds: 100));
-    final whilePaused = produced;
-    await Future.delayed(const Duration(milliseconds: 150));
-    expect(produced, whilePaused);
-    expect(produced, lessThan(20));
-
-    scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await run;
-    expect(produced, 20);
-    scanner.dispose();
-  });
-
-  test('serious thermal stops the scan and keeps partial results', () async {
-    final calls = Calls();
-    final videoGate = Completer<void>();
-    final device = FakeDevice({'s1': 7, 'v1': 200 * mb});
-    Stream<List<AssetEntity>> videos() async* {
-      calls.names.add('videos');
-      yield [video('v1')];
-      await videoGate.future;
-      yield [video('v2')];
-    }
-
-    final scanner = scannerWith(
-      device: device,
-      cache: await memoryCache(),
-      calls: calls,
-      screenshots: [photo('s1')],
-      videos: videos,
-    );
-
-    final run = scanner.start();
-    while (scanner.summaries.value[CategoryId.largeVideos] == null) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    device.thermal.add(ThermalLevel.serious);
-    await run;
-    videoGate.complete();
-
-    expect(scanner.isScanning.value, isFalse);
-    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 7);
-    expect(scanner.summaries.value[CategoryId.largeVideos]!.count, 1);
-    expect(calls.names, ['screenshots', 'videos']);
-    scanner.dispose();
-  });
-
-  test('large videos only counts videos of 100 MB or more', () async {
-    final device = FakeDevice({
-      'small': 99 * mb,
-      'edge': 100 * mb,
-      'big': 300 * mb,
-    });
-    final calls = Calls();
-    final scanner = scannerWith(
-      device: device,
-      cache: await memoryCache(),
-      videos: () => videoStream([
-        video('small'),
-        video('edge'),
+  test('first scan analyzes the library, fills every category and saves the '
+      'token', () async {
+    final store = await openStore();
+    final device = FakeDevice(
+      [
+        image('shot', screenshot: true, created: 5),
+        image('blurry'),
+        image('dupKeeper', width: 20),
+        image('dupCopy'),
         video('big'),
-        video('cloud'),
-      ], calls),
-    );
-
-    await scanner.start();
-
-    final summary = scanner.summaries.value[CategoryId.largeVideos]!;
-    expect(summary.count, 2);
-    expect(summary.bytes, 400 * mb);
-    expect(summary.coverAssetId, 'big');
-    final list = await scanner.largeVideos().last;
-    expect(list.map((v) => v.item.asset.id), ['big', 'edge']);
-    expect(list.map((v) => v.bytes), [300 * mb, 100 * mb]);
-    scanner.dispose();
-  });
-
-  test('large videos come from the finished scan even while held', () async {
-    final calls = Calls();
-    final scanner = scannerWith(
-      device: FakeDevice({'big': 300 * mb}),
-      cache: await memoryCache(),
-      calls: calls,
-      videos: () => videoStream([video('big')], calls),
-    );
-    await scanner.start();
-    scanner.hold();
-
-    final list = await scanner.largeVideos().first;
-
-    expect(list.map((v) => v.item.asset.id), ['big']);
-    expect(calls.names.where((name) => name == 'videos'), hasLength(1));
-    scanner.dispose();
-  });
-
-  test('deleted large videos leave the in-memory result', () async {
-    final scanner = scannerWith(
-      device: FakeDevice({'a': 200 * mb, 'b': 300 * mb}),
-      cache: await memoryCache(),
-      videos: () => videoStream([video('a'), video('b')], Calls()),
-    );
-    await scanner.start();
-
-    scanner.forgetLargeVideos({'b'});
-
-    final list = await scanner.largeVideos().first;
-    expect(list.map((v) => v.item.asset.id), ['a']);
-    scanner.dispose();
-  });
-
-  test('without a scan result large videos arrive batch by batch', () async {
-    final batches = StreamController<List<AssetEntity>>();
-    final scanner = scannerWith(
-      device: FakeDevice({'a': 200 * mb, 'b': 300 * mb}),
-      cache: await memoryCache(),
-      videos: () => batches.stream,
-    );
-    final received = <List<String>>[];
-    final done = scanner.largeVideos().listen(
-      (list) => received.add([for (final v in list) v.item.asset.id]),
-    );
-
-    batches.add([video('a')]);
-    await pumpEventQueue();
-    expect(received, [
-      ['a'],
-    ]);
-    batches.add([video('b')]);
-    unawaited(batches.close());
-    await done.asFuture<void>();
-    expect(received.last, ['b', 'a']);
-    scanner.dispose();
-  });
-
-  test('duplicates bytes counts only suggested deletions', () async {
-    final device = FakeDevice({'keep': 10, 'copy': 20, 'fav': 30});
-    final cache = await memoryCache();
-    final scanner = scannerWith(
-      device: device,
-      cache: cache,
-      duplicates: [
-        DuplicateGroup(
-          items: [
-            item(photo('keep')),
-            item(photo('copy')),
-            item(photo('fav', favorite: true)),
-          ],
-        ),
+        video('small'),
       ],
+      sizes: {
+        'shot': 3,
+        'blurry': 4,
+        'dupKeeper': 50,
+        'dupCopy': 40,
+        'big': 150 * mb,
+        'small': 99 * mb,
+      },
+      cloud: {'big': 10},
     );
-
-    await scanner.start();
-
-    final summary = scanner.summaries.value[CategoryId.duplicates]!;
-    expect(summary.count, 1);
-    expect(summary.bytes, 20);
-    expect(summary.coverAssetId, 'copy');
-    expect(cache.all()[CategoryId.duplicates], summary);
-    scanner.dispose();
-  });
-
-  test('favorites are never counted in any category', () async {
-    final calls = Calls();
-    final device = FakeDevice({
-      's': 1,
-      'sFav': 2,
-      'b': 3,
-      'bFav': 4,
-      'v': 200 * mb,
-      'vFav': 300 * mb,
-    });
+    final analyzer = FakeAnalyzer(
+      hashes: {
+        'dupKeeper': sharedHash,
+        'dupCopy': sharedHash,
+        'shot': otherHash,
+      },
+      blur: {'blurry': 20, 'shot': 500, 'dupKeeper': 500, 'dupCopy': 500},
+    );
     final scanner = scannerWith(
       device: device,
-      cache: await memoryCache(),
-      calls: calls,
-      screenshots: [photo('sFav', favorite: true), photo('s')],
-      blurry: [photo('bFav', favorite: true), photo('b')],
-      videos: () =>
-          videoStream([video('vFav', favorite: true), video('v')], calls),
+      store: store,
+      analyzer: analyzer,
     );
 
     await scanner.start();
 
-    final summaries = scanner.summaries.value;
-    expect(summaries[CategoryId.screenshots]!.count, 1);
-    expect(summaries[CategoryId.screenshots]!.bytes, 1);
-    expect(summaries[CategoryId.blurry]!.count, 1);
-    expect(summaries[CategoryId.blurry]!.bytes, 3);
-    expect(summaries[CategoryId.largeVideos]!.count, 1);
-    expect(summaries[CategoryId.largeVideos]!.bytes, 200 * mb);
-    expect(summaries[CategoryId.largeVideos]!.coverAssetId, 'v');
-    final list = await scanner.largeVideos().last;
-    expect(list.map((v) => v.item.asset.id), ['v']);
-    scanner.dispose();
-  });
-
-  test('a source that ends with an error publishes partial results but does '
-      'not overwrite the cache', () async {
-    final cache = await memoryCache();
-    Stream<ScreenshotScanProgress> failing() async* {
-      yield ScreenshotScanProgress(
-        current: 1,
-        total: 2,
-        groups: {
-          ScreenshotAge.lastWeek: ScreenshotGroup(
-            age: ScreenshotAge.lastWeek,
-            items: [item(photo('s1'))],
-          ),
-        },
-      );
-      yield const ScreenshotScanProgress(
-        current: 0,
-        total: 0,
-        groups: {},
-        isComplete: true,
-        error: 'boom',
-      );
-    }
-
-    final scanner = scannerWith(
-      device: FakeDevice({'s1': 5}),
-      cache: cache,
-      screenshotSource: failing,
+    final s = scanner.summaries.value;
+    expect(s[CategoryId.screenshots]!.count, 1);
+    expect(s[CategoryId.screenshots]!.bytes, 3);
+    expect(s[CategoryId.blurry]!.count, 1);
+    expect(s[CategoryId.blurry]!.coverAssetId, 'blurry');
+    expect(s[CategoryId.duplicates]!.count, 1);
+    expect(s[CategoryId.duplicates]!.bytes, 40);
+    expect(s[CategoryId.duplicates]!.coverAssetId, 'dupCopy');
+    expect(s[CategoryId.largeVideos]!.count, 1);
+    expect(s[CategoryId.largeVideos]!.cloudBytes, 10);
+    expect(scanner.freeableKnown.value, isTrue);
+    expect(scanner.freeableBytes.value, 3 + 4 + 40 + 150 * mb);
+    expect(store.token, [1]);
+    expect(store.complete, isTrue);
+    expect(store.records.values.every((r) => r.analyzed), isTrue);
+    expect(
+      analyzer.analyzed,
+      unorderedEquals(['shot', 'blurry', 'dupKeeper', 'dupCopy']),
     );
-
-    await scanner.start();
-
-    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 5);
-    expect(cache.all()[CategoryId.screenshots], isNull);
-    expect(cache.all()[CategoryId.largeVideos], isNotNull);
+    expect(scanner.scanProgress.value, isNull);
+    expect(scanner.isScanning.value, isFalse);
     scanner.dispose();
   });
 
   test(
-    'dispose while the owned cache opens does not touch notifiers',
+    'cached results show before any queue work and without PhotoKit',
     () async {
-      final calls = Calls();
-      final scanner = CategoryScanner(
-        device: FakeDevice(),
-        requestPermission: () async => true,
-        screenshots: () => screenshotStream(const [], calls),
-        duplicates: () => duplicateStream(const [], calls),
-        blurry: () => blurryStream(const [], calls),
-        videoBatches: () => videoStream(const [], calls),
+      final store = await openStore();
+      await store.write(
+        [
+          image(
+            'shot',
+            screenshot: true,
+          ).withAnalysis(bytes: 3, analyzed: true),
+          image(
+            'a',
+            width: 20,
+          ).withAnalysis(hash: sharedHash, blur: 500, bytes: 5, analyzed: true),
+          image(
+            'b',
+          ).withAnalysis(hash: sharedHash, blur: 500, bytes: 6, analyzed: true),
+          image(
+            'fuzzy',
+          ).withAnalysis(hash: otherHash, blur: 10, bytes: 7, analyzed: true),
+          video('big').withAnalysis(bytes: 200 * mb, cloud: 0, analyzed: true),
+        ],
+        newToken: Uint8List.fromList([4]),
+        markComplete: true,
+      );
+      store.verified[candidateKey(['a', 'b'])] = [
+        ['a', 'b'],
+      ];
+      final device = FakeDevice(const [])
+        ..change = (
+          full: false,
+          token: Uint8List.fromList([4]),
+          changed: [],
+          deleted: [],
+        )
+        ..changeGate = Completer<void>();
+      final analyzer = FakeAnalyzer();
+      final verifier = FakeVerifier();
+      final scanner = scannerWith(
+        device: device,
+        store: store,
+        analyzer: analyzer,
+        verifier: verifier,
       );
 
       final run = scanner.start();
-      scanner.dispose();
-      await run;
+      await until(() => device.tokensSent.isNotEmpty);
 
-      expect(calls.names, isEmpty);
+      final s = scanner.summaries.value;
+      expect(s[CategoryId.screenshots]!.count, 1);
+      expect(s[CategoryId.duplicates]!.count, 1);
+      expect(s[CategoryId.duplicates]!.bytes, 6);
+      expect(s[CategoryId.blurry]!.count, 1);
+      expect(s[CategoryId.largeVideos]!.bytes, 200 * mb);
+      expect(scanner.freeableKnown.value, isTrue);
+      expect(scanner.freeableBytes.value, 3 + 6 + 7 + 200 * mb);
+      expect(device.tokensSent.single, [4]);
+
+      device.changeGate!.complete();
+      await run;
+      expect(analyzer.analyzed, isEmpty);
+      expect(device.sizeCalls, isEmpty);
+      expect(device.stampCalls, isEmpty);
+      expect(verifier.calls, isEmpty);
+      scanner.dispose();
     },
   );
 
-  test('denied permission flags it and scans nothing', () async {
-    final calls = Calls();
+  test('an incremental change analyzes only new ids, removes deleted ones and '
+      're-verifies only groups touching them', () async {
+    final store = await openStore();
+    await store.write(
+      [
+        image(
+          'a',
+          width: 20,
+        ).withAnalysis(hash: sharedHash, blur: 500, bytes: 5, analyzed: true),
+        image(
+          'b',
+        ).withAnalysis(hash: sharedHash, blur: 500, bytes: 6, analyzed: true),
+        image(
+          'x',
+          width: 20,
+        ).withAnalysis(hash: otherHash, blur: 500, bytes: 1, analyzed: true),
+        image(
+          'y',
+        ).withAnalysis(hash: otherHash, blur: 500, bytes: 2, analyzed: true),
+        image('old').withAnalysis(blur: 10, bytes: 9, analyzed: true),
+      ],
+      newToken: Uint8List.fromList([1]),
+      markComplete: true,
+    );
+    store.verified[candidateKey(['a', 'b'])] = [
+      ['a', 'b'],
+    ];
+    store.verified[candidateKey(['x', 'y'])] = [
+      ['x', 'y'],
+    ];
+    final device = FakeDevice(
+      [image('new')],
+      sizes: {'new': 8},
+      change: (
+        full: false,
+        token: Uint8List.fromList([2]),
+        changed: ['new'],
+        deleted: ['old'],
+      ),
+    );
+    final analyzer = FakeAnalyzer(
+      hashes: {'new': sharedHash},
+      blur: {'new': 500},
+    );
+    final verifier = FakeVerifier();
     final scanner = scannerWith(
-      device: FakeDevice(),
-      cache: await memoryCache(),
-      calls: calls,
+      device: device,
+      store: store,
+      analyzer: analyzer,
+      verifier: verifier,
+    );
+
+    await scanner.start();
+
+    expect(device.stampCalls, [
+      ['new'],
+    ]);
+    expect(device.sizeCalls, [
+      ['new'],
+    ]);
+    expect(analyzer.analyzed, ['new']);
+    expect(store.records.containsKey('old'), isFalse);
+    expect(verifier.calls.single, unorderedEquals(['a', 'b', 'new']));
+    expect(scanner.summaries.value[CategoryId.blurry]!.count, 0);
+    expect(scanner.summaries.value[CategoryId.duplicates]!.count, 3);
+    expect(store.token, [2]);
+    scanner.dispose();
+  });
+
+  test('an expired token falls back to a full diff', () async {
+    final store = await openStore();
+    await store.write(
+      [
+        image('stay').withAnalysis(bytes: 1, blur: 500, analyzed: true),
+        image('gone').withAnalysis(bytes: 1, blur: 500, analyzed: true),
+      ],
+      newToken: Uint8List.fromList([1]),
+      markComplete: true,
+    );
+    final device = FakeDevice(
+      [image('stay'), image('added')],
+      change: (
+        full: true,
+        token: Uint8List.fromList([7]),
+        changed: [],
+        deleted: [],
+      ),
+    );
+    final analyzer = FakeAnalyzer();
+    final scanner = scannerWith(
+      device: device,
+      store: store,
+      analyzer: analyzer,
+    );
+
+    await scanner.start();
+
+    expect(device.stampCalls, [null]);
+    expect(store.records.keys, unorderedEquals(['stay', 'added']));
+    expect(analyzer.analyzed, ['added']);
+    expect(store.token, [7]);
+    scanner.dispose();
+  });
+
+  test('an interrupted first scan resumes where it stopped', () async {
+    final database = await databaseFactory.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    final library = [for (var i = 0; i < 60; i++) image('p$i')];
+    final first = scannerWith(
+      device: FakeDevice(library),
+      store: await openStore(database),
+      analyzer: FakeAnalyzer(delay: const Duration(milliseconds: 20)),
+    );
+
+    final run = first.start();
+    await until(() => (first.scanProgress.value?.done ?? 0) > 60);
+    first.dispose();
+    await run;
+
+    final resumedStore = await openStore(database);
+    final done = resumedStore.records.values.where((r) => r.analyzed).length;
+    expect(done, greaterThan(0));
+    expect(done, lessThan(60));
+    expect(resumedStore.token, [1]);
+
+    final device = FakeDevice(library)
+      ..change = (
+        full: false,
+        token: Uint8List.fromList([1]),
+        changed: [],
+        deleted: [],
+      );
+    final analyzer = FakeAnalyzer();
+    final second = scannerWith(
+      device: device,
+      store: resumedStore,
+      analyzer: analyzer,
+    );
+    await second.start();
+
+    expect(analyzer.analyzed, hasLength(60 - done));
+    expect(device.sizeCalls, isEmpty);
+    expect(resumedStore.records.values.every((r) => r.analyzed), isTrue);
+    second.dispose();
+  });
+
+  test('progress counts the queue and clears when it is empty', () async {
+    final store = await openStore();
+    final scanner = scannerWith(
+      device: FakeDevice([image('a'), image('b'), video('v')]),
+      store: store,
+    );
+    final seen = <ScanProgress?>[];
+    scanner.scanProgress.addListener(
+      () => seen.add(scanner.scanProgress.value),
+    );
+
+    await scanner.start();
+
+    expect(seen.first, (done: 0, total: 0, paused: false));
+    expect(seen, contains((done: 0, total: 5, paused: false)));
+    expect(seen, contains((done: 3, total: 5, paused: false)));
+    expect(seen, contains((done: 5, total: 5, paused: false)));
+    expect(seen.last, isNull);
+    scanner.dispose();
+  });
+
+  test(
+    'a first scan does not show a category as clean before it is checked',
+    () async {
+      final store = await openStore();
+      final scanner = scannerWith(
+        device: FakeDevice([image('a'), image('b')]),
+        store: store,
+        analyzer: FakeAnalyzer(delay: const Duration(milliseconds: 50)),
+      );
+      final run = scanner.start();
+
+      await until(
+        () => scanner.summaries.value.containsKey(CategoryId.screenshots),
+      );
+      expect(scanner.summaries.value.containsKey(CategoryId.blurry), isFalse);
+      expect(
+        scanner.summaries.value.containsKey(CategoryId.duplicates),
+        isFalse,
+      );
+      expect(scanner.freeableKnown.value, isFalse);
+
+      await run;
+      expect(scanner.summaries.value.keys, unorderedEquals(CategoryId.values));
+      scanner.dispose();
+    },
+  );
+
+  test('app lifecycle pauses between chunks and resume continues', () async {
+    final analyzer = FakeAnalyzer(delay: const Duration(milliseconds: 10));
+    final scanner = scannerWith(
+      device: FakeDevice([for (var i = 0; i < 100; i++) image('p$i')]),
+      store: await openStore(),
+      analyzer: analyzer,
+    );
+
+    final run = scanner.start();
+    await until(() => analyzer.analyzed.isNotEmpty);
+    scanner.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    scanner.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await Future.delayed(const Duration(milliseconds: 60));
+    final whilePaused = analyzer.analyzed.length;
+    await Future.delayed(const Duration(milliseconds: 100));
+    expect(analyzer.analyzed.length, whilePaused);
+    expect(whilePaused, lessThan(100));
+    expect(scanner.isScanning.value, isTrue);
+
+    scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await run;
+    expect(analyzer.analyzed, hasLength(100));
+    scanner.dispose();
+  });
+
+  test('hold stops the queue, lifecycle resume keeps it held and release '
+      'continues', () async {
+    final analyzer = FakeAnalyzer(delay: const Duration(milliseconds: 10));
+    final scanner = scannerWith(
+      device: FakeDevice([for (var i = 0; i < 100; i++) image('p$i')]),
+      store: await openStore(),
+      analyzer: analyzer,
+    );
+
+    final run = scanner.start();
+    await until(() => analyzer.analyzed.isNotEmpty);
+    scanner.hold();
+    scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await Future.delayed(const Duration(milliseconds: 60));
+    final whileHeld = analyzer.analyzed.length;
+    await Future.delayed(const Duration(milliseconds: 100));
+    expect(analyzer.analyzed.length, whileHeld);
+
+    scanner.release();
+    await run;
+    expect(analyzer.analyzed, hasLength(100));
+    scanner.dispose();
+  });
+
+  test('serious thermal stops with a paused progress and nominal restarts '
+      'once', () async {
+    final store = await openStore();
+    final device = FakeDevice([for (var i = 0; i < 100; i++) image('p$i')]);
+    final analyzer = FakeAnalyzer(delay: const Duration(milliseconds: 10));
+    final scanner = scannerWith(
+      device: device,
+      store: store,
+      analyzer: analyzer,
+    );
+
+    final run = scanner.start();
+    await until(() => analyzer.analyzed.isNotEmpty);
+    device.thermal.add(ThermalLevel.serious);
+    await run;
+
+    expect(scanner.isScanning.value, isFalse);
+    expect(scanner.scanProgress.value!.paused, isTrue);
+    expect(analyzer.analyzed.length, lessThan(100));
+
+    device.thermal.add(ThermalLevel.nominal);
+    device.thermal.add(ThermalLevel.fair);
+    await until(() => !scanner.isScanning.value && store.complete);
+    expect(analyzer.analyzed.toSet(), hasLength(100));
+    expect(scanner.scanProgress.value, isNull);
+    scanner.dispose();
+  });
+
+  test('favorites and kept items are left out at read time', () async {
+    final store = await openStore();
+    await store.write([
+      image(
+        'fav',
+        screenshot: true,
+        favorite: true,
+      ).withAnalysis(bytes: 1, blur: 1, analyzed: true),
+      image(
+        'kept',
+        screenshot: true,
+      ).withAnalysis(bytes: 1, blur: 1, analyzed: true),
+      image(
+        'shot',
+        screenshot: true,
+      ).withAnalysis(bytes: 1, blur: 500, analyzed: true),
+      video(
+        'favVideo',
+        favorite: true,
+      ).withAnalysis(bytes: 500 * mb, analyzed: true),
+      image(
+        'favDup',
+        favorite: true,
+      ).withAnalysis(hash: sharedHash, blur: 500, bytes: 1, analyzed: true),
+      image(
+        'dup',
+        width: 90,
+      ).withAnalysis(hash: sharedHash, blur: 500, bytes: 2, analyzed: true),
+    ], markComplete: true);
+    store.verified[candidateKey(['favDup', 'dup'])] = [
+      ['favDup', 'dup'],
+    ];
+    KeptMediaService().trackKept('kept');
+    final scanner = scannerWith(
+      device: FakeDevice(const [])
+        ..change = (full: false, token: null, changed: [], deleted: []),
+      store: store,
+    );
+
+    await scanner.start();
+
+    final s = scanner.summaries.value;
+    expect(s[CategoryId.screenshots]!.count, 1);
+    expect(s[CategoryId.screenshots]!.coverAssetId, 'shot');
+    expect(s[CategoryId.blurry]!.count, 0);
+    expect(s[CategoryId.largeVideos]!.count, 0);
+    expect(s[CategoryId.duplicates]!.count, 1);
+    expect(s[CategoryId.duplicates]!.coverAssetId, 'dup');
+    scanner.dispose();
+  });
+
+  test('large videos lists only 100 MB or more, biggest first, and deleted '
+      'ones leave the result', () async {
+    final store = await openStore();
+    await store.write([
+      video('edge').withAnalysis(bytes: 100 * mb, analyzed: true),
+      video(
+        'big',
+      ).withAnalysis(bytes: 100 * mb, cloud: 200 * mb, analyzed: true),
+      video('small').withAnalysis(bytes: 99 * mb, analyzed: true),
+    ], markComplete: true);
+    final scanner = scannerWith(
+      device: FakeDevice(const [])
+        ..change = (full: false, token: null, changed: [], deleted: []),
+      store: store,
+    );
+    await scanner.start();
+
+    final list = await scanner.largeVideos().last;
+    expect(list.map((v) => v.item.asset.id), ['big', 'edge']);
+    expect(list.first.cloudBytes, 200 * mb);
+    expect(list.first.item.isVideo, isTrue);
+    expect(
+      scanner.summaries.value[CategoryId.largeVideos]!.coverAssetId,
+      'big',
+    );
+
+    scanner.forgetLargeVideos({'big'});
+    expect(scanner.summaries.value[CategoryId.largeVideos]!.count, 1);
+    expect((await scanner.largeVideos().last).single.item.asset.id, 'edge');
+    scanner.dispose();
+  });
+
+  test('denied permission flags it and scans nothing', () async {
+    final device = FakeDevice([image('a')]);
+    final scanner = scannerWith(
+      device: device,
+      store: await openStore(),
       permission: false,
     );
 
     await scanner.start();
 
     expect(scanner.permissionDenied.value, isTrue);
-    expect(calls.names, isEmpty);
-    expect(scanner.isScanning.value, isFalse);
+    expect(device.tokensSent, isEmpty);
+    expect(device.sizeCalls, isEmpty);
     scanner.dispose();
   });
 
-  test('hold stops progress, lifecycle resume keeps it held and release '
-      'continues', () async {
-    var produced = 0;
-    Stream<ScreenshotScanProgress> batches() async* {
-      for (var i = 0; i < 20; i++) {
-        produced++;
-        yield ScreenshotScanProgress(current: i, total: 20, groups: const {});
-      }
-    }
-
-    final scanner = scannerWith(
-      device: FakeDevice(),
-      cache: await memoryCache(),
-      screenshotSource: batches,
-    );
-
-    final run = scanner.start();
-    while (produced < 1) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    scanner.hold();
-    await Future.delayed(const Duration(milliseconds: 100));
-    final whileHeld = produced;
-    scanner.didChangeAppLifecycleState(AppLifecycleState.inactive);
-    scanner.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await Future.delayed(const Duration(milliseconds: 150));
-    expect(produced, whileHeld);
-    expect(produced, lessThan(20));
-    expect(scanner.isScanning.value, isTrue);
-
-    scanner.release();
-    await run;
-    expect(produced, 20);
-    scanner.dispose();
-  });
-
-  test('rescan scans only that category', () async {
-    final calls = Calls();
-    final scanner = scannerWith(
-      device: FakeDevice({'s1': 5}),
-      cache: await memoryCache(),
-      calls: calls,
-      screenshots: [photo('s1')],
-    );
+  test('a library change runs the change path after a debounce', () async {
+    final store = await openStore();
+    final device = FakeDevice([image('a')]);
+    final scanner = scannerWith(device: device, store: store);
     await scanner.start();
-    calls.names.clear();
+    expect(device.tokensSent, hasLength(1));
 
-    await scanner.rescan(CategoryId.screenshots);
-
-    expect(calls.names, ['screenshots']);
-    scanner.dispose();
-  });
-
-  test(
-    'rescan during a running scan runs after it instead of in parallel',
-    () async {
-      final calls = Calls();
-      final gate = Completer<void>();
-      Stream<DuplicateScanProgress> gated() async* {
-        calls.names.add('duplicates');
-        await gate.future;
-        yield const DuplicateScanProgress(
-          current: 0,
-          total: 0,
-          isComplete: true,
-        );
-      }
-
-      final scanner = scannerWith(
-        device: FakeDevice(),
-        cache: await memoryCache(),
-        calls: calls,
-        duplicateSource: gated,
-      );
-      final run = scanner.start();
-      while (!calls.names.contains('duplicates')) {
-        await Future.delayed(const Duration(milliseconds: 5));
-      }
-
-      final second = scanner.rescan(CategoryId.screenshots);
-      await second;
-      expect(calls.names.where((n) => n == 'screenshots'), hasLength(1));
-
-      gate.complete();
-      await run;
-      expect(calls.names, [
-        'screenshots',
-        'videos',
-        'duplicates',
-        'blurry',
-        'screenshots',
-      ]);
-      scanner.dispose();
-    },
-  );
-
-  test(
-    'a photo in duplicates and blurry counts once in freeable bytes',
-    () async {
-      final cache = await memoryCache();
-      final scanner = scannerWith(
-        device: FakeDevice({'keep': 10, 'shared': 20, 's': 5}),
-        cache: cache,
-        screenshots: [photo('s')],
-        duplicates: [
-          DuplicateGroup(items: [item(photo('keep')), item(photo('shared'))]),
-        ],
-        blurry: [photo('shared')],
-      );
-
-      await scanner.start();
-
-      expect(scanner.summaries.value[CategoryId.duplicates]!.bytes, 20);
-      expect(scanner.summaries.value[CategoryId.blurry]!.bytes, 20);
-      expect(scanner.freeableBytes.value, 25);
-      expect(cache.freeableBytes, 25);
-      scanner.dispose();
-    },
-  );
-
-  test(
-    'iCloud bytes are summed per category and counted once in freeable',
-    () async {
-      final cache = await memoryCache();
-      final scanner = scannerWith(
-        device: FakeDevice(
-          {'keep': 1, 'shared': 2, 'local': 4},
-          {'shared': 100, 'cloudOnly': 300, 'clip': 150 * mb},
-        ),
-        cache: cache,
-        screenshots: [photo('local'), photo('cloudOnly')],
-        duplicates: [
-          DuplicateGroup(items: [item(photo('keep')), item(photo('shared'))]),
-        ],
-        blurry: [photo('shared'), photo('fav', favorite: true)],
-        videos: () => videoStream([video('clip')], Calls()),
-      );
-
-      await scanner.start();
-
-      final summaries = scanner.summaries.value;
-      expect(summaries[CategoryId.screenshots]!.bytes, 4);
-      expect(summaries[CategoryId.screenshots]!.cloudBytes, 300);
-      expect(summaries[CategoryId.duplicates]!.cloudBytes, 100);
-      expect(summaries[CategoryId.blurry]!.cloudBytes, 100);
-      expect(summaries[CategoryId.largeVideos]!.count, 1);
-      expect(summaries[CategoryId.largeVideos]!.cloudBytes, 150 * mb);
-      expect(scanner.freeableBytes.value, 6);
-      expect(scanner.freeableCloudBytes.value, 400 + 150 * mb);
-      expect(cache.freeableCloudBytes, 400 + 150 * mb);
-      final videos = await scanner.largeVideos().last;
-      expect(videos.single.cloudBytes, 150 * mb);
-      scanner.dispose();
-    },
-  );
-
-  test(
-    'scan progress follows the current category and clears at the end',
-    () async {
-      final shots = StreamController<ScreenshotScanProgress>();
-      final scanner = scannerWith(
-        device: FakeDevice(),
-        cache: await memoryCache(),
-        screenshotSource: () => shots.stream,
-      );
-      expect(scanner.scanProgress.value, isNull);
-
-      final run = scanner.start();
-      shots.add(
-        const ScreenshotScanProgress(current: 40, total: 100, groups: {}),
-      );
-      await pumpEventQueue();
-      final progress = scanner.scanProgress.value!;
-      expect(progress.category, CategoryId.screenshots);
-      expect(progress.done, 40);
-      expect(progress.total, 100);
-      expect(progress.paused, isFalse);
-
-      await shots.close();
-      await run;
-      expect(scanner.scanProgress.value, isNull);
-      scanner.dispose();
-    },
-  );
-
-  test('a thermal stop leaves a paused progress', () async {
-    final device = FakeDevice();
-    final shots = StreamController<ScreenshotScanProgress>();
-    final scanner = scannerWith(
-      device: device,
-      cache: await memoryCache(),
-      screenshotSource: () => shots.stream,
+    device.library = [image('a'), image('b')];
+    device.change = (
+      full: false,
+      token: Uint8List.fromList([5]),
+      changed: ['b'],
+      deleted: [],
     );
+    device.libraryEvents.add(null);
+    device.libraryEvents.add(null);
+    await Future.delayed(const Duration(milliseconds: 500));
+    expect(device.tokensSent, hasLength(1));
 
-    final run = scanner.start();
-    shots.add(const ScreenshotScanProgress(current: 1, total: 9, groups: {}));
-    await pumpEventQueue();
-    device.thermal.add(ThermalLevel.serious);
-    await run;
-
-    expect(scanner.scanProgress.value!.paused, isTrue);
+    await until(() => store.token?.first == 5 && !scanner.isScanning.value);
+    expect(device.tokensSent, hasLength(2));
+    expect(device.tokensSent.last, [1]);
+    expect(store.records.keys, unorderedEquals(['a', 'b']));
     scanner.dispose();
-    await shots.close();
-  });
+  }, timeout: const Timeout(Duration(seconds: 10)));
 
-  test(
-    'freeable is known from the cache or once every category is done',
-    () async {
-      final shots = StreamController<ScreenshotScanProgress>();
-      final slow = scannerWith(
-        device: FakeDevice(),
-        cache: await memoryCache(),
-        screenshotSource: () => shots.stream,
-      );
-      final run = slow.start();
-      await pumpEventQueue();
-      expect(slow.freeableKnown.value, isFalse);
-      await shots.close();
-      await run;
-      expect(slow.freeableKnown.value, isTrue);
-
-      final cache = await memoryCache();
-      await cache.saveFreeable(5);
-      final cached = scannerWith(device: FakeDevice(), cache: cache);
-      final cachedRun = cached.start();
-      await pumpEventQueue();
-      expect(cached.freeableKnown.value, isTrue);
-      await cachedRun;
-      slow.dispose();
-      cached.dispose();
-    },
-  );
-
-  test('cached freeable bytes show before scanning', () async {
-    final cache = await memoryCache();
-    await cache.saveFreeable(777);
-    final scanner = scannerWith(device: FakeDevice(), cache: cache);
+  test('rescan while running queues one more pass', () async {
+    final device = FakeDevice([image('a')])..changeGate = Completer<void>();
+    final scanner = scannerWith(device: device, store: await openStore());
 
     final run = scanner.start();
-    await Future<void>.delayed(Duration.zero);
-    expect(scanner.freeableBytes.value, 777);
-    await run;
-    expect(scanner.freeableBytes.value, 0);
-    scanner.dispose();
-  });
+    await until(() => device.tokensSent.isNotEmpty);
+    final again = scanner.rescan(CategoryId.blurry);
+    device.changeGate!.complete();
+    await Future.wait([run, again]);
 
-  test('thermal stop restarts once on the next nominal or fair event and '
-      'keeps published summaries', () async {
-    final calls = Calls();
-    final videoGate = Completer<void>();
-    final device = FakeDevice({'s1': 7, 'v1': 200 * mb});
-    var videoRuns = 0;
-    Stream<List<AssetEntity>> videos() async* {
-      calls.names.add('videos');
-      videoRuns++;
-      yield [video('v1')];
-      if (videoRuns == 1) await videoGate.future;
-    }
-
-    final scanner = scannerWith(
-      device: device,
-      cache: await memoryCache(),
-      calls: calls,
-      screenshots: [photo('s1')],
-      videos: videos,
-    );
-
-    final run = scanner.start();
-    while (scanner.summaries.value[CategoryId.largeVideos] == null) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    device.thermal.add(ThermalLevel.serious);
-    await run;
-    videoGate.complete();
-    expect(scanner.isScanning.value, isFalse);
-    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 7);
-
-    device.thermal.add(ThermalLevel.serious);
-    await Future.delayed(const Duration(milliseconds: 20));
-    expect(scanner.isScanning.value, isFalse);
-
-    device.thermal.add(ThermalLevel.fair);
-    await Future.delayed(const Duration(milliseconds: 20));
-    while (scanner.isScanning.value) {
-      await Future.delayed(const Duration(milliseconds: 5));
-    }
-    expect(calls.names, [
-      'screenshots',
-      'videos',
-      'screenshots',
-      'videos',
-      'duplicates',
-      'blurry',
-    ]);
-    expect(scanner.summaries.value[CategoryId.screenshots]!.bytes, 7);
-
-    device.thermal.add(ThermalLevel.nominal);
-    await Future.delayed(const Duration(milliseconds: 20));
-    expect(calls.names, hasLength(6));
+    expect(device.tokensSent, hasLength(2));
     scanner.dispose();
   });
 }

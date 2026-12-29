@@ -301,17 +301,17 @@ abstract class AppLocalizations {
   /// **'{iphone} no iPhone · {cloud} no iCloud'**
   String homeFreeableSplit(String iphone, String cloud);
 
-  /// No description provided for @homeScanning.
+  /// No description provided for @homeScanGallery.
   ///
   /// In pt, this message translates to:
-  /// **'Analisando {category}'**
-  String homeScanning(String category);
+  /// **'Analisando sua galeria'**
+  String get homeScanGallery;
 
-  /// No description provided for @homeScanningPercent.
+  /// No description provided for @homeScanGalleryCount.
   ///
   /// In pt, this message translates to:
-  /// **'Analisando {category} · {percent}%'**
-  String homeScanningPercent(String category, int percent);
+  /// **'Analisando sua galeria · {done} de {total}'**
+  String homeScanGalleryCount(int done, int total);
 
   /// No description provided for @homeScanPaused.
   ///

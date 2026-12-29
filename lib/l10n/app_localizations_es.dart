@@ -153,13 +153,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String homeScanning(String category) {
-    return 'Analizando $category';
-  }
+  String get homeScanGallery => 'Analizando tu galería';
 
   @override
-  String homeScanningPercent(String category, int percent) {
-    return 'Analizando $category · $percent%';
+  String homeScanGalleryCount(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Analizando tu galería · $doneString de $totalString';
   }
 
   @override

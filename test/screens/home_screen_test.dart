@@ -10,9 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/models/media_item.dart';
 import 'package:swipe/screens/home_screen.dart';
+import 'package:swipe/services/asset_store.dart';
 import 'package:swipe/services/category_scanner.dart';
 import 'package:swipe/services/category_summary.dart';
-import 'package:swipe/services/category_summary_cache.dart';
 import 'package:swipe/services/device_info_channel.dart';
 import 'package:swipe/widgets/home/category_tile.dart';
 import 'package:swipe/widgets/home/permission_card.dart';
@@ -56,12 +56,8 @@ class FakeScanner extends CategoryScanner {
     this.knowsFreeable = true,
   }) : super(
          device: FakeDevice(),
-         cache: CategorySummaryCache(),
+         store: AssetStore(),
          requestPermission: () async => true,
-         screenshots: () => const Stream.empty(),
-         duplicates: () => const Stream.empty(),
-         blurry: () => const Stream.empty(),
-         videoBatches: () => const Stream.empty(),
        );
 
   final Map<CategoryId, CategorySummary> result;
@@ -296,22 +292,17 @@ void main() {
       tester,
       result: _full,
       freeable: 300 * _mb,
-      progress: (
-        category: CategoryId.duplicates,
-        done: 40,
-        total: 100,
-        paused: false,
-      ),
+      progress: (done: 40, total: 100, paused: false),
     );
 
-    expect(find.text('Analisando duplicadas · 40%'), findsOneWidget);
+    expect(find.text('Analisando sua galeria · 40 de 100'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.text('Dá para liberar'), findsNothing);
 
     scanner.scanProgress.value = null;
     await tester.pump();
 
-    expect(find.text('Analisando duplicadas · 40%'), findsNothing);
+    expect(find.text('Analisando sua galeria · 40 de 100'), findsNothing);
     expect(find.text('Dá para liberar'), findsOneWidget);
     expect(find.text(MediaItem.formatSize(300 * _mb)), findsOneWidget);
   });
@@ -320,7 +311,7 @@ void main() {
     await _pump(
       tester,
       result: _full,
-      progress: (category: CategoryId.blurry, done: 3, total: 9, paused: true),
+      progress: (done: 3, total: 9, paused: true),
     );
 
     expect(find.text('Pausado para não esquentar o iPhone'), findsOneWidget);

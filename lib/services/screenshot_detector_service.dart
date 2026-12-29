@@ -127,7 +127,7 @@ class ScreenshotDetectorService {
 
       for (final asset in assets) {
         if (asset.isFavorite || _keptService.isKept(asset.id)) continue;
-        if (filterByTitle && !_isScreenshotByTitle(asset.title)) continue;
+        if (filterByTitle && !looksLikeScreenshot(asset.title)) continue;
 
         final age = _determineAge(asset.createDateTime, now);
         groups.putIfAbsent(age, () => ScreenshotGroup(age: age, items: []));
@@ -172,12 +172,10 @@ class ScreenshotDetectorService {
     if (diff <= _daysIn6Months) return ScreenshotAge.last6Months;
     return ScreenshotAge.olderThan6Months;
   }
+}
 
-  bool _isScreenshotByTitle(String? title) {
-    if (title == null) return false;
-    final lower = title.toLowerCase();
-    return _screenshotTitlePatterns.any(
-      (pattern) => lower.contains(pattern),
-    );
-  }
+bool looksLikeScreenshot(String? title) {
+  if (title == null) return false;
+  final lower = title.toLowerCase();
+  return _screenshotTitlePatterns.any((pattern) => lower.contains(pattern));
 }

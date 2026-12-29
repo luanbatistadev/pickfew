@@ -9,7 +9,6 @@ import '../../services/category_scanner.dart';
 import '../../services/device_info_channel.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
-import 'category_tile.dart';
 import 'skeleton_pulse.dart';
 
 const _minSegmentWidth = 3.0;
@@ -218,15 +217,14 @@ class ScanProgressLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = categoryName(context, progress.category).toLowerCase();
     final fraction = progress.total > 0
         ? (progress.done / progress.total).clamp(0.0, 1.0)
         : null;
     final label = progress.paused
         ? context.l10n.homeScanPaused
         : fraction == null
-        ? context.l10n.homeScanning(category)
-        : context.l10n.homeScanningPercent(category, (fraction * 100).round());
+        ? context.l10n.homeScanGallery
+        : context.l10n.homeScanGalleryCount(progress.done, progress.total);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

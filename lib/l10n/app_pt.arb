@@ -89,22 +89,17 @@
       }
     }
   },
-  "homeScanning": "Analisando {category}",
-  "@homeScanning": {
+  "homeScanGallery": "Analisando sua galeria",
+  "homeScanGalleryCount": "Analisando sua galeria · {done} de {total}",
+  "@homeScanGalleryCount": {
     "placeholders": {
-      "category": {
-        "type": "String"
-      }
-    }
-  },
-  "homeScanningPercent": "Analisando {category} · {percent}%",
-  "@homeScanningPercent": {
-    "placeholders": {
-      "category": {
-        "type": "String"
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
       },
-      "percent": {
-        "type": "int"
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

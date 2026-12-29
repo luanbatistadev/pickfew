@@ -1,38 +1,45 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
+import 'asset_store.dart';
 import 'blur_detection_service.dart';
 import 'category_summary.dart';
-import 'category_summary_cache.dart';
 import 'device_info_channel.dart';
-import 'duplicate_detector_service.dart';
+import 'image_hash.dart';
 import 'kept_media_service.dart';
+import 'photo_source.dart';
 import 'screenshot_detector_service.dart';
 
 const largeVideoBytes = 100 * 1024 * 1024;
-const _videoBatchSize = 100;
-const _longVideoLimit = 300;
-const _batchPause = Duration(milliseconds: 30);
-const _scanOrder = [
-  CategoryId.screenshots,
-  CategoryId.largeVideos,
-  CategoryId.duplicates,
-  CategoryId.blurry,
-];
+const _sizeChunk = 200;
+const _imageChunk = 24;
+const _thumbnailConcurrency = 4;
+const _verifyConcurrency = 8;
+const _verifyChunkMembers = 200;
+const _flushRows = 500;
+const _stampPage = 500;
+const _chunkPause = Duration(milliseconds: 30);
+const _changeDebounce = Duration(seconds: 2);
+const _hashThumbnail = ThumbnailSize.square(64);
+const _blurThumbnail = ThumbnailSize.square(384);
+const _verifyThumbnail = ThumbnailSize.square(256);
 
 typedef SizedMedia = ({MediaItem item, int bytes, int cloudBytes});
 
-typedef ScanProgress = ({
-  CategoryId category,
-  int done,
-  int total,
-  bool paused,
-});
+typedef ScanProgress = ({int done, int total, bool paused});
+
+typedef ImageAnalysis = ({int? hash, double? blur});
+
+typedef ImageAnalyzer =
+    Future<Map<String, ImageAnalysis>> Function(List<AssetRecord> images);
+
+typedef GroupVerifier =
+    Future<List<List<String>>> Function(List<List<String>> candidates);
 
 class CategoryScanner with WidgetsBindingObserver {
   final summaries = ValueNotifier<Map<CategoryId, CategorySummary>>({});
@@ -44,22 +51,28 @@ class CategoryScanner with WidgetsBindingObserver {
   final permissionDenied = ValueNotifier(false);
 
   final DeviceInfoChannel _device;
-  final CategorySummaryCache _cache;
-  final bool _ownsCache;
+  final AssetStore _store;
+  final bool _ownsStore;
   final Future<bool> Function() _requestPermission;
-  final Stream<ScreenshotScanProgress> Function() _screenshots;
-  final Stream<DuplicateScanProgress> Function() _duplicates;
-  final Stream<BlurryScanProgress> Function() _blurry;
-  final Stream<List<AssetEntity>> Function() _videoBatches;
+  final ImageAnalyzer _analyze;
+  final GroupVerifier _verify;
+  final Future<List<AssetRecord>> Function() _fallbackStamps;
   final KeptMediaService _kept = KeptMediaService();
+  final _clock = Stopwatch()..start();
+  final _forgotten = <String>{};
 
-  final _queue = <CategoryId>[];
-  final _found = <CategoryId, Map<String, SizedMedia>>{};
-  Future<void>? _cacheReady;
-  StreamSubscription<void>? _subscription;
+  Future<void>? _loaded;
+  Future<void>? _running;
+  List<List<String>> _duplicateGroups = const [];
   StreamSubscription<ThermalLevel>? _thermal;
-  Completer<void>? _current;
-  CategoryId? _active;
+  StreamSubscription<void>? _library;
+  Timer? _debounce;
+  Completer<void>? _gate;
+  var _unverified = 0;
+  var _done = 0;
+  var _total = 0;
+  bool _again = false;
+  bool _detected = false;
   bool _paused = false;
   bool _held = false;
   bool _stopped = false;
@@ -68,30 +81,24 @@ class CategoryScanner with WidgetsBindingObserver {
 
   CategoryScanner({
     DeviceInfoChannel? device,
-    CategorySummaryCache? cache,
+    AssetStore? store,
     Future<bool> Function()? requestPermission,
-    Stream<ScreenshotScanProgress> Function()? screenshots,
-    Stream<DuplicateScanProgress> Function()? duplicates,
-    Stream<BlurryScanProgress> Function()? blurry,
-    Stream<List<AssetEntity>> Function()? videoBatches,
+    ImageAnalyzer? analyze,
+    GroupVerifier? verify,
+    Future<List<AssetRecord>> Function()? fallbackStamps,
   }) : _device = device ?? DeviceInfoChannel(),
-       _cache = cache ?? CategorySummaryCache(),
-       _ownsCache = cache == null,
+       _store = store ?? AssetStore(),
+       _ownsStore = store == null,
        _requestPermission = requestPermission ?? _requestPhotoPermission,
-       _screenshots =
-           screenshots ?? ScreenshotDetectorService().detectScreenshotsStream,
-       _duplicates =
-           duplicates ?? DuplicateDetectorService().detectDuplicatesStream,
-       _blurry = blurry ?? BlurDetectionService().detectBlurryPhotosStream,
-       _videoBatches =
-           videoBatches ??
-           (Platform.isIOS ? _longVideoBatches(device) : _deviceVideoBatches) {
+       _analyze = analyze ?? analyzeImages,
+       _verify = verify ?? verifyCandidates,
+       _fallbackStamps = fallbackStamps ?? photoManagerStamps {
     WidgetsBinding.instance.addObserver(this);
   }
 
-  Future<void> start() => _run(_scanOrder);
+  Future<void> start() => _sync();
 
-  Future<void> rescan(CategoryId id) => _run([id]);
+  Future<void> rescan(CategoryId id) => _sync();
 
   Future<bool> requestAccess() async {
     final granted = await _requestPermission();
@@ -100,65 +107,37 @@ class CategoryScanner with WidgetsBindingObserver {
   }
 
   void pause() {
-    if (_paused) return;
     _paused = true;
-    _subscription?.pause();
   }
 
   void resume() {
-    if (!_paused) return;
     _paused = false;
-    _subscription?.resume();
+    _openGate();
   }
 
   void hold() {
-    if (_held) return;
     _held = true;
-    _subscription?.pause();
   }
 
   void release() {
-    if (!_held) return;
     _held = false;
-    _subscription?.resume();
+    _openGate();
   }
 
   Stream<List<SizedMedia>> largeVideos() async* {
-    final known = _found[CategoryId.largeVideos];
-    if (known != null && _active != CategoryId.largeVideos) {
-      yield _bySize([
-        for (final entry in known.values)
-          if (!_kept.isKept(entry.item.asset.id)) entry,
-      ]);
-      return;
-    }
-    final found = <SizedMedia>[];
-    await for (final batch in _videoBatches()) {
-      for (final entry in await _sized(_eligible(batch))) {
-        if (_total(entry) >= largeVideoBytes) found.add(entry);
-      }
-      yield _bySize(found);
-    }
-  }
-
-  void forgetLargeVideos(Set<String> ids) =>
-      _found[CategoryId.largeVideos]?.removeWhere((id, _) => ids.contains(id));
-
-  List<SizedMedia> _bySize(List<SizedMedia> entries) =>
-      [...entries]..sort((a, b) => _total(b).compareTo(_total(a)));
-
-  int _total(SizedMedia entry) => entry.bytes + entry.cloudBytes;
-
-  Future<List<SizedMedia>> _sized(List<MediaItem> items) async {
-    final sizes = await _device.fileSizes(_idsOf(items));
-    return [
-      for (final item in items)
+    yield [
+      for (final record in _largeVideos())
         (
-          item: item,
-          bytes: sizes.local[item.asset.id] ?? 0,
-          cloudBytes: sizes.cloud[item.asset.id] ?? 0,
+          item: MediaItem.fromAsset(_entityOf(record)),
+          bytes: record.bytes ?? 0,
+          cloudBytes: record.cloud ?? 0,
         ),
     ];
+  }
+
+  void forgetLargeVideos(Set<String> ids) {
+    _forgotten.addAll(ids);
+    _publish();
   }
 
   @override
@@ -178,7 +157,9 @@ class CategoryScanner with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _stop();
+    _debounce?.cancel();
     unawaited(_thermal?.cancel());
+    unawaited(_library?.cancel());
     summaries.dispose();
     freeableBytes.dispose();
     freeableCloudBytes.dispose();
@@ -188,50 +169,63 @@ class CategoryScanner with WidgetsBindingObserver {
     permissionDenied.dispose();
   }
 
-  Future<void> _run(List<CategoryId> ids) async {
-    for (final id in ids) {
-      if (!_queue.contains(id)) _queue.add(id);
+  Future<void> _sync() {
+    if (_disposed) return Future.value();
+    final running = _running;
+    if (running != null) {
+      _again = true;
+      return running;
     }
-    if (isScanning.value) return;
-    isScanning.value = true;
     _stopped = false;
-    try {
-      if (_ownsCache) await (_cacheReady ??= _cache.init());
-      if (_stopped) return;
-      summaries.value = {..._cache.all(), ...summaries.value};
-      if (_found.isEmpty) {
-        freeableBytes.value = _cache.freeableBytes ?? 0;
-        freeableCloudBytes.value = _cache.freeableCloudBytes;
-      }
-      if (_cache.freeableBytes != null) freeableKnown.value = true;
+    return _running = _run().whenComplete(() => _running = null);
+  }
 
+  Future<void> _run() async {
+    isScanning.value = true;
+    try {
+      await (_loaded ??= _load());
+      if (_stopped) return;
       final granted = await requestAccess();
       if (_stopped || !granted) return;
 
       _thermal ??= _device.thermalChanges().listen(_onThermal);
-      while (_queue.isNotEmpty && !_stopped) {
-        await _scan(_queue.removeAt(0));
+      _library ??= _device.libraryChanges().listen((_) => _onLibraryChanged());
+      do {
+        _again = false;
+        await _detectChanges();
+        if (_stopped) return;
+        await _drain();
+        if (_stopped) return;
+        await _regroup(verifyMissing: true);
+      } while (_again && !_stopped);
+      if (!_stopped && !_store.complete) {
+        await _store.write(const [], markComplete: true);
+        _publish();
       }
+      _log('queue empty');
     } finally {
-      _queue.clear();
-      _subscription = null;
       if (!_thermalStopped) {
         unawaited(_thermal?.cancel());
         _thermal = null;
       }
       if (!_disposed) {
         isScanning.value = false;
-        final last = scanProgress.value;
-        scanProgress.value = _thermalStopped && last != null
-            ? (
-                category: last.category,
-                done: last.done,
-                total: last.total,
-                paused: true,
-              )
+        scanProgress.value = _thermalStopped && _total > 0
+            ? (done: _done, total: _total, paused: true)
             : null;
       }
     }
+  }
+
+  Future<void> _load() async {
+    if (_ownsStore) await _store.open();
+    await _regroup(verifyMissing: false);
+    _log('cached results, ${_store.records.length} assets');
+  }
+
+  void _log(String message) {
+    if (!kDebugMode) return;
+    debugPrint('Pickfew scan: $message at ${_clock.elapsedMilliseconds} ms');
   }
 
   void _onThermal(ThermalLevel level) {
@@ -246,203 +240,426 @@ class CategoryScanner with WidgetsBindingObserver {
     unawaited(start());
   }
 
+  void _onLibraryChanged() {
+    _debounce?.cancel();
+    _debounce = Timer(_changeDebounce, () {
+      if (!_disposed && !_thermalStopped) unawaited(_sync());
+    });
+  }
+
   void _stop() {
     _stopped = true;
-    unawaited(_subscription?.cancel());
-    final current = _current;
-    if (current != null && !current.isCompleted) current.complete();
+    _openGate();
   }
 
-  Future<void> _scan(CategoryId id) async {
-    final hasCache = summaries.value.containsKey(id);
-    final found = <String, SizedMedia>{};
-    final done = _current = Completer<void>();
-    _report(id, 0, 0);
-    var failed = false;
-    _subscription = _candidates(id)
-        .asyncMap((items) => _absorb(id, items, found, hasCache))
-        .listen(
-          null,
-          onError: (Object e) {
-            failed = true;
-            debugPrint('Category ${id.name} failed: $e');
-          },
-          onDone: () {
-            if (!done.isCompleted) done.complete();
-          },
-        );
-    if (_paused) _subscription!.pause();
-    if (_held) _subscription!.pause();
-    _active = id;
-    await done.future;
-    _active = null;
-    if (_stopped) return;
+  void _openGate() {
+    final gate = _gate;
+    _gate = null;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
 
-    final summary = _summaryOf(id, found);
-    summaries.value = {...summaries.value, id: summary};
-    _found[id] = found;
-    _publishFreeable();
-    if (failed) return;
-    await _cache.save(summary);
-    if (_found.length == CategoryId.values.length) {
-      await _cache.saveFreeable(
-        freeableBytes.value,
-        cloudBytes: freeableCloudBytes.value,
+  Future<void> _waitGate() async {
+    while ((_paused || _held) && !_stopped) {
+      await (_gate ??= Completer<void>()).future;
+    }
+  }
+
+  Future<void> _detectChanges() async {
+    final change = await _device.changesSince(_store.token);
+    if (_stopped) return;
+    if (change != null && !change.full) {
+      final stamps = change.changed.isEmpty
+          ? const <AssetRecord>[]
+          : await _device.assetStamps(change.changed);
+      if (stamps != null) {
+        await _apply(
+          diffStamps(
+            _store.records,
+            stamps,
+            scope: {...change.changed, ...change.deleted},
+          ),
+          change.token,
+        );
+        return;
+      }
+    }
+    if (!_store.complete) _report(0, 0);
+    final stamps = await _device.assetStamps() ?? await _fallbackStamps();
+    if (_stopped) return;
+    await _apply(diffStamps(_store.records, stamps), change?.token);
+  }
+
+  Future<void> _apply(StampDiff diff, Uint8List? token) async {
+    final changed = {
+      ...diff.deletes,
+      for (final row in diff.upserts)
+        if (_store.records[row.id]?.modified != row.modified) row.id,
+    };
+    if (changed.isNotEmpty) {
+      _store.verified.removeWhere(
+        (candidate, _) => candidate.split('|').any(changed.contains),
       );
     }
+    await _store.write(diff.upserts, deletes: diff.deletes, newToken: token);
+    _detected = true;
+    if (diff.upserts.isNotEmpty || diff.deletes.isNotEmpty) {
+      await _regroup(verifyMissing: false);
+    }
+    _log(
+      '${diff.upserts.length} changed, ${diff.deletes.length} deleted, '
+      'queue ${_store.records.values.where((r) => !r.analyzed).length}',
+    );
   }
 
-  void _publishFreeable() {
-    final complete = _found.length == CategoryId.values.length;
-    if (complete) freeableKnown.value = true;
-    if (!complete && _cache.freeableBytes != null) return;
-    final union = <String, SizedMedia>{
-      for (final found in _found.values) ...found,
+  Future<void> _drain() async {
+    final records = _store.records.values;
+    final unsized = [
+      for (final r in records)
+        if (!r.analyzed && !r.sized) r.id,
+    ];
+    final images = [
+      for (final r in records)
+        if (!r.analyzed && r.isImage) r.id,
+    ];
+    _total = unsized.length + images.length;
+    _done = 0;
+    if (_total == 0) return;
+    _report(_done, _total);
+
+    final buffer = <String, AssetRecord>{};
+    AssetRecord? current(String id) => buffer[id] ?? _store.records[id];
+
+    for (var start = 0; start < unsized.length; start += _sizeChunk) {
+      if (!await _proceed(buffer)) return;
+      final chunk = unsized.sublist(
+        start,
+        min(start + _sizeChunk, unsized.length),
+      );
+      final sizes = await _device.fileSizes(chunk);
+      for (final id in chunk) {
+        final record = current(id);
+        if (record == null) continue;
+        buffer[id] = record.withAnalysis(
+          bytes: sizes.local[id] ?? 0,
+          cloud: sizes.cloud[id] ?? 0,
+          analyzed: record.isImage ? null : true,
+        );
+      }
+      _report(_done += chunk.length, _total);
+    }
+
+    for (var start = 0; start < images.length; start += _imageChunk) {
+      if (!await _proceed(buffer)) return;
+      final chunk = [
+        for (final id in images.sublist(
+          start,
+          min(start + _imageChunk, images.length),
+        ))
+          ?current(id),
+      ];
+      final results = await _analyze(chunk);
+      for (final record in chunk) {
+        final result = results[record.id];
+        buffer[record.id] = record.withAnalysis(
+          hash: result?.hash,
+          blur: result?.blur,
+          analyzed: true,
+        );
+      }
+      _report(_done += chunk.length, _total);
+      await Future.delayed(_chunkPause);
+    }
+    await _flush(buffer);
+  }
+
+  Future<bool> _proceed(Map<String, AssetRecord> buffer) async {
+    if (buffer.length >= _flushRows || _paused || _held || _stopped) {
+      await _flush(buffer);
+    }
+    await _waitGate();
+    return !_stopped;
+  }
+
+  Future<void> _flush(Map<String, AssetRecord> buffer) async {
+    if (buffer.isEmpty) return;
+    final rows = [
+      for (final row in buffer.values)
+        if (_store.records.containsKey(row.id)) row,
+    ];
+    buffer.clear();
+    await _store.write(rows);
+    _publish();
+  }
+
+  void _report(int done, int total) {
+    if (_disposed) return;
+    scanProgress.value = (done: done, total: total, paused: false);
+  }
+
+  Future<void> _regroup({required bool verifyMissing}) async {
+    final images = [
+      for (final r in _store.records.values)
+        if (r.isImage && r.hash != null && !_kept.isKept(r.id)) r,
+    ]..sort((a, b) => b.created.compareTo(a.created));
+    final hashed = [
+      for (final r in images)
+        HashedPhoto(id: r.id, hash: r.hash!, width: r.width, height: r.height),
+    ];
+    final candidates = hashed.length < 2
+        ? const <List<String>>[]
+        : await compute(groupDuplicates, hashed);
+    if (_disposed) return;
+
+    var missing = [
+      for (final candidate in candidates)
+        if (!_store.verified.containsKey(candidateKey(candidate))) candidate,
+    ];
+    _unverified = missing.length;
+    _duplicateGroups = _verifiedGroups(candidates);
+    _publish();
+    if (!verifyMissing) return;
+
+    final keys = {for (final candidate in candidates) candidateKey(candidate)};
+    var changed = _store.verified.keys.any((key) => !keys.contains(key));
+    _store.verified.removeWhere((key, _) => !keys.contains(key));
+    while (missing.isNotEmpty) {
+      await _waitGate();
+      if (_stopped) break;
+      final chunk = <List<String>>[];
+      var members = 0;
+      while (missing.isNotEmpty && members < _verifyChunkMembers) {
+        members += missing.first.length;
+        chunk.add(missing.removeAt(0));
+      }
+      final owners = {
+        for (final candidate in chunk)
+          for (final id in candidate) id: candidateKey(candidate),
+      };
+      for (final candidate in chunk) {
+        _store.verified[candidateKey(candidate)] = [];
+      }
+      for (final group in await _verify(chunk)) {
+        if (group.length > 1) _store.verified[owners[group.first]]?.add(group);
+      }
+      changed = true;
+      _unverified = missing.length;
+      _duplicateGroups = _verifiedGroups(candidates);
+      _publish();
+    }
+    if (changed) await _store.saveVerified();
+  }
+
+  List<List<String>> _verifiedGroups(List<List<String>> candidates) => [
+    for (final candidate in candidates)
+      ...?_store.verified[candidateKey(candidate)],
+  ];
+
+  bool _eligible(AssetRecord record) =>
+      !record.favorite &&
+      !_kept.isKept(record.id) &&
+      !_forgotten.contains(record.id);
+
+  List<AssetRecord> _largeVideos() => [
+    for (final r in _store.records.values)
+      if (r.isVideo && r.totalBytes >= largeVideoBytes && _eligible(r)) r,
+  ]..sort((a, b) => b.totalBytes.compareTo(a.totalBytes));
+
+  List<AssetRecord> _newestFirst(bool Function(AssetRecord) test) => [
+    for (final r in _store.records.values)
+      if (test(r) && _eligible(r)) r,
+  ]..sort((a, b) => b.created.compareTo(a.created));
+
+  Iterable<AssetRecord> _deletionsOf(List<String> group) {
+    final members = [
+      for (final id in group)
+        if (_store.records[id] case final record?
+            when !_kept.isKept(id) && !_forgotten.contains(id))
+          record,
+    ];
+    if (members.length < 2) return const [];
+    var keeper = members.first;
+    for (final member in members.skip(1)) {
+      if (_isBetterKeeper(member, keeper)) keeper = member;
+    }
+    return members.where((m) => m != keeper && !m.favorite);
+  }
+
+  bool _isBetterKeeper(AssetRecord a, AssetRecord b) {
+    if (a.favorite != b.favorite) return a.favorite;
+    return a.width * a.height > b.width * b.height;
+  }
+
+  void _publish() {
+    if (_disposed) return;
+    final records = _store.records.values;
+    final found = {
+      CategoryId.screenshots: _newestFirst((r) => r.isScreenshot),
+      CategoryId.largeVideos: _largeVideos(),
+      CategoryId.blurry: _newestFirst(
+        (r) => r.isImage && (r.blur ?? blurThreshold) < blurThreshold,
+      ),
+      CategoryId.duplicates: [
+        for (final group in _duplicateGroups) ..._deletionsOf(group),
+      ],
     };
-    freeableBytes.value = union.values.fold(0, (sum, e) => sum + e.bytes);
+    final unsizedVideo = records.any((r) => r.isVideo && !r.sized);
+    final pendingImage = records.any((r) => r.isImage && !r.analyzed);
+    bool ready(CategoryId id) =>
+        _store.complete ||
+        _detected &&
+            switch (id) {
+              CategoryId.screenshots => true,
+              CategoryId.largeVideos => !unsizedVideo,
+              CategoryId.blurry => !pendingImage,
+              CategoryId.duplicates => !pendingImage && _unverified == 0,
+            };
+
+    final now = DateTime.now();
+    summaries.value = {
+      for (final MapEntry(key: id, value: entries) in found.entries)
+        if (entries.isNotEmpty || ready(id))
+          id: CategorySummary(
+            id: id,
+            count: entries.length,
+            bytes: entries.fold(0, (sum, r) => sum + (r.bytes ?? 0)),
+            cloudBytes: entries.fold(0, (sum, r) => sum + (r.cloud ?? 0)),
+            coverAssetId: entries.firstOrNull?.id,
+            updatedAt: now,
+          ),
+    };
+    final union = {
+      for (final entries in found.values)
+        for (final r in entries) r.id: r,
+    };
+    freeableBytes.value = union.values.fold(0, (s, r) => s + (r.bytes ?? 0));
     freeableCloudBytes.value = union.values.fold(
       0,
-      (sum, e) => sum + e.cloudBytes,
+      (s, r) => s + (r.cloud ?? 0),
     );
+    if (CategoryId.values.every(ready)) freeableKnown.value = true;
   }
-
-  Stream<List<MediaItem>> _candidates(CategoryId id) {
-    switch (id) {
-      case CategoryId.screenshots:
-        return _screenshots().map((progress) {
-          _report(id, progress.current, progress.total);
-          return _unlessFailed(progress.error, [
-            for (final group in progress.groups.values) ...group.items,
-          ]);
-        });
-      case CategoryId.largeVideos:
-        var seen = 0;
-        return _videoBatches().map((batch) {
-          _report(id, seen += batch.length, 0);
-          return _eligible(batch);
-        });
-      case CategoryId.duplicates:
-        return _duplicates().map((progress) {
-          _report(id, progress.current, progress.total);
-          return _suggestedDeletions(progress);
-        });
-      case CategoryId.blurry:
-        return _blurry().map((progress) {
-          _report(id, progress.current, progress.total);
-          return _unlessFailed(progress.error, [
-            for (final photo in progress.blurryPhotos) photo.item,
-          ]);
-        });
-    }
-  }
-
-  void _report(CategoryId id, int done, int total) {
-    if (_disposed) return;
-    scanProgress.value = (
-      category: id,
-      done: done,
-      total: total,
-      paused: false,
-    );
-  }
-
-  List<MediaItem> _unlessFailed(String? error, List<MediaItem> items) {
-    if (error != null) throw StateError(error);
-    return items;
-  }
-
-  List<MediaItem> _suggestedDeletions(DuplicateScanProgress progress) {
-    _unlessFailed(progress.error, const []);
-    final group = progress.newGroup;
-    if (group == null) return const [];
-    final ids = group.suggestedDeletions.toSet();
-    return group.items.where((item) => ids.contains(item.asset.id)).toList();
-  }
-
-  Future<void> _absorb(
-    CategoryId id,
-    List<MediaItem> items,
-    Map<String, SizedMedia> found,
-    bool hasCache,
-  ) async {
-    final fresh = items
-        .where(
-          (item) => !item.asset.isFavorite && !found.containsKey(item.asset.id),
-        )
-        .toList();
-    if (fresh.isNotEmpty) {
-      final sized = await _sized(fresh);
-      if (_stopped) return;
-      for (final entry in sized) {
-        if (id == CategoryId.largeVideos && _total(entry) < largeVideoBytes) {
-          continue;
-        }
-        found[entry.item.asset.id] = entry;
-      }
-      if (!hasCache) {
-        summaries.value = {...summaries.value, id: _summaryOf(id, found)};
-        _found[id] = found;
-        _publishFreeable();
-      }
-    }
-    if (id != CategoryId.duplicates) await Future.delayed(_batchPause);
-  }
-
-  CategorySummary _summaryOf(CategoryId id, Map<String, SizedMedia> found) {
-    final entries = found.values.toList();
-    if (id == CategoryId.largeVideos) {
-      entries.sort((a, b) => _total(b).compareTo(_total(a)));
-    }
-    final cover = entries
-        .where((entry) => !_kept.isKept(entry.item.asset.id))
-        .firstOrNull;
-    return CategorySummary(
-      id: id,
-      count: entries.length,
-      bytes: entries.fold(0, (sum, entry) => sum + entry.bytes),
-      cloudBytes: entries.fold(0, (sum, entry) => sum + entry.cloudBytes),
-      coverAssetId: cover?.item.asset.id,
-      updatedAt: DateTime.now(),
-    );
-  }
-
-  List<MediaItem> _eligible(List<AssetEntity> batch) => [
-    for (final asset in batch)
-      if (!asset.isFavorite && !_kept.isKept(asset.id))
-        MediaItem.fromAsset(asset),
-  ];
-
-  List<String> _idsOf(List<MediaItem> items) => [
-    for (final item in items) item.asset.id,
-  ];
 }
 
 Future<bool> _requestPhotoPermission() async =>
     (await PhotoManager.requestPermissionExtend()).hasAccess;
 
-Stream<List<AssetEntity>> Function() _longVideoBatches(
-  DeviceInfoChannel? device,
-) => () async* {
-  final ids = await (device ?? DeviceInfoChannel()).longVideos(_longVideoLimit);
-  for (var start = 0; start < ids.length; start += _videoBatchSize) {
-    final slice = ids.sublist(start, min(start + _videoBatchSize, ids.length));
-    final assets = await Future.wait(slice.map(AssetEntity.fromId));
-    yield assets.nonNulls.toList();
-  }
-};
+AssetEntity _entityOf(AssetRecord record) => AssetEntity(
+  id: record.id,
+  typeInt: record.kind,
+  width: record.width,
+  height: record.height,
+  duration: record.duration ~/ 1000,
+  isFavorite: record.favorite,
+  createDateSecond: record.created ~/ 1000,
+  modifiedDateSecond: record.modified ~/ 1000,
+);
 
-Stream<List<AssetEntity>> _deviceVideoBatches() async* {
-  final albums = await PhotoManager.getAssetPathList(
-    type: RequestType.video,
-    hasAll: true,
-  );
-  if (albums.isEmpty) return;
-  final album = albums.first;
-  final total = await album.assetCountAsync;
-  for (var start = 0; start < total; start += _videoBatchSize) {
-    yield await album.getAssetListRange(
-      start: start,
-      end: min(start + _videoBatchSize, total),
+Future<Uint8List?> _thumbnail(AssetEntity asset, ThumbnailSize size) async {
+  try {
+    return await localThumbnailData(asset, size, allowDegraded: false);
+  } catch (e) {
+    debugPrint('Skipping asset ${asset.id}: $e');
+    return null;
+  }
+}
+
+Future<Map<String, ImageAnalysis>> analyzeImages(
+  List<AssetRecord> images,
+) async {
+  final thumbnails = <({Uint8List? small, Uint8List? large})>[];
+  for (var start = 0; start < images.length; start += _thumbnailConcurrency) {
+    final chunk = images.skip(start).take(_thumbnailConcurrency);
+    thumbnails.addAll(
+      await Future.wait(
+        chunk.map((record) async {
+          final asset = _entityOf(record);
+          return (
+            small: record.hash == null
+                ? await _thumbnail(asset, _hashThumbnail)
+                : null,
+            large: await _thumbnail(asset, _blurThumbnail),
+          );
+        }),
+      ),
     );
   }
+  final results = await compute(_analyzeThumbnails, thumbnails);
+  return {for (var i = 0; i < images.length; i++) images[i].id: results[i]};
+}
+
+List<ImageAnalysis> _analyzeThumbnails(
+  List<({Uint8List? small, Uint8List? large})> thumbnails,
+) => [
+  for (final thumbnail in thumbnails)
+    (
+      hash: thumbnail.small == null
+          ? null
+          : differenceHashFromBytes(thumbnail.small!),
+      blur: thumbnail.large == null ? null : _safeBlurScore(thumbnail.large!),
+    ),
+];
+
+double? _safeBlurScore(Uint8List bytes) {
+  try {
+    return blurScore(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<List<List<String>>> verifyCandidates(
+  List<List<String>> candidates,
+) async {
+  final ids = [for (final candidate in candidates) ...candidate];
+  final thumbnails = <String, Uint8List>{};
+  for (var start = 0; start < ids.length; start += _verifyConcurrency) {
+    final chunk = ids.skip(start).take(_verifyConcurrency).toList();
+    final results = await Future.wait(
+      chunk.map(
+        (id) => _thumbnail(
+          AssetEntity(id: id, typeInt: kindImage, width: 0, height: 0),
+          _verifyThumbnail,
+        ),
+      ),
+    );
+    for (var i = 0; i < chunk.length; i++) {
+      final bytes = results[i];
+      if (bytes != null) thumbnails[chunk[i]] = bytes;
+    }
+  }
+  return compute(verifyGroups, (groups: candidates, thumbnails: thumbnails));
+}
+
+Future<List<AssetRecord>> photoManagerStamps() async {
+  final albums = await PhotoManager.getAssetPathList(
+    type: RequestType.common,
+    hasAll: true,
+    onlyAll: true,
+  );
+  if (albums.isEmpty) return const [];
+  final album = albums.first;
+  final total = await album.assetCountAsync;
+  final stamps = <AssetRecord>[];
+  for (var start = 0; start < total; start += _stampPage) {
+    final assets = await album.getAssetListRange(
+      start: start,
+      end: min(start + _stampPage, total),
+    );
+    for (final asset in assets) {
+      stamps.add(
+        AssetRecord(
+          id: asset.id,
+          modified: asset.modifiedDateTime.millisecondsSinceEpoch,
+          created: asset.createDateTime.millisecondsSinceEpoch,
+          kind: asset.typeInt,
+          isScreenshot: looksLikeScreenshot(asset.title ?? asset.relativePath),
+          favorite: asset.isFavorite,
+          width: asset.width,
+          height: asset.height,
+          duration: asset.duration * 1000,
+        ),
+      );
+    }
+  }
+  return stamps;
 }
