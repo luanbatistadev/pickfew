@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/screens/large_video_viewer.dart';
-import 'package:swipe/screens/large_videos_screen.dart';
-import 'package:swipe/services/category_scanner.dart';
-import 'package:swipe/services/kept_media_service.dart';
-import 'package:swipe/widgets/delete_confirm_dialog.dart';
-import 'package:swipe/widgets/streaming_video_player.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/screens/large_video_viewer.dart';
+import 'package:pickfew/screens/large_videos_screen.dart';
+import 'package:pickfew/services/category_scanner.dart';
+import 'package:pickfew/services/kept_media_service.dart';
+import 'package:pickfew/widgets/delete_confirm_dialog.dart';
+import 'package:pickfew/widgets/streaming_video_player.dart';
 
 const _mb = 1024 * 1024;
 

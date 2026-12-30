@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/services/device_info_channel.dart';
-import 'package:swipe/widgets/asset_thumbnail.dart';
-import 'package:swipe/widgets/live_photo_preview.dart';
-import 'package:swipe/widgets/video_preview.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/services/device_info_channel.dart';
+import 'package:pickfew/widgets/asset_thumbnail.dart';
+import 'package:pickfew/widgets/live_photo_preview.dart';
+import 'package:pickfew/widgets/video_preview.dart';
 
 final _png = Uint8List.fromList(const [
   0x89,

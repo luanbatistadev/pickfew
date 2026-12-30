@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import 'package:swipe/models/media_item.dart';
+import 'package:pickfew/models/media_item.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

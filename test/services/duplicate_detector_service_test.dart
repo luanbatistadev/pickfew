@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/services/duplicate_detector_service.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/services/duplicate_detector_service.dart';
 
 AssetEntity asset(
   String id, {

@@ -3,12 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/screens/paywall_screen.dart';
-import 'package:swipe/services/analytics.dart';
-import 'package:swipe/services/delete_quota.dart';
-import 'package:swipe/store/pro_store.dart';
-import 'package:swipe/widgets/delete_limit_sheet.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/screens/paywall_screen.dart';
+import 'package:pickfew/services/analytics.dart';
+import 'package:pickfew/services/delete_quota.dart';
+import 'package:pickfew/store/pro_store.dart';
+import 'package:pickfew/widgets/delete_limit_sheet.dart';
 
 const _photos = MethodChannel('com.fluttercandies/photo_manager');
 

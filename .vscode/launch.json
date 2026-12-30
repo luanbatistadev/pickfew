@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "rb-swipe",
+            "name": "pickfew",
             "request": "launch",
             "type": "dart",
             "args": [
@@ -13,13 +13,13 @@
             ]
         },
         {
-            "name": "rb-swipe (profile mode)",
+            "name": "pickfew (profile mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile"
         },
         {
-            "name": "rb-swipe (release mode)",
+            "name": "pickfew (release mode)",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release"

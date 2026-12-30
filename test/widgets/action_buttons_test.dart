@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/widgets/action_buttons.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/widgets/action_buttons.dart';
 
 void main() {
   group('ActionButtons', () {

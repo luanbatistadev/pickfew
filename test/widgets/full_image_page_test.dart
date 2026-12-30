@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/widgets/image_viewer.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/widgets/image_viewer.dart';
 
 void main() {
   final bytes = img.encodePng(img.Image(width: 40, height: 80));

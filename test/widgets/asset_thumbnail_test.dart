@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import 'package:swipe/services/device_info_channel.dart';
-import 'package:swipe/services/photo_source.dart';
-import 'package:swipe/theme/app_colors.dart';
-import 'package:swipe/widgets/asset_thumbnail.dart';
+import 'package:pickfew/services/device_info_channel.dart';
+import 'package:pickfew/services/photo_source.dart';
+import 'package:pickfew/theme/app_colors.dart';
+import 'package:pickfew/widgets/asset_thumbnail.dart';
 
 final _png = Uint8List.fromList(const [
   0x89,

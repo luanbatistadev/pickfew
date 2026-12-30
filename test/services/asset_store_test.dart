@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:swipe/services/asset_store.dart';
-import 'package:swipe/services/device_info_channel.dart';
+import 'package:pickfew/services/asset_store.dart';
+import 'package:pickfew/services/device_info_channel.dart';
 
 class FailingStore extends AssetStore {
   @override

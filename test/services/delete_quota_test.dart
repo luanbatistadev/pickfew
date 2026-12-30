@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:swipe/services/delete_quota.dart';
+import 'package:pickfew/services/delete_quota.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));

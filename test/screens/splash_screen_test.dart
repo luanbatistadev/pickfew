@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/screens/splash_screen.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/screens/splash_screen.dart';
 
 void main() {
   testWidgets('navigates to next after the animation', (tester) async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swipe/theme/app_colors.dart';
-import 'package:swipe/theme/app_theme.dart';
+import 'package:pickfew/theme/app_colors.dart';
+import 'package:pickfew/theme/app_theme.dart';
 
 void main() {
   test('buildAppTheme is light and orange', () {

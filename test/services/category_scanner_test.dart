@@ -4,12 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:swipe/services/asset_store.dart';
-import 'package:swipe/services/category_scanner.dart';
-import 'package:swipe/services/category_summary.dart';
-import 'package:swipe/services/device_info_channel.dart';
-import 'package:swipe/services/kept_media_service.dart';
-import 'package:swipe/services/screenshot_detector_service.dart';
+import 'package:pickfew/services/asset_store.dart';
+import 'package:pickfew/services/category_scanner.dart';
+import 'package:pickfew/services/category_summary.dart';
+import 'package:pickfew/services/device_info_channel.dart';
+import 'package:pickfew/services/kept_media_service.dart';
+import 'package:pickfew/services/screenshot_detector_service.dart';
 
 const mb = 1024 * 1024;
 

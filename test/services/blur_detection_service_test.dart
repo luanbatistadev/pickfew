@@ -5,10 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/screens/blurry_photos_screen.dart';
-import 'package:swipe/services/blur_detection_service.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/screens/blurry_photos_screen.dart';
+import 'package:pickfew/services/blur_detection_service.dart';
 
 AssetEntity photo(String id) =>
     AssetEntity(id: id, typeInt: 1, width: 100, height: 100);

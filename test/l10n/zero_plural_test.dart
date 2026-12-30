@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swipe/l10n/app_localizations_pt.dart';
+import 'package:pickfew/l10n/app_localizations_pt.dart';
 
 void main() {
   test('pt zero counts never read as one', () {

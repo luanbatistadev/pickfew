@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/services/media_service.dart';
+import 'package:pickfew/services/media_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

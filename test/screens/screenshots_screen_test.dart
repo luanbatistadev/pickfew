@@ -3,14 +3,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/screens/screenshots_screen.dart';
-import 'package:swipe/services/asset_store.dart';
-import 'package:swipe/services/category_scanner.dart';
-import 'package:swipe/services/category_summary.dart';
-import 'package:swipe/services/screenshot_detector_service.dart';
-import 'package:swipe/widgets/image_viewer.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/screens/screenshots_screen.dart';
+import 'package:pickfew/services/asset_store.dart';
+import 'package:pickfew/services/category_scanner.dart';
+import 'package:pickfew/services/category_summary.dart';
+import 'package:pickfew/services/screenshot_detector_service.dart';
+import 'package:pickfew/widgets/image_viewer.dart';
 
 const _mb = 1024 * 1024;
 

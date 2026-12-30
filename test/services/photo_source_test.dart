@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:swipe/services/photo_source.dart';
+import 'package:pickfew/services/photo_source.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

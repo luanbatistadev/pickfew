@@ -4,16 +4,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 
-import 'package:swipe/l10n/app_localizations.dart';
-import 'package:swipe/models/media_item.dart';
-import 'package:swipe/screens/duplicates_screen.dart';
-import 'package:swipe/screens/swipe_screen.dart';
-import 'package:swipe/services/asset_store.dart';
-import 'package:swipe/services/category_scanner.dart';
-import 'package:swipe/services/duplicate_detector_service.dart';
-import 'package:swipe/theme/app_colors.dart';
-import 'package:swipe/widgets/asset_thumbnail.dart';
-import 'package:swipe/widgets/media_card.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/models/media_item.dart';
+import 'package:pickfew/screens/duplicates_screen.dart';
+import 'package:pickfew/screens/swipe_screen.dart';
+import 'package:pickfew/services/asset_store.dart';
+import 'package:pickfew/services/category_scanner.dart';
+import 'package:pickfew/services/duplicate_detector_service.dart';
+import 'package:pickfew/theme/app_colors.dart';
+import 'package:pickfew/widgets/asset_thumbnail.dart';
+import 'package:pickfew/widgets/media_card.dart';
 
 final _png = Uint8List.fromList(const [
   0x89,
