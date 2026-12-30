@@ -1,6 +1,8 @@
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
 
 class GradientProgressIndicator extends StatefulWidget {
   final double? value;
@@ -65,9 +67,6 @@ class _GradientProgressIndicatorState extends State<GradientProgressIndicator>
   }
 }
 
-const _startColor = Color(0xFF6C5CE7);
-const _endColor = Color(0xFFA855F7);
-
 class _IndeterminatePainter extends CustomPainter {
   final double rotation;
   final double strokeWidth;
@@ -86,7 +85,11 @@ class _IndeterminatePainter extends CustomPainter {
     final gradient = SweepGradient(
       startAngle: 0,
       endAngle: sweepAngle,
-      colors: const [Color(0x006C5CE7), _startColor, _endColor],
+      colors: [
+        AppColors.primary.withValues(alpha: 0),
+        AppColors.primary,
+        AppColors.primaryLight,
+      ],
       stops: const [0.0, 0.4, 1.0],
       transform: GradientRotation(startAngle),
     );
@@ -104,7 +107,11 @@ class _IndeterminatePainter extends CustomPainter {
       center.dx + radius * cos(tipAngle),
       center.dy + radius * sin(tipAngle),
     );
-    canvas.drawCircle(tipCenter, strokeWidth / 2, Paint()..color = _endColor);
+    canvas.drawCircle(
+      tipCenter,
+      strokeWidth / 2,
+      Paint()..color = AppColors.primaryLight,
+    );
   }
 
   @override
@@ -130,7 +137,7 @@ class _DeterminatePainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: radius);
 
     final trackPaint = Paint()
-      ..color = _startColor.withValues(alpha: 0.15)
+      ..color = AppColors.primary.withValues(alpha: 0.15)
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
     canvas.drawCircle(center, radius, trackPaint);
@@ -143,7 +150,7 @@ class _DeterminatePainter extends CustomPainter {
     final gradient = SweepGradient(
       startAngle: 0,
       endAngle: sweepAngle,
-      colors: const [_startColor, _endColor],
+      colors: const [AppColors.primary, AppColors.primaryLight],
       stops: const [0.0, 1.0],
       transform: const GradientRotation(startAngle),
     );

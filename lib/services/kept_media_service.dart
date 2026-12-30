@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -18,19 +19,28 @@ class KeptMediaService {
   Future<void> init() async {
     if (_isInitialized) return;
 
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, 'kept_media.db');
-
-    _database = await openDatabase(path, version: 1, onCreate: _onCreate);
-    await _loadFromDatabase();
+    try {
+      final dbPath = await getDatabasesPath();
+      final path = join(dbPath, 'kept_media.db');
+      _database = await openDatabase(path, version: 1, onCreate: _onCreate);
+      await _loadFromDatabase();
+    } catch (e) {
+      debugPrint('KeptMediaService running in memory: $e');
+      _database = null;
+    }
     _isInitialized = true;
   }
 
   Future<void> initWithDatabase(Database database) async {
     if (_isInitialized) return;
 
-    _database = database;
-    await _loadFromDatabase();
+    try {
+      _database = database;
+      await _loadFromDatabase();
+    } catch (e) {
+      debugPrint('KeptMediaService running in memory: $e');
+      _database = null;
+    }
     _isInitialized = true;
   }
 
@@ -63,18 +73,18 @@ class KeptMediaService {
     final toFlush = List<String>.from(_pendingKeptIds);
     _pendingKeptIds.clear();
 
-    await _insertBatch(toFlush);
+    if (!await _insertBatch(toFlush)) {
+      _pendingKeptIds.addAll(toFlush.where(_keptIds.contains));
+    }
   }
+
+  bool get hasPendingKept => _pendingKeptIds.isNotEmpty;
 
   Future<void> addKept(String assetId) async {
     if (_keptIds.contains(assetId)) return;
 
     _keptIds.add(assetId);
-    await _database?.insert(
-      'kept_media',
-      {'asset_id': assetId},
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    if (!await _insertBatch([assetId])) _pendingKeptIds.add(assetId);
   }
 
   Future<void> addKeptBatch(List<String> assetIds) async {
@@ -82,31 +92,44 @@ class KeptMediaService {
     if (newIds.isEmpty) return;
 
     _keptIds.addAll(newIds);
-    await _insertBatch(newIds);
+    if (!await _insertBatch(newIds)) _pendingKeptIds.addAll(newIds);
   }
 
   Future<void> removeKept(String assetId) async {
     _keptIds.remove(assetId);
-    await _database?.delete(
-      'kept_media',
-      where: 'asset_id = ?',
-      whereArgs: [assetId],
-    );
+    _pendingKeptIds.remove(assetId);
+    try {
+      await _database?.delete(
+        'kept_media',
+        where: 'asset_id = ?',
+        whereArgs: [assetId],
+      );
+    } catch (e) {
+      debugPrint('KeptMediaService delete failed: $e');
+    }
   }
 
   Set<String> get keptIds => Set.unmodifiable(_keptIds);
 
   int get keptCount => _keptIds.length;
 
-  Future<void> _insertBatch(List<String> ids) async {
-    final batch = _database?.batch();
-    for (final id in ids) {
-      batch?.insert(
-        'kept_media',
-        {'asset_id': id},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+  Future<bool> _insertBatch(List<String> ids) async {
+    final database = _database;
+    if (database == null) return false;
+    try {
+      final batch = database.batch();
+      for (final id in ids) {
+        batch.insert(
+          'kept_media',
+          {'asset_id': id},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await batch.commit(noResult: true);
+      return true;
+    } catch (e) {
+      debugPrint('KeptMediaService write failed: $e');
+      return false;
     }
-    await batch?.commit(noResult: true);
   }
 }

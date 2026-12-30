@@ -1,17 +1,20 @@
+import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
+
+import '../services/device_info_channel.dart';
 
 class MediaItem {
   final AssetEntity asset;
   final bool isVideo;
   final bool isLivePhoto;
-  final String title;
+  final String? title;
   final DateTime? createDate;
 
   const MediaItem({
     required this.asset,
     required this.isVideo,
     this.isLivePhoto = false,
-    required this.title,
+    this.title,
     this.createDate,
   });
 
@@ -20,15 +23,14 @@ class MediaItem {
       asset: asset,
       isVideo: asset.type == AssetType.video,
       isLivePhoto: asset.isLivePhoto,
-      title: (asset.title != null && asset.title!.isNotEmpty) ? asset.title! : asset.relativePath ?? 'Sem titulo',
+      title: (asset.title != null && asset.title!.isNotEmpty) ? asset.title : asset.relativePath,
       createDate: asset.createDateTime,
     );
   }
 
   Future<int> get fileSizeAsync async {
-    final file = await asset.file;
-    if (file != null) return await file.length();
-    return 0;
+    final sizes = await DeviceInfoChannel().localFileSizes([asset.id]);
+    return sizes[asset.id] ?? 0;
   }
 
   static String formatSize(int bytes) {
@@ -36,16 +38,11 @@ class MediaItem {
     const mb = kb * 1024;
     const gb = mb * 1024;
 
-    if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
-    if (bytes >= mb) return '${(bytes / mb).toStringAsFixed(1)} MB';
-    if (bytes >= kb) return '${(bytes / kb).toStringAsFixed(1)} KB';
+    final decimal = NumberFormat('0.0');
+    if (bytes >= gb) return '${decimal.format(bytes / gb)} GB';
+    if (bytes >= mb) return '${decimal.format(bytes / mb)} MB';
+    if (bytes >= kb) return '${decimal.format(bytes / kb)} KB';
     return '$bytes B';
-  }
-
-  String get formattedDate {
-    if (createDate == null) return 'Data desconhecida';
-    final d = createDate!;
-    return '${_pad(d.day)}/${_pad(d.month)}/${d.year}';
   }
 
   String get formattedDuration {

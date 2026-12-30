@@ -1,0 +1,369 @@
+{
+  "@@locale": "es",
+  "appTitle": "Pickfew",
+  "duplicatesTitle": "Fotos duplicadas",
+  "deleteSelected": "Eliminar ({count})",
+  "@deleteSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "retry": "Intentar de nuevo",
+  "emptyTitle": "No se encontraron fotos duplicadas",
+  "emptySubtitle": "Tus fotos están organizadas.",
+  "deleting": "Eliminando archivos",
+  "deletedSnack": "{count, plural, =0{Ningún archivo eliminado} =1{1 archivo eliminado} other{{count} archivos eliminados}}",
+  "@deletedSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "summaryGroups": "grupos",
+  "summaryDuplicates": "duplicadas",
+  "summaryPhotos": "fotos",
+  "groupPhotoCount": "{count, plural, =0{Ninguna foto} =1{1 foto} other{{count} fotos}}",
+  "@groupPhotoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupSelectedCount": "{count, plural, =0{Ninguna seleccionada} =1{1 seleccionada} other{{count} seleccionadas}}",
+  "@groupSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keep": "Conservar",
+  "deleteCopies": "Eliminar copias",
+  "copyLabel": "Copia",
+  "largeVideosTitle": "Videos grandes",
+  "allClean": "Todo limpio por aquí",
+  "loadingFromICloud": "Cargando desde iCloud",
+  "videoLoadFailed": "No se pudo cargar el video",
+  "selectVideos": "Selecciona videos",
+  "videosSelectionLabel": "{count, plural, =0{Ningún video} =1{1 video} other{{count} videos}}, {size}",
+  "@videosSelectionLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homePro": "PRO",
+  "homeDevicePhone": "Teléfono",
+  "homeStorageOf": "de {total}",
+  "homeLegendPhotos": "Fotos",
+  "homeLegendVideos": "Videos",
+  "homeLegendOther": "Otros",
+  "homeFreeable": "Puedes liberar",
+  "homeFreeableCloudOnly": "{cloud} en iCloud",
+  "homeFreeableSplit": "{iphone} en el iPhone · {cloud} en iCloud",
+  "homeScanGallery": "Analizando tu galería",
+  "homeScanGalleryCount": "Analizando tu galería · {done} de {total}",
+  "homeScanPaused": "En pausa para no calentar el iPhone",
+  "homeTip": "Toca una categoría para liberar espacio",
+  "homeTipOk": "OK",
+  "homeSectionClean": "Limpiar",
+  "homeSectionOthers": "Otras",
+  "homeSectionOnThisDay": "Tal día como hoy",
+  "onThisDayItems": "{count, plural, =0{Ningún elemento} =1{1 elemento} other{{count} elementos}}",
+  "homeSectionReview": "Revisar",
+  "homeMostSpace": "Más espacio",
+  "homeAllClean": "Todo limpio",
+  "homeReviewTitle": "Revisar fotos una a una",
+  "homeReviewSubtitle": "Conservar o eliminar",
+  "categoryDuplicates": "Duplicadas",
+  "categoryBlurry": "Borrosas",
+  "categoryScreenshots": "Capturas",
+  "homePhotosSize": "{count, plural, =0{Ninguna foto} =1{1 foto} other{{count} fotos}} · {size}",
+  "homeVideosSize": "{count, plural, =0{Ningún video} =1{1 video} other{{count} videos}} · {size}",
+  "permissionTitle": "Acceso a las fotos",
+  "permissionBody": "Pickfew mira tus fotos en el propio teléfono para encontrar lo que puedes liberar.",
+  "permissionAllow": "Permitir acceso",
+  "permissionDeniedBody": "El acceso a las fotos está desactivado. Actívalo en Ajustes para que Pickfew encuentre qué liberar.",
+  "permissionOpenSettings": "Abrir Ajustes",
+  "homeStorageUnavailable": "Almacenamiento no disponible",
+  "delete": "Eliminar",
+  "cancel": "Cancelar",
+  "continueLabel": "Continuar",
+  "undo": "Deshacer",
+  "select": "Seleccionar",
+  "deselect": "Deseleccionar",
+  "estimatedSavings": "Libera ~{size}",
+  "@estimatedSavings": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "selectedFilesTitle": "{count, plural, =0{Nada seleccionado} =1{1 archivo seleccionado} other{{count} archivos seleccionados}}",
+  "@selectedFilesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPhotosTitle": "{count, plural, =0{Ninguna foto seleccionada} =1{1 foto seleccionada} other{{count} fotos seleccionadas}}",
+  "@selectedPhotosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedPrintsTitle": "{count, plural, =0{Ninguna captura seleccionada} =1{1 captura seleccionada} other{{count} capturas seleccionadas}}",
+  "@selectedPrintsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPhotosSnack": "{count, plural, =0{Ninguna foto eliminada} =1{1 foto eliminada} other{{count} fotos eliminadas}}",
+  "@deletedPhotosSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletedPrintsSnack": "{count, plural, =0{Ninguna captura eliminada} =1{1 captura eliminada} other{{count} capturas eliminadas}}",
+  "@deletedPrintsSnack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keptFiles": "{count, plural, =0{Ningún archivo conservado} =1{1 archivo conservado} other{{count} archivos conservados}}",
+  "@keptFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =0{Ningún archivo} =1{1 archivo} other{{count} archivos}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesToDelete": "{count, plural, =0{Ningún archivo para eliminar} =1{1 archivo para eliminar} other{{count} archivos para eliminar}}",
+  "@filesToDelete": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletingFilesCount": "{count, plural, =0{Eliminando...} =1{Eliminando 1 archivo...} other{Eliminando {count} archivos...}}",
+  "@deletingFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "positionOfTotal": "{current} de {total}",
+  "@positionOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gallery": "Galería",
+  "allMedia": "Todo el contenido",
+  "yearsAgo": "{years, plural, =0{Este año} =1{Hace 1 año} other{Hace {years} años}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingFiles": "Cargando archivos...",
+  "reviewAgain": "Revisar de nuevo",
+  "chooseAnotherPeriod": "Elegir otro período",
+  "nothingLeft": "Ya no tienes fotos ni videos.",
+  "reviewDone": "¡Revisión completada!",
+  "deleteNowOrContinue": "¿Eliminar ahora o seguir?",
+  "printsEmptyTitle": "No se encontraron capturas",
+  "groupPrintCount": "{count, plural, =0{Ninguna captura} =1{1 captura} other{{count} capturas}}",
+  "printsSectionMeta": "{count} · {size}",
+  "printsMarkAll": "Marcar todas",
+  "printsUnmarkAll": "Desmarcar",
+  "printsDeleteButton": "{count, plural, =0{Ninguna captura seleccionada} =1{Eliminar 1 captura · {size}} other{Eliminar {count} capturas · {size}}}",
+  "@groupPrintCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ageLastWeek": "Última semana",
+  "ageLastMonth": "Último mes",
+  "ageLast3Months": "Últimos 3 meses",
+  "ageLast6Months": "Últimos 6 meses",
+  "ageOlderThan6Months": "Más de 6 meses",
+  "blurryTitle": "Fotos borrosas",
+  "blurryEmptyTitle": "No se encontraron fotos borrosas",
+  "blurLevelHeavy": "Muy borrosa",
+  "blurLevelMedium": "Borrosa",
+  "blurLevelLight": "Ligeramente borrosa",
+  "blurryEmptySubtitle": "¡Tus fotos se ven nítidas!",
+  "blurryCount": "{count, plural, =0{Ninguna foto borrosa} =1{1{plus} foto borrosa} other{{count}{plus} fotos borrosas}}",
+  "@blurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "plus": {
+        "type": "String"
+      }
+    }
+  },
+  "blurryHint": "Fotos con poca nitidez",
+  "infoName": "Nombre",
+  "infoDate": "Fecha",
+  "infoSize": "Tamaño",
+  "infoCalculating": "Calculando...",
+  "infoDimensions": "Dimensiones",
+  "infoDuration": "Duración",
+  "infoType": "Tipo",
+  "unknownTitle": "Sin título",
+  "unknownDate": "Fecha desconocida",
+  "shareError": "No se pudo compartir: {error}",
+  "@shareError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "markToDelete": "Marcar para eliminar",
+  "markedToDelete": "Seleccionada",
+  "notifChannelCleanup": "Notificaciones de limpieza",
+  "notifChannelCleanupDescription": "Avisos sobre la limpieza y organización de fotos",
+  "notifChannelWeekly": "Limpieza semanal",
+  "notifChannelWeeklyDescription": "Recordatorios semanales para limpiar la galería",
+  "notifChannelOnThisDayDescription": "Recordatorios diarios de recuerdos",
+  "notifCleanupTitle": "¡Hora de limpiar!",
+  "notifCleanupBody": "{items}. ¡Libera {size} GB!",
+  "@notifCleanupBody": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBlurryCount": "{count, plural, =0{Ninguna foto borrosa} =1{1 foto borrosa} other{{count} fotos borrosas}}",
+  "@notifBlurryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDuplicatesCount": "{count, plural, =0{Ninguna duplicada} =1{1 duplicada} other{{count} duplicadas}}",
+  "@notifDuplicatesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifStorageTitle": "¡Galería llena!",
+  "notifStorageBody": "Tienes {count, plural, =0{ninguna foto} =1{1 foto} other{{count} fotos}}. Libera {size} GB.",
+  "@notifStorageBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMemoriesTitle": "{years, plural, =0{Recuerdos de este día} =1{Recuerdos de hace 1 año} other{Recuerdos de hace {years} años}}",
+  "@notifMemoriesTitle": {
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "notifMemoriesBody": "Tienes {count, plural, =0{ninguna foto} =1{1 foto} other{{count} fotos}} para revisar",
+  "@notifMemoriesBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifOldPhotosTitle": "Fotos antiguas",
+  "notifOldPhotosBody": "Tienes {count, plural, =0{ninguna foto} =1{1 foto} other{{count} fotos}} de {year} que nunca se organizaron",
+  "@notifOldPhotosBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "notifWeeklyTitle": "¿Organizamos la galería?",
+  "notifWeeklyBody": "Hay fotos esperando una limpieza. ¡Échales un vistazo!",
+  "notifOnThisDayBody": "Hay recuerdos de hace años esperándote",
+  "limitTitle": "Ya elegiste",
+  "limitItems": "{count, plural, =0{ningún elemento} =1{1 elemento} other{{count} elementos}}",
+  "limitBody": "Gratis puedes borrar {limit} elementos por día. Con PRO borras todo ahora.",
+  "limitUnlock": "Desbloquear con PRO",
+  "limitDeleteOnly": "{count, plural, =0{No borrar hoy} =1{Borrar solo 1 hoy} other{Borrar solo {count} hoy}}",
+  "paywallClose": "Cerrar",
+  "paywallFreeable": "para liberar",
+  "paywallCloud": "en iCloud",
+  "paywallCloudExtra": "+ {size} en iCloud",
+  "paywallCopiesAndPrints": "copias y capturas",
+  "paywallBenefitUnlimited": "Borrar sin límite",
+  "paywallBenefitBatch": "Borrar copias y capturas de una vez",
+  "paywallBenefitVideos": "Videos grandes en lote",
+  "paywallBestValue": "MEJOR VALOR",
+  "paywallAnnual": "Anual",
+  "paywallAnnualPrice": "{price} por año",
+  "paywallWeekly": "Semanal",
+  "paywallWeeklyTrial": "3 días gratis, luego {price} por semana",
+  "paywallPerWeek": "por semana",
+  "paywallContinue": "Continuar",
+  "paywallFooter": "Pago seguro con la App Store · Cancela cuando quieras",
+  "paywallRestore": "Restaurar compras",
+  "paywallTerms": "Términos",
+  "paywallPrivacy": "Privacidad",
+  "paywallUnavailable": "La suscripción aún no está disponible. Inténtalo más tarde.",
+  "paywallPurchaseFailed": "No se pudo completar la compra.",
+  "paywallRestoreNone": "No se encontró ninguna suscripción.",
+  "paywallTitle": "Pickfew PRO"
+}

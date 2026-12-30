@@ -1,93 +1,53 @@
-import 'dart:async';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:photo_manager/photo_manager.dart';
-
-import '../models/media_item.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_extension.dart';
+import '../services/analytics.dart';
 import '../services/blur_detection_service.dart';
-import '../services/media_service.dart';
+import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
+import '../theme/app_colors.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
+import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
+import 'scanner_list_refresh.dart';
 
-const _backgroundColor = Color(0xFF0f0f1a);
-const _cardColor = Color(0xFF1a1a2e);
-const _accentColor = Color(0xFF9B59B6);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+String blurLevelLabel(AppLocalizations l10n, BlurLevel level) =>
+    switch (level) {
+      BlurLevel.heavy => l10n.blurLevelHeavy,
+      BlurLevel.medium => l10n.blurLevelMedium,
+      BlurLevel.light => l10n.blurLevelLight,
+    };
 
 class BlurryPhotosScreen extends StatefulWidget {
-  const BlurryPhotosScreen({super.key});
+  const BlurryPhotosScreen({super.key, required this.scanner});
+
+  final CategoryScanner scanner;
 
   @override
   State<BlurryPhotosScreen> createState() => _BlurryPhotosScreenState();
 }
 
-class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
-  final BlurDetectionService _detector = BlurDetectionService();
-  final MediaService _mediaService = MediaService();
+class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
+    with ScannerListRefresh {
 
-  bool _isScanning = true;
   bool _isDeleting = false;
   List<BlurryPhoto> _blurryPhotos = [];
   final Set<String> _selectedToDelete = {};
-  int _progress = 0;
-  int _total = 0;
-  String? _error;
-  StreamSubscription<BlurryScanProgress>? _subscription;
 
   @override
-  void initState() {
-    super.initState();
-    _scan();
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
-  }
+  CategoryId get category => CategoryId.blurry;
 
-  void _scan() {
-    _subscription?.cancel();
-
-    setState(() {
-      _isScanning = true;
-      _isDeleting = false;
-      _progress = 0;
-      _total = 0;
-      _blurryPhotos = [];
-      _selectedToDelete.clear();
-      _error = null;
-    });
-
-    _subscription = _detector.detectBlurryPhotosStream().listen(
-      (event) {
-        if (!mounted) return;
-
-        setState(() {
-          _progress = event.current;
-          _total = event.total;
-          _blurryPhotos = event.blurryPhotos;
-
-          if (event.isComplete) {
-            _isScanning = false;
-          }
-
-          if (event.error != null) {
-            _error = event.error;
-          }
-        });
-      },
-      onError: (e) {
-        if (!mounted) return;
-        setState(() {
-          _isScanning = false;
-          _error = e.toString();
-        });
-      },
-    );
+  @override
+  void readLists() {
+    _blurryPhotos = widget.scanner.blurryPhotos();
   }
 
   void _toggleSelection(BlurryPhoto photo) {
@@ -109,14 +69,6 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
     setState(() => _selectedToDelete.clear());
   }
 
-  Future<int> _computeTotalSize(List<MediaItem> items) async {
-    int total = 0;
-    for (final item in items) {
-      total += await item.fileSizeAsync;
-    }
-    return total;
-  }
-
   Future<void> _deleteSelected() async {
     if (_selectedToDelete.isEmpty) return;
 
@@ -124,16 +76,17 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
         .where((p) => _selectedToDelete.contains(p.item.asset.id))
         .map((p) => p.item)
         .toList();
-
-    final sizeFuture = _computeTotalSize(toDelete);
+    final bytes = toDelete.fold<int>(
+      0,
+      (sum, i) => sum + widget.scanner.sizeOf(i.asset.id),
+    );
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
-        sizeFuture: sizeFuture,
-        itemLabel: 'fotos selecionadas',
+        title: context.l10n.selectedPhotosTitle(toDelete.length),
+        sizeFuture: Future.value(bytes),
       ),
     );
 
@@ -141,17 +94,24 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
 
     setState(() => _isDeleting = true);
 
-    final deleted = await _mediaService.deleteMultipleMedia(toDelete);
+    final deleted = await deleteWithinLimit(context, [
+      for (final item in toDelete) item.asset.id,
+    ], bytes: bytes, category: DeleteCategory.blurry);
+    widget.scanner.forget(deleted);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$deleted fotos apagadas'),
-          backgroundColor: _successColor,
-        ),
-      );
-      _scan();
-    }
+    if (!mounted) return;
+
+    setState(() {
+      readLists();
+      _selectedToDelete.removeAll(deleted);
+      _isDeleting = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.l10n.deletedPhotosSnack(deleted.length)),
+        backgroundColor: AppColors.success,
+      ),
+    );
   }
 
   bool get _allSelected =>
@@ -164,9 +124,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (_error != null && _blurryPhotos.isEmpty) {
-      body = _ErrorWidget(error: _error!, onRetry: _scan);
-    } else if (!_isScanning && _blurryPhotos.isEmpty) {
+    } else if (!isScanning && _blurryPhotos.isEmpty) {
       body = const _EmptyWidget();
     } else {
       body = _BlurryPhotosList(
@@ -177,24 +135,25 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
         onDeselectAll: _deselectAll,
         onOpenViewer: _openViewer,
         allSelected: _allSelected,
-        isScanning: _isScanning,
-        progress: _progress,
-        total: _total,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Fotos Borradas',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          context.l10n.blurryTitle,
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           if (_blurryPhotos.isNotEmpty &&
@@ -202,10 +161,10 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
               !_isDeleting)
             TextButton.icon(
               onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete, color: _deleteColor),
+              icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
-                'Apagar (${_selectedToDelete.length})',
-                style: const TextStyle(color: _deleteColor),
+                context.l10n.deleteSelected(_selectedToDelete.length),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
         ],
@@ -230,56 +189,10 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen> {
               }
             });
           },
-          accentColor: _accentColor,
+          accentColor: AppColors.primary,
         ),
       ),
     ).then((_) => setState(() {}));
-  }
-}
-
-class _ErrorWidget extends StatelessWidget {
-  final String error;
-  final VoidCallback onRetry;
-
-  const _ErrorWidget({required this.error, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Erro ao analisar fotos',
-            style: TextStyle(color: Colors.white, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              error,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: _accentColor),
-            child: const Text(
-              'Tentar novamente',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -292,20 +205,16 @@ class _EmptyWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.blur_off,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.blur_off, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Nenhuma foto borrada encontrada',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+          Text(
+            context.l10n.blurryEmptyTitle,
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
-            'Suas fotos estão nítidas!',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            context.l10n.blurryEmptySubtitle,
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -324,9 +233,9 @@ class _DeletingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 24),
-          const Text(
-            'Apagando fotos...',
-            style: TextStyle(color: Colors.white),
+          Text(
+            context.l10n.deleting,
+            style: TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -342,9 +251,7 @@ class _BlurryPhotosList extends StatelessWidget {
   final VoidCallback onDeselectAll;
   final void Function(int) onOpenViewer;
   final bool allSelected;
-  final bool isScanning;
-  final int progress;
-  final int total;
+  final ValueListenable<ScanProgress?>? progress;
 
   const _BlurryPhotosList({
     required this.photos,
@@ -354,13 +261,13 @@ class _BlurryPhotosList extends StatelessWidget {
     required this.onDeselectAll,
     required this.onOpenViewer,
     required this.allSelected,
-    required this.isScanning,
     required this.progress,
-    required this.total,
   });
 
   @override
   Widget build(BuildContext context) {
+    final progress = this.progress;
+    final isScanning = progress != null;
     return Column(
       children: [
         _BlurryPhotosHeader(
@@ -371,25 +278,42 @@ class _BlurryPhotosList extends StatelessWidget {
           onSelectAll: onSelectAll,
           onDeselectAll: onDeselectAll,
         ),
-        if (isScanning) _ScanningIndicator(progress: progress, total: total),
+        if (progress != null) _ScanningIndicator(progress: progress),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1,
-            ),
-            itemCount: photos.length,
-            itemBuilder: (context, index) {
-              final photo = photos[index];
-              final isSelected = selectedToDelete.contains(photo.item.asset.id);
-              return _BlurryPhotoThumb(
-                photo: photo,
-                isSelected: isSelected,
-                onTap: () => onToggleSelection(photo),
-                onOpenViewer: () => onOpenViewer(index),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cell = (constraints.maxWidth - 32 - 16) / 3 - 6;
+              return GridView.builder(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1,
+                ),
+                itemCount: photos.length,
+                itemBuilder: (context, index) {
+                  final photo = photos[index];
+                  final isSelected = selectedToDelete.contains(
+                    photo.item.asset.id,
+                  );
+                  if (index % 3 == 0) {
+                    prefetchThumbnails(
+                      [
+                        for (final next in photos.skip(index + 3).take(3))
+                          next.item.asset,
+                      ],
+                      Size.square(cell),
+                      MediaQuery.devicePixelRatioOf(context),
+                    );
+                  }
+                  return _BlurryPhotoThumb(
+                    photo: photo,
+                    isSelected: isSelected,
+                    onTap: () => onToggleSelection(photo),
+                    onOpenViewer: () => onOpenViewer(index),
+                  );
+                },
               );
             },
           ),
@@ -422,9 +346,9 @@ class _BlurryPhotosHeader extends StatelessWidget {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _accentColor.withValues(alpha: 0.2),
+        color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _accentColor.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -434,12 +358,12 @@ class _BlurryPhotosHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.blur_on, color: _accentColor, size: 20),
+                  const Icon(Icons.blur_on, color: AppColors.primary, size: 20),
                   const SizedBox(width: 8),
                   Text(
-                    '$photoCount${isScanning ? '+' : ''} fotos borradas',
+                    context.l10n.blurryCount(photoCount, isScanning ? '+' : ''),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -448,11 +372,8 @@ class _BlurryPhotosHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Fotos com pouca nitidez',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  fontSize: 12,
-                ),
+                context.l10n.blurryHint,
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ],
           ),
@@ -460,8 +381,8 @@ class _BlurryPhotosHeader extends StatelessWidget {
             TextButton(
               onPressed: allSelected ? onDeselectAll : onSelectAll,
               child: Text(
-                allSelected ? 'Desmarcar' : 'Selecionar',
-                style: const TextStyle(color: _accentColor),
+                allSelected ? context.l10n.deselect : context.l10n.select,
+                style: const TextStyle(color: AppColors.primary),
               ),
             ),
         ],
@@ -471,55 +392,25 @@ class _BlurryPhotosHeader extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final int progress;
-  final int total;
+  final ValueListenable<ScanProgress?> progress;
 
-  const _ScanningIndicator({required this.progress, required this.total});
+  const _ScanningIndicator({required this.progress});
 
   @override
   Widget build(BuildContext context) {
-    final percent = total > 0 ? (progress / total * 100).toInt() : 0;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 20,
-            height: 20,
-            child: GradientProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Analisando fotos...',
-                  style: TextStyle(color: Colors.white, fontSize: 13),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$progress / $total ($percent%)',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.5),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }
 
-class _BlurryPhotoThumb extends StatefulWidget {
+class _BlurryPhotoThumb extends StatelessWidget {
   final BlurryPhoto photo;
   final bool isSelected;
   final VoidCallback onTap;
@@ -533,36 +424,14 @@ class _BlurryPhotoThumb extends StatefulWidget {
   });
 
   @override
-  State<_BlurryPhotoThumb> createState() => _BlurryPhotoThumbState();
-}
-
-class _BlurryPhotoThumbState extends State<_BlurryPhotoThumb> {
-  Uint8List? _thumbnail;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThumbnail();
-  }
-
-  Future<void> _loadThumbnail() async {
-    try {
-      final thumb = await widget.photo.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(200, 200), quality: 80)
-          .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      if (mounted && thumb != null) setState(() => _thumbnail = thumb);
-    } catch (_) {}
-  }
-
-  @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
+      onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: widget.isSelected ? _deleteColor : Colors.transparent,
+            color: isSelected ? AppColors.danger : Colors.transparent,
             width: 3,
           ),
         ),
@@ -571,14 +440,7 @@ class _BlurryPhotoThumbState extends State<_BlurryPhotoThumb> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(9),
-              child: _thumbnail != null
-                  ? Image.memory(_thumbnail!, fit: BoxFit.cover)
-                  : Container(
-                      color: const Color(0xFF2a2a3e),
-                      child: const Center(
-                        child: GradientProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
+              child: AssetThumbnail(asset: photo.item.asset),
             ),
             Positioned(
               bottom: 0,
@@ -591,7 +453,7 @@ class _BlurryPhotoThumbState extends State<_BlurryPhotoThumb> {
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 0.8),
+                      AppColors.textPrimary.withValues(alpha: 0.8),
                       Colors.transparent,
                     ],
                   ),
@@ -601,9 +463,9 @@ class _BlurryPhotoThumbState extends State<_BlurryPhotoThumb> {
                   ),
                 ),
                 child: Text(
-                  widget.photo.blurLabel,
+                  blurLevelLabel(context.l10n, photo.blurLevel),
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
@@ -615,31 +477,31 @@ class _BlurryPhotoThumbState extends State<_BlurryPhotoThumb> {
               top: 4,
               right: 4,
               child: GestureDetector(
-                onTap: widget.onOpenViewer,
+                onTap: onOpenViewer,
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.black54,
+                    color: AppColors.textPrimary.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Icon(
                     Icons.fullscreen,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 16,
                   ),
                 ),
               ),
             ),
-            if (widget.isSelected)
+            if (isSelected)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(9),
-                  color: _deleteColor.withValues(alpha: 0.4),
+                  color: AppColors.danger.withValues(alpha: 0.4),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.check_circle,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 32,
                   ),
                 ),

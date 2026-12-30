@@ -6,57 +6,6 @@ import 'package:photo_manager/photo_manager.dart';
 import '../models/media_item.dart';
 import 'kept_media_service.dart';
 
-const _shortMonthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-const fullMonthNames = [
-  'Janeiro',
-  'Fevereiro',
-  'Março',
-  'Abril',
-  'Maio',
-  'Junho',
-  'Julho',
-  'Agosto',
-  'Setembro',
-  'Outubro',
-  'Novembro',
-  'Dezembro',
-];
-
-class DateGroup {
-  final DateTime date;
-  final int count;
-  final AssetPathEntity? album;
-
-  DateGroup({required this.date, required this.count, this.album});
-
-  String get label => '${_shortMonthNames[date.month - 1]} ${date.year}';
-}
-
-class OnThisDayGroup {
-  final int year;
-  final int day;
-  final int month;
-  final int count;
-  final AssetPathEntity? album;
-
-  OnThisDayGroup({
-    required this.year,
-    required this.day,
-    required this.month,
-    required this.count,
-    this.album,
-  });
-
-  DateTime get date => DateTime(year, month, day);
-
-  String get label {
-    final now = DateTime.now();
-    final yearsAgo = now.year - year;
-    return '$yearsAgo ${yearsAgo == 1 ? 'ano' : 'anos'} atrás';
-  }
-}
-
 class SwipeResult {
   final DateTime? date;
   final bool isOnThisDay;
@@ -80,139 +29,9 @@ class MediaService {
 
   final KeptMediaService _keptService = KeptMediaService();
 
-  ({List<DateGroup> months, List<OnThisDayGroup> onThisDay})? _cachedGalleryData;
-  Future<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})>? _loadingFuture;
-  bool _isLoadingAll = false;
-
-  final ValueNotifier<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})>
-      galleryDataNotifier = ValueNotifier((months: <DateGroup>[], onThisDay: <OnThisDayGroup>[]));
-
-  bool get isLoadingAll => _isLoadingAll;
-
-  ({List<DateGroup> months, List<OnThisDayGroup> onThisDay})? get cachedGalleryData =>
-      _cachedGalleryData;
-
-  void invalidateCache() {
-    _cachedGalleryData = null;
-    _loadingFuture = null;
-  }
-
   Future<bool> requestPermission() async {
     final permission = await PhotoManager.requestPermissionExtend();
-    return permission.isAuth;
-  }
-
-  Future<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})> loadGalleryData() {
-    _loadingFuture ??= _doLoadGalleryData().whenComplete(() => _loadingFuture = null);
-    return _loadingFuture!;
-  }
-
-  Future<({List<DateGroup> months, List<OnThisDayGroup> onThisDay})> _doLoadGalleryData() async {
-    final albums = await PhotoManager.getAssetPathList(type: RequestType.common, hasAll: true);
-    if (albums.isEmpty) return (months: <DateGroup>[], onThisDay: <OnThisDayGroup>[]);
-
-    final allPhotos = await albums.first.fetchPathProperties() ?? albums.first;
-    final count = await allPhotos.assetCountAsync;
-    const pageSize = 500;
-
-    final now = DateTime.now();
-    final Map<String, int> monthGroups = {};
-    final Map<int, int> onThisDayCounts = {};
-
-    _isLoadingAll = true;
-
-    for (var start = 0; start < count; start += pageSize) {
-      final end = (start + pageSize).clamp(0, count);
-      final assets = await allPhotos.getAssetListRange(start: start, end: end);
-      for (final asset in assets) {
-        if (_keptService.isKept(asset.id)) continue;
-
-        final dt = asset.createDateTime;
-        final key = '${dt.year}-${dt.month}';
-        monthGroups[key] = (monthGroups[key] ?? 0) + 1;
-
-        if (dt.month == now.month && dt.day == now.day && dt.year != now.year) {
-          onThisDayCounts[dt.year] = (onThisDayCounts[dt.year] ?? 0) + 1;
-        }
-      }
-      galleryDataNotifier.value = _buildResult(monthGroups, onThisDayCounts, now, allPhotos);
-    }
-
-    _isLoadingAll = false;
-    final result = _buildResult(monthGroups, onThisDayCounts, now, allPhotos);
-    _cachedGalleryData = result;
-    return result;
-  }
-
-  ({List<DateGroup> months, List<OnThisDayGroup> onThisDay}) _buildResult(
-    Map<String, int> monthGroups,
-    Map<int, int> onThisDayCounts,
-    DateTime now,
-    AssetPathEntity allPhotos,
-  ) {
-    final months = monthGroups.entries
-        .map((e) {
-          final parts = e.key.split('-');
-          return DateGroup(
-            date: DateTime(int.parse(parts[0]), int.parse(parts[1])),
-            count: e.value,
-            album: allPhotos,
-          );
-        })
-        .where((g) => g.count > 0)
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-
-    final onThisDay = onThisDayCounts.entries
-        .map((e) => OnThisDayGroup(
-              year: e.key,
-              day: now.day,
-              month: now.month,
-              count: e.value,
-              album: allPhotos,
-            ))
-        .toList()
-      ..sort((a, b) => b.year.compareTo(a.year));
-
-    return (months: months, onThisDay: onThisDay);
-  }
-
-  void updateMonthCount(DateTime month, int deletedCount, int keptCount) {
-    if (_cachedGalleryData == null) return;
-    final delta = deletedCount + keptCount;
-    if (delta == 0) return;
-
-    final updatedMonths = _cachedGalleryData!.months
-        .map((g) {
-          if (g.date.year == month.year && g.date.month == month.month) {
-            return DateGroup(date: g.date, count: g.count - delta, album: g.album);
-          }
-          return g;
-        })
-        .where((g) => g.count > 0)
-        .toList();
-
-    _cachedGalleryData = (months: updatedMonths, onThisDay: _cachedGalleryData!.onThisDay);
-    galleryDataNotifier.value = _cachedGalleryData!;
-  }
-
-  void updateOnThisDayCount(int year, int month, int day, int deletedCount, int keptCount) {
-    if (_cachedGalleryData == null) return;
-    final delta = deletedCount + keptCount;
-    if (delta == 0) return;
-
-    final updatedOnThisDay = _cachedGalleryData!.onThisDay
-        .map((g) {
-          if (g.year == year && g.month == month && g.day == day) {
-            return OnThisDayGroup(year: g.year, day: g.day, month: g.month, count: g.count - delta, album: g.album);
-          }
-          return g;
-        })
-        .where((g) => g.count > 0)
-        .toList();
-
-    _cachedGalleryData = (months: _cachedGalleryData!.months, onThisDay: updatedOnThisDay);
-    galleryDataNotifier.value = _cachedGalleryData!;
+    return permission.hasAccess;
   }
 
   Future<List<MediaItem>> loadMediaByDayAndYear({
@@ -264,6 +83,32 @@ class MediaService {
         .toList();
   }
 
+  Future<List<AssetEntity>> loadOnThisDay({int perYear = 100, int maxYearsBack = 20}) async {
+    final now = DateTime.now();
+    final found = <AssetEntity>[];
+    try {
+      for (var year = now.year - 1; year >= now.year - maxYearsBack; year--) {
+        if (now.month == 2 && now.day == 29 && DateTime(year, 2, 29).month != 2) continue;
+        final albums = await PhotoManager.getAssetPathList(
+          type: RequestType.common,
+          hasAll: true,
+          filterOption: FilterOptionGroup(
+            createTimeCond: DateTimeCond(
+              min: DateTime(year, now.month, now.day),
+              max: DateTime(year, now.month, now.day, 23, 59, 59),
+            ),
+          ),
+        );
+        if (albums.isEmpty) continue;
+        final assets = await albums.first.getAssetListRange(start: 0, end: perYear);
+        found.addAll(assets.where((asset) => !_keptService.isKept(asset.id)));
+      }
+    } catch (e) {
+      debugPrint('On this day failed: $e');
+    }
+    return found;
+  }
+
   Future<List<MediaItem>> loadAllMedia() async {
     final albums = await PhotoManager.getAssetPathList(type: RequestType.common, hasAll: true);
     if (albums.isEmpty) return [];
@@ -292,12 +137,14 @@ class MediaService {
     return deleteByIds(ids);
   }
 
-  Future<int> deleteByIds(List<String> ids) async {
+  Future<int> deleteByIds(List<String> ids) async =>
+      (await deleteReturningIds(ids)).length;
+
+  Future<List<String>> deleteReturningIds(List<String> ids) async {
     try {
-      final List<String> result = await PhotoManager.editor.deleteWithIds(ids);
-      return result.length;
+      return await PhotoManager.editor.deleteWithIds(ids);
     } catch (e) {
-      return 0;
+      return const [];
     }
   }
 

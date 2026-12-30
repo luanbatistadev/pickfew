@@ -1,101 +1,49 @@
-import 'dart:async';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:photo_manager/photo_manager.dart';
-
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/analytics.dart';
+import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
 import '../services/duplicate_detector_service.dart';
 import '../services/kept_media_service.dart';
-import '../services/media_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
+import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
-
-const _backgroundColor = Color(0xFF0f0f1a);
-const _cardColor = Color(0xFF1a1a2e);
-const _accentColor = Color(0xFF6C5CE7);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+import 'scanner_list_refresh.dart';
 
 class DuplicatesScreen extends StatefulWidget {
-  const DuplicatesScreen({super.key});
+  const DuplicatesScreen({super.key, required this.scanner});
+
+  final CategoryScanner scanner;
 
   @override
   State<DuplicatesScreen> createState() => _DuplicatesScreenState();
 }
 
-class _DuplicatesScreenState extends State<DuplicatesScreen> {
-  final DuplicateDetectorService _detector = DuplicateDetectorService();
-  final MediaService _mediaService = MediaService();
+class _DuplicatesScreenState extends State<DuplicatesScreen>
+    with ScannerListRefresh {
   final KeptMediaService _keptService = KeptMediaService();
 
-  bool _isScanning = true;
   bool _isDeleting = false;
   List<DuplicateGroup> _groups = [];
   final Set<String> _selectedToDelete = {};
-  int _progress = 0;
-  int _total = 0;
-  ScanPhase _phase = ScanPhase.loading;
-  String? _error;
-  StreamSubscription<DuplicateScanProgress>? _subscription;
 
   @override
-  void initState() {
-    super.initState();
-    _scan();
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
-  }
+  CategoryId get category => CategoryId.duplicates;
 
-  void _scan() {
-    _subscription?.cancel();
-
-    setState(() {
-      _isScanning = true;
-      _isDeleting = false;
-      _progress = 0;
-      _total = 0;
-      _phase = ScanPhase.loading;
-      _groups = [];
-      _selectedToDelete.clear();
-      _error = null;
-    });
-
-    _subscription = _detector.detectDuplicatesStream().listen(
-      (event) {
-        if (!mounted) return;
-
-        setState(() {
-          _progress = event.current;
-          _total = event.total;
-          _phase = event.phase;
-
-          if (event.newGroup != null) {
-            _groups.add(event.newGroup!);
-          }
-
-          if (event.isComplete) {
-            _isScanning = false;
-          }
-
-          if (event.error != null) {
-            _error = event.error;
-          }
-        });
-      },
-      onError: (e) {
-        if (!mounted) return;
-        setState(() {
-          _isScanning = false;
-          _error = e.toString();
-        });
-      },
-    );
+  @override
+  void readLists() {
+    _groups = widget.scanner.duplicateGroups();
   }
 
   void _toggleSelection(MediaItem item) {
@@ -109,11 +57,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   }
 
   void _selectAllExceptFirst(DuplicateGroup group) {
-    setState(() {
-      for (var i = 1; i < group.items.length; i++) {
-        _selectedToDelete.add(group.items[i].asset.id);
-      }
-    });
+    setState(() => _selectedToDelete.addAll(group.suggestedDeletions));
   }
 
   Future<void> _keepGroup(DuplicateGroup group) async {
@@ -132,14 +76,6 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     });
   }
 
-  Future<int> _computeTotalSize(List<MediaItem> items) async {
-    int total = 0;
-    for (final item in items) {
-      total += await item.fileSizeAsync;
-    }
-    return total;
-  }
-
   Future<void> _deleteSelected() async {
     if (_selectedToDelete.isEmpty) return;
 
@@ -151,16 +87,17 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         }
       }
     }
-
-    final sizeFuture = _computeTotalSize(toDelete);
+    final bytes = toDelete.fold<int>(
+      0,
+      (sum, i) => sum + widget.scanner.sizeOf(i.asset.id),
+    );
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
-        sizeFuture: sizeFuture,
-        itemLabel: 'arquivos selecionados',
+        title: context.l10n.selectedFilesTitle(toDelete.length),
+        sizeFuture: Future.value(bytes),
       ),
     );
 
@@ -168,31 +105,23 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
     setState(() => _isDeleting = true);
 
-    final deleted = await _mediaService.deleteMultipleMedia(toDelete);
+    final deleted = await deleteWithinLimit(context, [
+      for (final item in toDelete) item.asset.id,
+    ], bytes: bytes, category: DeleteCategory.duplicates);
+    widget.scanner.forget(deleted);
 
     if (!mounted) return;
 
     setState(() {
-      final updatedGroups = <DuplicateGroup>[];
-      for (final group in _groups) {
-        final remainingItems = group.items
-            .where((item) => !_selectedToDelete.contains(item.asset.id))
-            .toList();
-        if (remainingItems.length > 1) {
-          updatedGroups.add(
-            DuplicateGroup(items: remainingItems, totalSize: 0),
-          );
-        }
-      }
-      _groups = updatedGroups;
-      _selectedToDelete.clear();
+      readLists();
+      _selectedToDelete.removeAll(deleted);
       _isDeleting = false;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$deleted arquivos apagados'),
-        backgroundColor: _successColor,
+        content: Text(context.l10n.deletedSnack(deleted.length)),
+        backgroundColor: AppColors.success,
       ),
     );
   }
@@ -207,7 +136,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           initialIndex: initialIndex,
           selectedToDelete: _selectedToDelete,
           onToggleSelection: _toggleSelection,
-          accentColor: _accentColor,
+          accentColor: AppColors.primary,
         ),
       ),
     ).then((_) => setState(() {}));
@@ -219,9 +148,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (_error != null && _groups.isEmpty) {
-      body = _ErrorWidget(error: _error!, onRetry: _scan);
-    } else if (!_isScanning && _groups.isEmpty) {
+    } else if (!isScanning && _groups.isEmpty) {
       body = const _EmptyWidget();
     } else {
       body = _DuplicatesList(
@@ -231,25 +158,25 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         onSelectAllExceptFirst: _selectAllExceptFirst,
         onKeepGroup: _keepGroup,
         onOpenViewer: _openViewer,
-        isScanning: _isScanning,
-        progress: _progress,
-        total: _total,
-        phase: _phase,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Fotos Duplicadas',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          context.l10n.duplicatesTitle,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           if (_groups.isNotEmpty &&
@@ -257,61 +184,15 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
               !_isDeleting)
             TextButton.icon(
               onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete, color: _deleteColor),
+              icon: const Icon(Icons.delete, color: AppColors.danger),
               label: Text(
-                'Apagar (${_selectedToDelete.length})',
-                style: const TextStyle(color: _deleteColor),
+                context.l10n.deleteSelected(_selectedToDelete.length),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
         ],
       ),
       body: body,
-    );
-  }
-}
-
-class _ErrorWidget extends StatelessWidget {
-  final String error;
-  final VoidCallback onRetry;
-
-  const _ErrorWidget({required this.error, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Erro ao analisar fotos',
-            style: TextStyle(color: Colors.white, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              error,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: _accentColor),
-            child: const Text(
-              'Tentar novamente',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -328,17 +209,17 @@ class _EmptyWidget extends StatelessWidget {
           Icon(
             Icons.check_circle_outline,
             size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
+            color: AppColors.textSecondary,
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Nenhuma duplicata encontrada',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+          Text(
+            context.l10n.emptyTitle,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
-            'Suas fotos estão organizadas!',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            context.l10n.emptySubtitle,
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -357,9 +238,9 @@ class _DeletingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 24),
-          const Text(
-            'Apagando arquivos...',
-            style: TextStyle(color: Colors.white),
+          Text(
+            context.l10n.deleting,
+            style: const TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -374,10 +255,7 @@ class _DuplicatesList extends StatelessWidget {
   final void Function(DuplicateGroup) onSelectAllExceptFirst;
   final void Function(DuplicateGroup) onKeepGroup;
   final void Function(DuplicateGroup, int) onOpenViewer;
-  final bool isScanning;
-  final int progress;
-  final int total;
-  final ScanPhase phase;
+  final ValueListenable<ScanProgress?>? progress;
 
   const _DuplicatesList({
     required this.groups,
@@ -386,14 +264,13 @@ class _DuplicatesList extends StatelessWidget {
     required this.onSelectAllExceptFirst,
     required this.onKeepGroup,
     required this.onOpenViewer,
-    required this.isScanning,
     required this.progress,
-    required this.total,
-    required this.phase,
   });
 
   @override
   Widget build(BuildContext context) {
+    final progress = this.progress;
+    final isScanning = progress != null;
     final itemCount = groups.length + 1 + (isScanning ? 1 : 0);
 
     return ListView.builder(
@@ -409,11 +286,7 @@ class _DuplicatesList extends StatelessWidget {
         }
 
         if (isScanning && index == itemCount - 1) {
-          return _ScanningIndicator(
-            progress: progress,
-            total: total,
-            phase: phase,
-          );
+          return _ScanningIndicator(progress: progress);
         }
 
         final group = groups[index - 1];
@@ -456,9 +329,9 @@ class _DuplicatesSummary extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _accentColor.withValues(alpha: 0.2),
+        color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _accentColor.withValues(alpha: 0.3)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -466,17 +339,17 @@ class _DuplicatesSummary extends StatelessWidget {
           _SummaryItem(
             icon: Icons.photo_library,
             value: '$groupCount$suffix',
-            label: 'grupos',
+            label: context.l10n.summaryGroups,
           ),
           _SummaryItem(
             icon: Icons.content_copy,
             value: '$totalDuplicates$suffix',
-            label: 'duplicatas',
+            label: context.l10n.summaryDuplicates,
           ),
           _SummaryItem(
             icon: Icons.photo,
             value: '$totalPhotos$suffix',
-            label: 'fotos',
+            label: context.l10n.summaryPhotos,
           ),
         ],
       ),
@@ -485,66 +358,20 @@ class _DuplicatesSummary extends StatelessWidget {
 }
 
 class _ScanningIndicator extends StatelessWidget {
-  final int progress;
-  final int total;
-  final ScanPhase phase;
+  final ValueListenable<ScanProgress?> progress;
 
-  const _ScanningIndicator({
-    required this.progress,
-    required this.total,
-    required this.phase,
-  });
-
-  String get _phaseText {
-    switch (phase) {
-      case ScanPhase.loading:
-        return 'Carregando fotos...';
-      case ScanPhase.grouping:
-        return 'Agrupando por horário...';
-      case ScanPhase.hashing:
-        return 'Comparando imagens...';
-    }
-  }
+  const _ScanningIndicator({required this.progress});
 
   @override
   Widget build(BuildContext context) {
-    final percent = total > 0 ? (progress / total * 100).toInt() : 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: GradientProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _phaseText,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$progress / $total ($percent%)',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }
@@ -564,22 +391,19 @@ class _SummaryItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: _accentColor, size: 24),
+        Icon(icon, color: AppColors.primary, size: 24),
         const SizedBox(height: 4),
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         Text(
           label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
-          ),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
       ],
     );
@@ -606,19 +430,13 @@ class _DuplicateGroupCard extends StatelessWidget {
     required this.onOpenViewer,
   });
 
-  String get _dateTimeText {
-    if (group.items.isEmpty) return '';
-    final date = group.items.first.asset.createDateTime;
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year;
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month/$year às $hour:$minute';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final dateTimeText = group.items.isEmpty
+        ? ''
+        : DateFormat.yMd(
+            Localizations.localeOf(context).toString(),
+          ).add_Hm().format(group.items.first.asset.createDateTime);
     final selectedInGroup = group.items
         .where((i) => selectedToDelete.contains(i.asset.id))
         .length;
@@ -626,7 +444,7 @@ class _DuplicateGroupCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -642,13 +460,13 @@ class _DuplicateGroupCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: _accentColor,
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '${group.items.length} fotos',
+                    context.l10n.groupPhotoCount(group.items.length),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -657,30 +475,34 @@ class _DuplicateGroupCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _dateTimeText,
+                    dateTimeText,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
                 ),
                 if (selectedInGroup > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _deleteColor.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$selectedInGroup selecionadas',
-                        style: const TextStyle(
-                          color: _deleteColor,
-                          fontSize: 11,
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          context.l10n.groupSelectedCount(selectedInGroup),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
@@ -694,9 +516,9 @@ class _DuplicateGroupCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     child: Text(
-                      'Manter',
+                      context.l10n.keep,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -714,6 +536,14 @@ class _DuplicateGroupCard extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = group.items[index];
                 final isSelected = selectedToDelete.contains(item.asset.id);
+                prefetchThumbnails(
+                  [
+                    for (final next in group.items.skip(index + 1).take(3))
+                      next.asset,
+                  ],
+                  const Size(114, 154),
+                  MediaQuery.devicePixelRatioOf(context),
+                );
                 return _DuplicateThumb(
                   item: item,
                   isSelected: isSelected,
@@ -731,10 +561,12 @@ class _DuplicateGroupCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => onSelectAllExceptFirst(group),
                 icon: const Icon(Icons.auto_fix_high, size: 18),
-                label: const Text('Apagar cópias'),
+                label: Text(context.l10n.deleteCopies),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _deleteColor,
-                  side: BorderSide(color: _deleteColor.withValues(alpha: 0.5)),
+                  foregroundColor: AppColors.danger,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.5),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
@@ -746,7 +578,7 @@ class _DuplicateGroupCard extends StatelessWidget {
   }
 }
 
-class _DuplicateThumb extends StatefulWidget {
+class _DuplicateThumb extends StatelessWidget {
   final MediaItem item;
   final bool isSelected;
   final bool isFirst;
@@ -761,55 +593,28 @@ class _DuplicateThumb extends StatefulWidget {
     required this.onLongPress,
   });
 
-  @override
-  State<_DuplicateThumb> createState() => _DuplicateThumbState();
-}
-
-class _DuplicateThumbState extends State<_DuplicateThumb> {
-  Uint8List? _thumbnail;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThumbnail();
-  }
-
-  Future<void> _loadThumbnail() async {
-    try {
-      final thumb = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(300, 300), quality: 85)
-          .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      if (mounted && thumb != null) setState(() => _thumbnail = thumb);
-    } catch (_) {}
-  }
-
   Color get _borderColor {
-    if (widget.isSelected) return _deleteColor;
-    if (widget.isFirst) return _successColor;
+    if (isSelected) return AppColors.danger;
+    if (isFirst) return AppColors.success;
     return Colors.transparent;
-  }
-
-  double get _borderWidth {
-    if (widget.isSelected || widget.isFirst) return 3;
-    return 0;
   }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
+      onTap: onTap,
+      onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         width: 120,
         margin: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _borderColor, width: _borderWidth),
-          boxShadow: widget.isSelected
+          border: Border.all(color: _borderColor, width: 3),
+          boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: _deleteColor.withValues(alpha: 0.3),
+                    color: AppColors.danger.withValues(alpha: 0.3),
                     blurRadius: 8,
                     spreadRadius: 1,
                   ),
@@ -821,29 +626,18 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(11),
-              child: _thumbnail != null
-                  ? Image.memory(_thumbnail!, fit: BoxFit.cover)
-                  : Container(
-                      color: const Color(0xFF2a2a3e),
-                      child: const Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: GradientProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                    ),
+              child: AssetThumbnail(asset: item.asset),
             ),
-            if (widget.isSelected)
+            if (isSelected)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(11),
-                  color: _deleteColor.withValues(alpha: 0.5),
+                  color: AppColors.danger.withValues(alpha: 0.5),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.check_circle,
-                    color: Colors.white,
+                    color: AppColors.surface,
                     size: 40,
                   ),
                 ),
@@ -854,13 +648,15 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: widget.isFirst ? _successColor : Colors.black54,
+                  color: isFirst
+                      ? AppColors.success
+                      : AppColors.textPrimary.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  widget.isFirst ? 'Manter' : 'Cópia',
+                  isFirst ? context.l10n.keep : context.l10n.copyLabel,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
@@ -873,12 +669,12 @@ class _DuplicateThumbState extends State<_DuplicateThumb> {
               child: Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.black54,
+                  color: AppColors.textPrimary.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(
                   Icons.fullscreen,
-                  color: Colors.white,
+                  color: AppColors.surface,
                   size: 16,
                 ),
               ),

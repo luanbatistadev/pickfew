@@ -1,126 +1,63 @@
-import 'dart:collection';
+import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/photo_source.dart';
+import '../theme/app_colors.dart';
+import 'asset_thumbnail.dart';
 import 'gradient_progress_indicator.dart';
 import 'live_photo_preview.dart';
 import 'media_zoom_page.dart';
 import 'video_preview.dart';
 
-class CachedMediaData {
-  final Uint8List? thumbnail;
-  final Uint8List? lowResThumbnail;
-  int fileSize;
-
-  CachedMediaData({this.thumbnail, this.lowResThumbnail, this.fileSize = 0});
+Future<Uint8List?> loadCardThumbnail(
+  BuildContext context,
+  AssetEntity asset,
+  Size box, {
+  ThumbnailLoader loader = localThumbnailLoader,
+}) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  return ThumbnailMemoryCache.instance.load(
+    asset,
+    (box.width * dpr).round(),
+    (box.height * dpr).round(),
+    loader,
+  );
 }
 
-class ThumbnailCache {
-  static const _maxSize = 50;
-  static final LinkedHashMap<String, CachedMediaData> _cache = LinkedHashMap();
-  static final Map<String, Future<CachedMediaData>> _loadingFutures = {};
+Uint8List? cachedCardThumbnail(
+  BuildContext context,
+  AssetEntity asset,
+  Size box,
+) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  return ThumbnailMemoryCache.instance.best(
+    asset.id,
+    (box.width * dpr).round(),
+    (box.height * dpr).round(),
+  );
+}
 
-  static int get deviceThumbnailSize {
-    try {
-      final size = WidgetsBinding.instance.platformDispatcher.views.first.physicalSize;
-      return size.shortestSide.toInt().clamp(800, 1600);
-    } catch (_) {
-      return 1200;
-    }
-  }
-
-  static CachedMediaData? getCached(String id) {
-    final data = _cache.remove(id);
-    if (data == null) return null;
-    _cache[id] = data;
-    return data;
-  }
-
-  static void _put(String id, CachedMediaData data) {
-    _cache.remove(id);
-    _cache[id] = data;
-    while (_cache.length > _maxSize) {
-      _cache.remove(_cache.keys.first);
-    }
-  }
-
-  static Future<CachedMediaData> getMediaData(MediaItem item) async {
-    final id = item.asset.id;
-
-    final cached = getCached(id);
-    if (cached != null && cached.thumbnail != null) return cached;
-    if (_loadingFutures.containsKey(id)) return _loadingFutures[id]!;
-
-    final future = _loadThumbnail(item);
-    _loadingFutures[id] = future;
-
-    try {
-      return await future;
-    } finally {
-      _loadingFutures.remove(id);
-    }
-  }
-
-  static Future<CachedMediaData> _loadThumbnail(MediaItem item) async {
-    try {
-      final lowRes = await item.asset.thumbnailDataWithSize(
-        const ThumbnailSize(50, 50),
-        quality: 50,
-        format: ThumbnailFormat.jpeg,
-      );
-
-      final existing = _cache[item.asset.id];
-      if (existing == null || existing.thumbnail == null) {
-        _put(item.asset.id, CachedMediaData(lowResThumbnail: lowRes));
-      }
-
-      final thumbSize = deviceThumbnailSize;
-      final thumbnail = await item.asset.thumbnailDataWithSize(
-        ThumbnailSize(thumbSize, thumbSize),
-        quality: 90,
-        format: ThumbnailFormat.jpeg,
-      );
-
-      final data = CachedMediaData(thumbnail: thumbnail, lowResThumbnail: lowRes);
-      _put(item.asset.id, data);
-      return data;
-    } catch (_) {
-      final data = CachedMediaData();
-      _put(item.asset.id, data);
-      return data;
-    }
-  }
-
-  static Future<int> loadFileSize(MediaItem item) async {
-    final id = item.asset.id;
-    final cached = getCached(id);
-    if (cached != null && cached.fileSize > 0) return cached.fileSize;
-
-    final size = await item.fileSizeAsync;
-    if (cached != null) {
-      cached.fileSize = size;
-    }
-    return size;
-  }
-
-  static void preloadThumbnails(List<MediaItem> items, int startIndex, int count) {
-    for (var i = startIndex; i < startIndex + count && i < items.length; i++) {
-      final item = items[i];
-      final cached = _cache[item.asset.id];
-      if (cached == null || cached.thumbnail == null) {
-        getMediaData(item);
-      }
-    }
-  }
-
-  static void clear() {
-    _cache.clear();
-    _loadingFutures.clear();
-  }
+void prefetchCardThumbnails(
+  BuildContext context,
+  List<MediaItem> items,
+  int start,
+  int count,
+  Size box,
+) {
+  final end = (start + count).clamp(0, items.length);
+  if (start >= end) return;
+  prefetchThumbnails(
+    [for (final item in items.sublist(start, end)) item.asset],
+    box,
+    MediaQuery.devicePixelRatioOf(context),
+  );
 }
 
 class MediaCard extends StatefulWidget {
@@ -128,10 +65,12 @@ class MediaCard extends StatefulWidget {
   final bool isFrontCard;
   final bool isFavorited;
   final VoidCallback? onFavorite;
+  final Size boxSize;
 
   const MediaCard({
     super.key,
     required this.mediaItem,
+    required this.boxSize,
     this.isFrontCard = false,
     this.isFavorited = false,
     this.onFavorite,
@@ -142,47 +81,80 @@ class MediaCard extends StatefulWidget {
 }
 
 class _MediaCardState extends State<MediaCard> {
-  final _dataNotifier = ValueNotifier<CachedMediaData?>(null);
+  final _thumbnailNotifier = ValueNotifier<Uint8List?>(null);
   final _isSharingNotifier = ValueNotifier<bool>(false);
   final _shareButtonKey = GlobalKey();
   final _videoKey = GlobalKey<VideoPreviewState>();
   final _livePhotoKey = GlobalKey<LivePhotoPreviewState>();
+  Completer<void>? _sharpCancel;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _loadData();
   }
 
   @override
   void didUpdateWidget(MediaCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.mediaItem.asset.id == widget.mediaItem.asset.id) return;
+    if (oldWidget.mediaItem.asset.id == widget.mediaItem.asset.id &&
+        oldWidget.boxSize == widget.boxSize) {
+      return;
+    }
 
-    _dataNotifier.value = null;
+    _thumbnailNotifier.value = null;
     _loadData();
   }
 
   void _loadData() {
-    final cached = ThumbnailCache.getCached(widget.mediaItem.asset.id);
+    _cancelSharp();
+    final asset = widget.mediaItem.asset;
+    final box = widget.boxSize;
+    final cached = cachedCardThumbnail(context, asset, box);
     if (cached != null) {
-      _dataNotifier.value = cached;
-      if (cached.thumbnail != null) return;
+      _thumbnailNotifier.value = cached;
+      _loadSharp(asset, box);
+      return;
     }
-
-    ThumbnailCache.getMediaData(widget.mediaItem).then((data) {
-      if (!mounted) return;
-      _dataNotifier.value = data;
+    loadCardThumbnail(context, asset, box).then((data) {
+      if (!mounted || widget.mediaItem.asset.id != asset.id) return;
+      if (data != null) _thumbnailNotifier.value = data;
+      _loadSharp(asset, box);
     });
+  }
+
+  void _loadSharp(AssetEntity asset, Size box) {
+    if (_sharpCancel != null || box != widget.boxSize) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cancel = Completer<void>();
+    _sharpCancel = cancel;
+    ThumbnailMemoryCache.instance
+        .loadSharp(
+          asset,
+          (box.width * dpr).round(),
+          (box.height * dpr).round(),
+          sharpThumbnailLoader,
+          cancel.future,
+        )
+        .then((data) {
+          if (data == null || cancel.isCompleted || !mounted) return;
+          _thumbnailNotifier.value = data;
+        });
+  }
+
+  void _cancelSharp() {
+    final cancel = _sharpCancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+    _sharpCancel = null;
   }
 
   void _showInfoSheet() {
     final item = widget.mediaItem;
-    final fileSizeFuture = ThumbnailCache.loadFileSize(item);
+    final fileSizeFuture = item.fileSizeAsync;
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1a1a2e),
+      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -195,28 +167,46 @@ class _MediaCardState extends State<MediaCard> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: AppColors.separator,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
             const SizedBox(height: 20),
-            _InfoRow(icon: Icons.title, label: 'Nome', value: item.title),
-            _InfoRow(icon: Icons.calendar_today, label: 'Data', value: item.formattedDate),
+            _InfoRow(icon: Icons.title, label: context.l10n.infoName, value: item.title ?? context.l10n.unknownTitle),
+            _InfoRow(
+              icon: Icons.calendar_today,
+              label: context.l10n.infoDate,
+              value: item.createDate == null
+                  ? context.l10n.unknownDate
+                  : DateFormat.yMd().format(item.createDate!),
+            ),
             FutureBuilder<int>(
               future: fileSizeFuture,
               builder: (_, snapshot) => _InfoRow(
                 icon: Icons.storage,
-                label: 'Tamanho',
+                label: context.l10n.infoSize,
                 value: snapshot.hasData && snapshot.data! > 0
                     ? MediaItem.formatSize(snapshot.data!)
-                    : 'Calculando...',
+                    : context.l10n.infoCalculating,
               ),
             ),
-            _InfoRow(icon: Icons.aspect_ratio, label: 'Dimensoes', value: item.dimensions),
+            _InfoRow(
+              icon: Icons.aspect_ratio,
+              label: context.l10n.infoDimensions,
+              value: item.dimensions,
+            ),
             if (item.isVideo)
-              _InfoRow(icon: Icons.timer, label: 'Duracao', value: item.formattedDuration),
+              _InfoRow(
+                icon: Icons.timer,
+                label: context.l10n.infoDuration,
+                value: item.formattedDuration,
+              ),
             if (item.isLivePhoto)
-              const _InfoRow(icon: Icons.motion_photos_on, label: 'Tipo', value: 'Live Photo'),
+              _InfoRow(
+                icon: Icons.motion_photos_on,
+                label: context.l10n.infoType,
+                value: 'Live Photo',
+              ),
           ],
         ),
       ),
@@ -228,12 +218,18 @@ class _MediaCardState extends State<MediaCard> {
   Future<void> _openZoom() async {
     if (widget.mediaItem.isVideo || widget.mediaItem.isLivePhoto) return;
 
-    final imageData = ThumbnailCache.getCached(widget.mediaItem.asset.id)?.thumbnail;
+    final imageData = _thumbnailNotifier.value;
     if (imageData == null || !mounted) return;
 
-    final fullResLoader = widget.mediaItem.asset.thumbnailDataWithSize(
-      const ThumbnailSize(4000, 4000),
-      quality: 100,
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final closed = Completer<void>();
+    final fullResLoader = zoomImageData(
+      widget.mediaItem.asset,
+      ThumbnailSize(
+        (widget.boxSize.width * dpr * mediaZoomScale).round(),
+        (widget.boxSize.height * dpr * mediaZoomScale).round(),
+      ),
+      cancelled: closed.future,
     );
 
     await Navigator.of(context).push(
@@ -251,13 +247,17 @@ class _MediaCardState extends State<MediaCard> {
         reverseTransitionDuration: const Duration(milliseconds: 250),
       ),
     );
+    closed.complete();
   }
 
   Future<void> _shareMedia() async {
     if (_isSharingNotifier.value) return;
 
-    final box = _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
-    final origin = box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+    final box =
+        _shareButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final origin = box != null
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
 
     _isSharingNotifier.value = true;
 
@@ -275,7 +275,7 @@ class _MediaCardState extends State<MediaCard> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Erro ao compartilhar: $e')));
+        ).showSnackBar(SnackBar(content: Text(context.l10n.shareError('$e'))));
       }
     }
 
@@ -284,7 +284,8 @@ class _MediaCardState extends State<MediaCard> {
 
   @override
   void dispose() {
-    _dataNotifier.dispose();
+    _cancelSharp();
+    _thumbnailNotifier.dispose();
     _isSharingNotifier.dispose();
     super.dispose();
   }
@@ -294,17 +295,13 @@ class _MediaCardState extends State<MediaCard> {
     return GestureDetector(
       onDoubleTap: _openZoom,
       child: Container(
-        color: const Color(0xFF0f0f1a),
+        color: AppColors.background,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ValueListenableBuilder<CachedMediaData?>(
-              valueListenable: _dataNotifier,
-              builder: (context, data, _) {
-                final cachedData = data ?? ThumbnailCache.getCached(widget.mediaItem.asset.id);
-                final thumbnail = cachedData?.thumbnail;
-                final lowRes = cachedData?.lowResThumbnail;
-
+            ValueListenableBuilder<Uint8List?>(
+              valueListenable: _thumbnailNotifier,
+              builder: (context, thumbnail, _) {
                 if (widget.mediaItem.isLivePhoto) {
                   return LivePhotoPreview(
                     key: _livePhotoKey,
@@ -317,6 +314,7 @@ class _MediaCardState extends State<MediaCard> {
                   return VideoPreview(
                     key: _videoKey,
                     mediaItem: widget.mediaItem,
+                    boxSize: widget.boxSize,
                     thumbnail: thumbnail,
                     isFrontCard: widget.isFrontCard,
                   );
@@ -324,7 +322,8 @@ class _MediaCardState extends State<MediaCard> {
 
                 if (thumbnail != null) {
                   final physicalWidth =
-                      (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+                      (MediaQuery.sizeOf(context).width *
+                              MediaQuery.devicePixelRatioOf(context))
                           .toInt();
                   return Hero(
                     tag: _heroTag,
@@ -336,15 +335,6 @@ class _MediaCardState extends State<MediaCard> {
                         cacheWidth: physicalWidth,
                       ),
                     ),
-                  );
-                }
-                if (lowRes != null) {
-                  return ImageFiltered(
-                    imageFilter: ColorFilter.mode(
-                      Colors.black.withValues(alpha: 0.1),
-                      BlendMode.darken,
-                    ),
-                    child: Image.memory(lowRes, fit: BoxFit.cover, gaplessPlayback: true),
                   );
                 }
                 return const ThumbnailPlaceholder();
@@ -360,15 +350,22 @@ class _MediaCardState extends State<MediaCard> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _CircleButton(
-                        icon: widget.isFavorited ? Icons.star : Icons.star_outline,
+                        icon: widget.isFavorited
+                            ? Icons.star
+                            : Icons.star_outline,
                         onTap: widget.onFavorite!,
-                        color: widget.isFavorited ? const Color(0xFFFFA502) : Colors.white,
+                        color: widget.isFavorited
+                            ? AppColors.primaryLight
+                            : AppColors.surface,
                         size: 24,
                       ),
                     ),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _CircleButton(icon: Icons.info_outline, onTap: _showInfoSheet),
+                    child: _CircleButton(
+                      icon: Icons.info_outline,
+                      onTap: _showInfoSheet,
+                    ),
                   ),
                   ValueListenableBuilder<bool>(
                     valueListenable: _isSharingNotifier,
@@ -377,7 +374,7 @@ class _MediaCardState extends State<MediaCard> {
                         return Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
+                            color: AppColors.textPrimary.withValues(alpha: 0.5),
                             shape: BoxShape.circle,
                           ),
                           child: const SizedBox(
@@ -410,7 +407,13 @@ class _CircleButton extends StatefulWidget {
   final Color color;
   final double size;
 
-  const _CircleButton({super.key, required this.icon, required this.onTap, this.color = Colors.white, this.size = 20});
+  const _CircleButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.color = AppColors.surface,
+    this.size = 20,
+  });
 
   @override
   State<_CircleButton> createState() => _CircleButtonState();
@@ -425,7 +428,8 @@ class _CircleButtonState extends State<_CircleButton> {
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) => _downPosition = event.position,
       onPointerUp: (event) {
-        if (_downPosition != null && (event.position - _downPosition!).distance < 20) {
+        if (_downPosition != null &&
+            (event.position - _downPosition!).distance < 20) {
           widget.onTap();
         }
         _downPosition = null;
@@ -434,7 +438,7 @@ class _CircleButtonState extends State<_CircleButton> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.5),
+          color: AppColors.textPrimary.withValues(alpha: 0.5),
           shape: BoxShape.circle,
         ),
         child: Icon(widget.icon, color: widget.color, size: widget.size),
@@ -448,7 +452,11 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -456,11 +464,20 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(icon, color: Colors.white54, size: 18),
+          Icon(icon, color: AppColors.textSecondary, size: 18),
           const SizedBox(width: 12),
-          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 14)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 14,
+            ),
+          ),
           const Spacer(),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 14)),
+          Text(
+            value,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+          ),
         ],
       ),
     );
@@ -481,8 +498,10 @@ class _ThumbnailPlaceholderState extends State<ThumbnailPlaceholder>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))
-      ..repeat();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat();
   }
 
   @override
@@ -497,7 +516,7 @@ class _ThumbnailPlaceholderState extends State<ThumbnailPlaceholder>
       animation: _controller,
       builder: (context, child) {
         return Container(
-          color: const Color(0xFF1a1a2e),
+          color: AppColors.placeholder,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -506,11 +525,15 @@ class _ThumbnailPlaceholderState extends State<ThumbnailPlaceholder>
                   return LinearGradient(
                     begin: Alignment(-1.0 + 2.0 * _controller.value, 0),
                     end: Alignment(-0.5 + 2.0 * _controller.value, 0),
-                    colors: const [Color(0x00FFFFFF), Color(0x15FFFFFF), Color(0x00FFFFFF)],
+                    colors: [
+                      AppColors.surface.withValues(alpha: 0),
+                      AppColors.surface.withValues(alpha: 0.6),
+                      AppColors.surface.withValues(alpha: 0),
+                    ],
                   ).createShader(bounds);
                 },
                 blendMode: BlendMode.srcATop,
-                child: Container(color: const Color(0xFF1a1a2e)),
+                child: Container(color: AppColors.placeholder),
               ),
               child!,
             ],
@@ -518,7 +541,11 @@ class _ThumbnailPlaceholderState extends State<ThumbnailPlaceholder>
         );
       },
       child: Center(
-        child: Icon(Icons.image_outlined, size: 48, color: Colors.white.withValues(alpha: 0.15)),
+        child: Icon(
+          Icons.image_outlined,
+          size: 48,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
   }

@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
+import '../theme/app_colors.dart';
 import 'gradient_progress_indicator.dart';
 
 class ActionButtons extends StatelessWidget {
@@ -28,9 +30,9 @@ class ActionButtons extends StatelessWidget {
           _ActionButton(
             onTap: isLoading ? null : onDelete,
             icon: Icons.delete_outline,
-            label: 'Apagar',
-            primaryColor: const Color(0xFFFF4757),
-            secondaryColor: const Color(0xFFFF6B81),
+            label: context.l10n.delete,
+            primaryColor: AppColors.danger,
+            secondaryColor: AppColors.danger,
             isLoading: isLoading,
           ),
           _UndoButton(
@@ -40,9 +42,9 @@ class ActionButtons extends StatelessWidget {
           _ActionButton(
             onTap: isLoading ? null : onKeep,
             icon: Icons.favorite_outline,
-            label: 'Manter',
-            primaryColor: const Color(0xFF2ED573),
-            secondaryColor: const Color(0xFF7BED9F),
+            label: context.l10n.keep,
+            primaryColor: AppColors.success,
+            secondaryColor: AppColors.success,
             isLoading: isLoading,
           ),
         ],
@@ -72,19 +74,20 @@ class _UndoButton extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.1),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  width: 2,
-                ),
+                color: AppColors.textPrimary.withValues(alpha: 0.05),
+                border: Border.all(color: AppColors.separator, width: 2),
               ),
-              child: const Icon(Icons.undo, color: Colors.white70, size: 24),
+              child: const Icon(
+                Icons.undo,
+                color: AppColors.textSecondary,
+                size: 24,
+              ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Voltar',
+            Text(
+              context.l10n.undo,
               style: TextStyle(
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -194,7 +197,7 @@ class _ActionButtonState extends State<_ActionButton>
                         child: GradientProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : Icon(widget.icon, color: Colors.white, size: 32),
+                  : Icon(widget.icon, color: AppColors.surface, size: 32),
             ),
             const SizedBox(height: 8),
             Text(

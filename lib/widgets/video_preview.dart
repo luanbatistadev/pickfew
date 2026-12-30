@@ -1,22 +1,25 @@
-import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:photo_manager/photo_manager.dart';
+import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/media_item.dart';
-import 'gradient_progress_indicator.dart';
+import '../theme/app_colors.dart';
+import 'asset_thumbnail.dart';
 import 'media_card.dart';
 
 class VideoPreview extends StatefulWidget {
   final MediaItem mediaItem;
   final Uint8List? thumbnail;
   final bool isFrontCard;
+  final Size boxSize;
+  final ThumbnailLoader loader;
 
   const VideoPreview({
     super.key,
     required this.mediaItem,
+    required this.boxSize,
+    this.loader = localThumbnailLoader,
     this.thumbnail,
     this.isFrontCard = false,
   });
@@ -31,8 +34,7 @@ class VideoPreviewState extends State<VideoPreview> {
   final _isInitializedNotifier = ValueNotifier<bool>(false);
   final _isPlayingNotifier = ValueNotifier<bool>(false);
   final _controlsVisibleNotifier = ValueNotifier<bool>(true);
-  final _downloadProgressNotifier = ValueNotifier<double?>(null);
-  StreamSubscription<PMProgressState>? _progressSubscription;
+  final _cloudOnlyNotifier = ValueNotifier<bool>(false);
   bool _disposed = false;
   bool _initializing = false;
 
@@ -54,40 +56,50 @@ class VideoPreviewState extends State<VideoPreview> {
   void initState() {
     super.initState();
     _thumbnailNotifier = ValueNotifier<Uint8List?>(widget.thumbnail);
-    if (widget.thumbnail == null) _loadThumbnail();
     if (widget.isFrontCard) _togglePlay();
+  }
+
+  bool _posterRequested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_posterRequested || widget.thumbnail != null) return;
+    _posterRequested = true;
+    _loadThumbnail();
   }
 
   @override
   void didUpdateWidget(VideoPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.thumbnail != null && widget.thumbnail != oldWidget.thumbnail) {
+      _thumbnailNotifier.value = widget.thumbnail;
+    }
     if (oldWidget.mediaItem.asset.id != widget.mediaItem.asset.id) {
-      _cancelDownload();
       _controller?.dispose();
       _controller = null;
       _isInitializedNotifier.value = false;
       _isPlayingNotifier.value = false;
       _controlsVisibleNotifier.value = true;
-      _downloadProgressNotifier.value = null;
+      _cloudOnlyNotifier.value = false;
       _initializing = false;
       _thumbnailNotifier.value = widget.thumbnail;
-      if (widget.thumbnail == null) _loadThumbnail();
+      _posterRequested = widget.thumbnail != null;
+      if (widget.thumbnail == null) {
+        _posterRequested = true;
+        _loadThumbnail();
+      }
       return;
     }
   }
 
-  void _cancelDownload() {
-    _progressSubscription?.cancel();
-    _progressSubscription = null;
-  }
-
   Future<void> _loadThumbnail() async {
     try {
-      final thumbSize = ThumbnailCache.deviceThumbnailSize;
-      final thumb = await widget.mediaItem.asset.thumbnailDataWithSize(
-        ThumbnailSize(thumbSize, thumbSize),
-        quality: 90,
-        format: ThumbnailFormat.jpeg,
+      final thumb = await loadCardThumbnail(
+        context,
+        widget.mediaItem.asset,
+        widget.boxSize,
+        loader: widget.loader,
       );
       if (!_disposed && mounted) {
         _thumbnailNotifier.value = thumb;
@@ -101,28 +113,17 @@ class VideoPreviewState extends State<VideoPreview> {
     try {
       final isLocal = await widget.mediaItem.asset.isLocallyAvailable();
       if (_disposed || !mounted) return;
-
-      final PMProgressHandler? progressHandler;
       if (!isLocal) {
-        progressHandler = PMProgressHandler();
-        _progressSubscription = progressHandler.stream.listen((state) {
-          if (_disposed || !mounted) return;
-          if (state.state == PMRequestState.loading) {
-            _downloadProgressNotifier.value = state.progress;
-          }
-        });
-        _downloadProgressNotifier.value = 0.0;
-      } else {
-        progressHandler = null;
+        _cloudOnlyNotifier.value = true;
+        _initializing = false;
+        return;
       }
 
-      final file = await widget.mediaItem.asset.loadFile(progressHandler: progressHandler);
-
-      _cancelDownload();
-      if (_disposed || !mounted) return;
-      _downloadProgressNotifier.value = null;
-
-      if (file == null) return;
+      final file = await widget.mediaItem.asset.loadFile();
+      if (_disposed || !mounted || file == null) {
+        _initializing = false;
+        return;
+      }
 
       _controller = VideoPlayerController.file(file);
       await _controller!.initialize();
@@ -133,13 +134,11 @@ class VideoPreviewState extends State<VideoPreview> {
       _initializing = false;
     } catch (_) {
       _initializing = false;
-      _cancelDownload();
-      if (!_disposed && mounted) _downloadProgressNotifier.value = null;
     }
   }
 
   Future<void> _togglePlay() async {
-    if (_downloadProgressNotifier.value != null) return;
+    if (_cloudOnlyNotifier.value) return;
 
     if (!_isInitializedNotifier.value) {
       await _initializeVideo();
@@ -163,13 +162,12 @@ class VideoPreviewState extends State<VideoPreview> {
   @override
   void dispose() {
     _disposed = true;
-    _cancelDownload();
     _controller?.dispose();
     _thumbnailNotifier.dispose();
     _isInitializedNotifier.dispose();
     _isPlayingNotifier.dispose();
     _controlsVisibleNotifier.dispose();
-    _downloadProgressNotifier.dispose();
+    _cloudOnlyNotifier.dispose();
     super.dispose();
   }
 
@@ -179,7 +177,10 @@ class VideoPreviewState extends State<VideoPreview> {
       fit: StackFit.expand,
       children: [
         ListenableBuilder(
-          listenable: Listenable.merge([_thumbnailNotifier, _isInitializedNotifier]),
+          listenable: Listenable.merge([
+            _thumbnailNotifier,
+            _isInitializedNotifier,
+          ]),
           builder: (context, _) {
             if (_isInitializedNotifier.value && _controller != null) {
               return FittedBox(
@@ -193,7 +194,8 @@ class VideoPreviewState extends State<VideoPreview> {
             }
             if (_thumbnailNotifier.value != null) {
               final physicalWidth =
-                  (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+                  (MediaQuery.sizeOf(context).width *
+                          MediaQuery.devicePixelRatioOf(context))
                       .toInt();
               return Image.memory(
                 _thumbnailNotifier.value!,
@@ -210,7 +212,10 @@ class VideoPreviewState extends State<VideoPreview> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Colors.black.withValues(alpha: 0.3)],
+              colors: [
+                Colors.transparent,
+                AppColors.textPrimary.withValues(alpha: 0.3),
+              ],
             ),
           ),
         ),
@@ -218,11 +223,15 @@ class VideoPreviewState extends State<VideoPreview> {
           behavior: HitTestBehavior.opaque,
           onTap: _togglePlay,
           child: Center(
-            child: ValueListenableBuilder<double?>(
-              valueListenable: _downloadProgressNotifier,
-              builder: (context, downloadProgress, _) {
-                if (downloadProgress != null) {
-                  return _ICloudDownloadIndicator(progress: downloadProgress);
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _cloudOnlyNotifier,
+              builder: (context, cloudOnly, _) {
+                if (cloudOnly) {
+                  return const Icon(
+                    Icons.cloud_outlined,
+                    color: AppColors.surface,
+                    size: 40,
+                  );
                 }
                 return ValueListenableBuilder<bool>(
                   valueListenable: _controlsVisibleNotifier,
@@ -233,15 +242,15 @@ class VideoPreviewState extends State<VideoPreview> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
+                        color: AppColors.textPrimary.withValues(alpha: 0.6),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
+                        border: Border.all(color: AppColors.surface, width: 2),
                       ),
                       child: ValueListenableBuilder<bool>(
                         valueListenable: _isPlayingNotifier,
                         builder: (context, isPlaying, _) => Icon(
                           isPlaying ? Icons.pause : Icons.play_arrow,
-                          color: Colors.white,
+                          color: AppColors.surface,
                           size: 40,
                         ),
                       ),
@@ -258,18 +267,18 @@ class VideoPreviewState extends State<VideoPreview> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.7),
+              color: AppColors.textPrimary.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.videocam, color: Colors.white, size: 16),
+                const Icon(Icons.videocam, color: AppColors.surface, size: 16),
                 const SizedBox(width: 4),
                 Text(
                   widget.mediaItem.formattedDuration,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -292,45 +301,15 @@ class VideoPreviewState extends State<VideoPreview> {
                 _controller!,
                 allowScrubbing: true,
                 colors: const VideoProgressColors(
-                  playedColor: Colors.white,
-                  bufferedColor: Colors.white54,
-                  backgroundColor: Colors.white24,
+                  playedColor: AppColors.surface,
+                  bufferedColor: AppColors.surface,
+                  backgroundColor: AppColors.surface,
                 ),
               ),
             );
           },
         ),
       ],
-    );
-  }
-}
-
-class _ICloudDownloadIndicator extends StatelessWidget {
-  final double progress;
-
-  const _ICloudDownloadIndicator({required this.progress});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 80,
-      height: 80,
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: 50,
-            height: 50,
-            child: GradientProgressIndicator(value: progress > 0 ? progress : null, strokeWidth: 3),
-          ),
-          const Icon(Icons.cloud_download, color: Colors.white, size: 22),
-        ],
-      ),
     );
   }
 }

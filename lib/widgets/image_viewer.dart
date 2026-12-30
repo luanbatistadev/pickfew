@@ -1,14 +1,14 @@
+import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:photo_manager/photo_manager.dart';
+import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../theme/app_colors.dart';
+import 'asset_thumbnail.dart';
 import 'gradient_progress_indicator.dart';
-
-const _cardColor = Color(0xFF1a1a2e);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+import 'media_card.dart';
 
 class ImageViewer extends StatefulWidget {
   final List<MediaItem> items;
@@ -23,7 +23,7 @@ class ImageViewer extends StatefulWidget {
     required this.initialIndex,
     required this.selectedToDelete,
     required this.onToggleSelection,
-    this.accentColor = const Color(0xFF6C5CE7),
+    this.accentColor = AppColors.primary,
   });
 
   @override
@@ -58,23 +58,23 @@ class _ImageViewerState extends State<ImageViewer> {
     final isSelected = widget.selectedToDelete.contains(currentItem.asset.id);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
+          icon: const Icon(Icons.close, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          '${_currentIndex + 1} de ${widget.items.length}',
-          style: const TextStyle(color: Colors.white),
+          context.l10n.positionOfTotal(_currentIndex + 1, widget.items.length),
+          style: const TextStyle(color: AppColors.textPrimary),
         ),
         actions: [
           IconButton(
             icon: Icon(
               isSelected ? Icons.check_circle : Icons.circle_outlined,
-              color: isSelected ? _deleteColor : Colors.white,
+              color: isSelected ? AppColors.danger : AppColors.textPrimary,
             ),
             onPressed: _handleToggleSelection,
           ),
@@ -129,7 +129,7 @@ class ViewerBottomBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
-        color: _cardColor,
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
@@ -148,7 +148,7 @@ class ViewerBottomBar extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: index == currentIndex
                         ? accentColor
-                        : Colors.white.withValues(alpha: 0.3),
+                        : AppColors.separator,
                   ),
                 ),
               ),
@@ -161,19 +161,23 @@ class ViewerBottomBar extends StatelessWidget {
                     onPressed: isSelected ? null : onToggleSelection,
                     icon: Icon(
                       isSelected ? Icons.check : Icons.delete_outline,
-                      color: isSelected ? _successColor : _deleteColor,
+                      color: isSelected ? AppColors.success : AppColors.danger,
                     ),
                     label: Text(
-                      isSelected ? 'Selecionada' : 'Marcar p/ apagar',
+                      isSelected ? context.l10n.markedToDelete : context.l10n.markToDelete,
                       style: TextStyle(
-                        color: isSelected ? _successColor : _deleteColor,
+                        color: isSelected
+                            ? AppColors.success
+                            : AppColors.danger,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
-                        color: isSelected ? _successColor : _deleteColor,
+                        color: isSelected
+                            ? AppColors.success
+                            : AppColors.danger,
                       ),
-                      disabledForegroundColor: _successColor,
+                      disabledForegroundColor: AppColors.success,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -183,15 +187,15 @@ class ViewerBottomBar extends StatelessWidget {
                   OutlinedButton(
                     onPressed: onToggleSelection,
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.white54),
+                      side: const BorderSide(color: AppColors.textSecondary),
                       padding: const EdgeInsets.symmetric(
                         vertical: 12,
                         horizontal: 16,
                       ),
                     ),
-                    child: const Text(
-                      'Desmarcar',
-                      style: TextStyle(color: Colors.white54),
+                    child: Text(
+                      context.l10n.deselect,
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),
                 ],
@@ -207,11 +211,15 @@ class ViewerBottomBar extends StatelessWidget {
 class FullImagePage extends StatefulWidget {
   final MediaItem item;
   final Color accentColor;
+  final ThumbnailLoader loader;
+  final SharpThumbnailLoader sharpLoader;
 
   const FullImagePage({
     super.key,
     required this.item,
-    this.accentColor = const Color(0xFF6C5CE7),
+    this.accentColor = AppColors.primary,
+    this.loader = localThumbnailLoader,
+    this.sharpLoader = sharpThumbnailLoader,
   });
 
   @override
@@ -219,51 +227,114 @@ class FullImagePage extends StatefulWidget {
 }
 
 class _FullImagePageState extends State<FullImagePage> {
+  final _cancel = Completer<void>();
   Uint8List? _imageData;
   bool _loading = true;
+  bool _sharpening = false;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _loadImage();
+  void dispose() {
+    if (!_cancel.isCompleted) _cancel.complete();
+    super.dispose();
   }
 
-  Future<void> _loadImage() async {
+  Future<void> _loadImage(Size box) async {
     try {
-      final data = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(1200, 1200), quality: 90)
-          .timeout(const Duration(seconds: 10), onTimeout: () => null);
-      if (mounted && data != null) {
-        setState(() {
-          _imageData = data;
-          _loading = false;
-        });
-      }
+      final data = await loadCardThumbnail(
+        context,
+        widget.item.asset,
+        box,
+        loader: widget.loader,
+      ).timeout(const Duration(seconds: 10), onTimeout: () => null);
+      if (!mounted) return;
+      setState(() {
+        _imageData = data;
+        _loading = false;
+        _sharpening = true;
+      });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _sharpening = true;
+      });
     }
+    await _loadSharp(box);
+  }
+
+  Future<void> _loadSharp(Size box) async {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final data = await ThumbnailMemoryCache.instance.loadSharp(
+      widget.item.asset,
+      (box.width * dpr).round(),
+      (box.height * dpr).round(),
+      widget.sharpLoader,
+      _cancel.future,
+    );
+    if (!mounted || _cancel.isCompleted) return;
+    setState(() {
+      if (data != null) _imageData = data;
+      _sharpening = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Center(child: const GradientProgressIndicator());
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!_started && constraints.biggest.isFinite) {
+          _started = true;
+          final box = constraints.biggest;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _loadImage(box);
+          });
+        }
+        if (_loading) {
+          return const Center(child: GradientProgressIndicator());
+        }
 
-    if (_imageData == null) {
-      return Center(
-        child: Icon(
-          Icons.broken_image,
-          size: 64,
-          color: Colors.white.withValues(alpha: 0.3),
-        ),
-      );
-    }
+        final data = _imageData;
+        if (data == null && !_sharpening) {
+          return const Center(
+            child: Icon(
+              Icons.broken_image,
+              size: 64,
+              color: AppColors.separator,
+            ),
+          );
+        }
 
-    return InteractiveViewer(
-      minScale: 0.5,
-      maxScale: 4.0,
-      child: Center(child: Image.memory(_imageData!, fit: BoxFit.contain)),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (data != null)
+              InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: SizedBox.expand(
+                  child: Image.memory(
+                    data,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                  ),
+                ),
+              ),
+            if (_sharpening)
+              const Positioned(
+                top: 12,
+                right: 12,
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

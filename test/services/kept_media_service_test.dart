@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:swipe/services/kept_media_service.dart';
+import 'package:pickfew/services/kept_media_service.dart';
 
 void main() {
   late KeptMediaService service;
@@ -116,6 +116,41 @@ void main() {
       final ids = service.keptIds;
 
       expect(() => ids.add('novo'), throwsUnsupportedError);
+    });
+  });
+
+  group('KeptMediaService com banco indisponivel', () {
+    test('deve iniciar em memoria quando o banco nao abre', () async {
+      final broken = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await broken.close();
+
+      KeptMediaService.resetInstance();
+      final memoryService = KeptMediaService();
+      await memoryService.initWithDatabase(broken);
+
+      await memoryService.addKept('asset_1');
+      expect(memoryService.isKept('asset_1'), true);
+    });
+
+    test('deve manter os IDs em memoria quando a gravacao falha', () async {
+      await database.close();
+
+      await service.addKept('asset_1');
+      await service.addKeptBatch(['asset_2', 'asset_3']);
+      service.trackKept('asset_4');
+      await service.flushPendingKept();
+      await service.removeKept('asset_3');
+
+      expect(service.keptIds, {'asset_1', 'asset_2', 'asset_4'});
+    });
+
+    test('deve tentar gravar de novo os pendentes que falharam', () async {
+      await database.close();
+
+      service.trackKept('asset_pendente');
+      await service.flushPendingKept();
+
+      expect(service.hasPendingKept, true);
     });
   });
 }

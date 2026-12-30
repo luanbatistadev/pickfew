@@ -1,13 +1,15 @@
-name: swipe
-description: "Swipe Cleaner - Organize suas fotos e vídeos"
+name: pickfew
+description: "Pickfew - Libere espaco sem perder suas memorias"
 publish_to: "none"
-version: 0.0.38+38
+version: 1.0.0+3
 
 environment:
   sdk: ^3.9.0
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
   photo_manager: ^3.6.0
@@ -23,10 +25,11 @@ dependencies:
   shared_preferences: ^2.5.4
   timezone: ^0.10.1
   flutter_timezone: ^3.0.1
-  sensors_plus: ^7.0.0
   share_plus: ^10.1.4
   flutter_native_splash: ^2.4.7
-  material_ui: ^1.1.0
+  purchases_flutter: ^12.6.2
+  url_launcher: ^6.3.3
+  firebase_analytics: ^12.6.1
 
 dev_dependencies:
   flutter_test:
@@ -38,19 +41,22 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/swipe_right_rounded 16.png"
-  adaptive_icon_background: "#6C5CE7"
-  adaptive_icon_foreground: "assets/logo_icon_padded.png"
+  image_path: "assets/brand/pickfew_icon_1024.png"
+  adaptive_icon_background: "#FF6A00"
+  adaptive_icon_foreground: "assets/brand/pickfew_foreground.png"
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#6C5CE7"
-  image: "assets/logo_icon_padded.png"
+  color: "#FFFFFF"
+  image: "assets/brand/transparent_splash_icon.png"
   android_12:
-    color: "#6C5CE7"
-    image: "assets/logo_icon_padded.png"
+    color: "#FFFFFF"
+    image: "assets/brand/transparent_splash_icon.png"
+    icon_background_color: "#FFFFFF"
 
 flutter:
+  generate: true
   uses-material-design: true
   assets:
     - assets/logo icon.png
+    - assets/brand/pickfew_icon_1024.png

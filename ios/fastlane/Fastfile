@@ -35,7 +35,7 @@ platform :ios do
       scheme: "Runner",
       export_method: "app-store",
       output_directory: "../build/ios",
-      output_name: "rb_swipe.ipa",
+      output_name: "pickfew.ipa",
       export_options: {
         signingStyle: "automatic",
         teamID: "C3G3FY4ZCH"
@@ -63,7 +63,7 @@ platform :ios do
     upload_to_testflight(
       api_key: api_key,
       skip_waiting_for_build_processing: true,
-      ipa: "../build/ios/rb_swipe.ipa",
+      ipa: "../build/ios/pickfew.ipa",
       changelog: get_release_notes
     )
   end
@@ -79,7 +79,7 @@ platform :ios do
       scheme: "Runner",
       export_method: "app-store",
       output_directory: "../build/ios",
-      output_name: "rb_swipe.ipa",
+      output_name: "pickfew.ipa",
       export_options: {
         signingStyle: "automatic",
         teamID: "C3G3FY4ZCH"

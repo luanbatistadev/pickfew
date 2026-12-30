@@ -1,26 +1,23 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
-
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+import '../theme/app_colors.dart';
 
 class DeleteConfirmDialog extends StatelessWidget {
-  final int count;
+  final String title;
   final Future<int>? sizeFuture;
-  final String itemLabel;
 
   const DeleteConfirmDialog({
     super.key,
-    required this.count,
+    required this.title,
     this.sizeFuture,
-    this.itemLabel = 'arquivos selecionados',
   });
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: const Color(0xFF1a1a2e),
+      backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -30,16 +27,20 @@ class DeleteConfirmDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _deleteColor.withValues(alpha: 0.2),
+                color: AppColors.danger.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.delete_sweep, color: _deleteColor, size: 40),
+              child: const Icon(
+                Icons.delete_sweep,
+                color: AppColors.danger,
+                size: 40,
+              ),
             ),
             const SizedBox(height: 20),
             Text(
-              '$count $itemLabel',
+              title,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
@@ -53,20 +54,27 @@ class DeleteConfirmDialog extends StatelessWidget {
                     return const SizedBox.shrink();
                   }
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: _successColor.withValues(alpha: 0.2),
+                      color: AppColors.success.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.storage, color: _successColor, size: 18),
+                        const Icon(
+                          Icons.storage,
+                          color: AppColors.success,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Text(
-                          'Economize ~${MediaItem.formatSize(snapshot.data!)}',
+                          context.l10n.estimatedSavings(MediaItem.formatSize(snapshot.data!)),
                           style: const TextStyle(
-                            color: _successColor,
+                            color: AppColors.success,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -82,12 +90,14 @@ class DeleteConfirmDialog extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context, false),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                      foregroundColor: AppColors.textSecondary,
+                      side: BorderSide(color: AppColors.separator),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Cancelar'),
+                    child: Text(context.l10n.cancel),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -95,12 +105,14 @@ class DeleteConfirmDialog extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context, true),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _deleteColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: AppColors.danger,
+                      foregroundColor: AppColors.surface,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Apagar'),
+                    child: Text(context.l10n.delete),
                   ),
                 ),
               ],

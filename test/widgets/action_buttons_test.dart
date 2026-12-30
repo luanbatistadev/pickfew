@@ -1,12 +1,18 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:swipe/widgets/action_buttons.dart';
+import 'package:pickfew/l10n/app_localizations.dart';
+import 'package:pickfew/widgets/action_buttons.dart';
 
 void main() {
   group('ActionButtons', () {
-    testWidgets('deve exibir botoes de apagar, voltar e manter', (tester) async {
+    testWidgets('deve exibir botoes de apagar, voltar e manter', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () {},
@@ -19,15 +25,20 @@ void main() {
       );
 
       expect(find.text('Apagar'), findsOneWidget);
-      expect(find.text('Voltar'), findsOneWidget);
+      expect(find.text('Desfazer'), findsOneWidget);
       expect(find.text('Manter'), findsOneWidget);
     });
 
-    testWidgets('deve chamar onDelete ao tocar no botao apagar', (tester) async {
+    testWidgets('deve chamar onDelete ao tocar no botao apagar', (
+      tester,
+    ) async {
       var deleteCalled = false;
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () => deleteCalled = true,
@@ -48,6 +59,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () {},
@@ -63,33 +77,44 @@ void main() {
       expect(keepCalled, true);
     });
 
-    testWidgets('deve chamar onUndo ao tocar no botao voltar quando canUndo é true', (tester) async {
-      var undoCalled = false;
+    testWidgets(
+      'deve chamar onUndo ao tocar no botao voltar quando canUndo é true',
+      (tester) async {
+        var undoCalled = false;
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ActionButtons(
-              onDelete: () {},
-              onKeep: () {},
-              onUndo: () => undoCalled = true,
-              canUndo: true,
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('pt'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ActionButtons(
+                onDelete: () {},
+                onKeep: () {},
+                onUndo: () => undoCalled = true,
+                canUndo: true,
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('Voltar'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Desfazer'));
+        await tester.pumpAndSettle();
 
-      expect(undoCalled, true);
-    });
+        expect(undoCalled, true);
+      },
+    );
 
-    testWidgets('nao deve chamar onUndo quando canUndo é false', (tester) async {
+    testWidgets('nao deve chamar onUndo quando canUndo é false', (
+      tester,
+    ) async {
       var undoCalled = false;
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () {},
@@ -101,32 +126,45 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Voltar'));
+      await tester.tap(find.text('Desfazer'));
       await tester.pumpAndSettle();
 
       expect(undoCalled, false);
     });
 
-    testWidgets('botao voltar deve ter opacidade reduzida quando desabilitado', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ActionButtons(
-              onDelete: () {},
-              onKeep: () {},
-              canUndo: false,
+    testWidgets(
+      'botao voltar deve ter opacidade reduzida quando desabilitado',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('pt'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ActionButtons(
+                onDelete: () {},
+                onKeep: () {},
+                canUndo: false,
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      final animatedOpacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
-      expect(animatedOpacity.opacity, 0.3);
-    });
+        final animatedOpacity = tester.widget<AnimatedOpacity>(
+          find.byType(AnimatedOpacity),
+        );
+        expect(animatedOpacity.opacity, 0.3);
+      },
+    );
 
-    testWidgets('botao voltar deve ter opacidade total quando habilitado', (tester) async {
+    testWidgets('botao voltar deve ter opacidade total quando habilitado', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () {},
@@ -138,17 +176,24 @@ void main() {
         ),
       );
 
-      final animatedOpacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+      final animatedOpacity = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
       expect(animatedOpacity.opacity, 1.0);
     });
 
-    testWidgets('nao deve chamar callbacks quando isLoading é true', (tester) async {
+    testWidgets('nao deve chamar callbacks quando isLoading é true', (
+      tester,
+    ) async {
       var deleteCalled = false;
       var keepCalled = false;
       var undoCalled = false;
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('pt'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActionButtons(
               onDelete: () => deleteCalled = true,
@@ -169,7 +214,7 @@ void main() {
       await tester.pump();
       expect(keepCalled, false);
 
-      await tester.tap(find.text('Voltar'));
+      await tester.tap(find.text('Desfazer'));
       await tester.pump();
       expect(undoCalled, false);
     });

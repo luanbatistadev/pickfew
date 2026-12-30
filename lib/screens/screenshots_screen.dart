@@ -1,87 +1,65 @@
-import 'dart:async';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:photo_manager/photo_manager.dart';
-
+import '../l10n/app_localizations.dart';
+import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
-import '../services/media_service.dart';
+import '../services/analytics.dart';
+import '../services/category_scanner.dart';
+import '../services/category_summary.dart';
 import '../services/screenshot_detector_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/asset_thumbnail.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/delete_limit_sheet.dart';
 import '../widgets/gradient_progress_indicator.dart';
+import '../widgets/home/storage_card.dart';
 import '../widgets/image_viewer.dart';
+import 'scanner_list_refresh.dart';
 
-const _backgroundColor = Color(0xFF0f0f1a);
-const _cardColor = Color(0xFF1a1a2e);
-const _accentColor = Color(0xFFFF9F43);
-const _deleteColor = Color(0xFFFF4757);
-const _successColor = Color(0xFF2ED573);
+const _gridGap = 4.0;
+const _gridColumns = 3;
+const _gridPadding = 16.0;
+const _tileAspect = 9 / 16;
+
+String screenshotAgeLabel(AppLocalizations l10n, ScreenshotAge age) =>
+    switch (age) {
+      ScreenshotAge.lastWeek => l10n.ageLastWeek,
+      ScreenshotAge.lastMonth => l10n.ageLastMonth,
+      ScreenshotAge.last3Months => l10n.ageLast3Months,
+      ScreenshotAge.last6Months => l10n.ageLast6Months,
+      ScreenshotAge.olderThan6Months => l10n.ageOlderThan6Months,
+    };
 
 class ScreenshotsScreen extends StatefulWidget {
-  const ScreenshotsScreen({super.key});
+  const ScreenshotsScreen({super.key, required this.scanner});
+
+  final CategoryScanner scanner;
 
   @override
   State<ScreenshotsScreen> createState() => _ScreenshotsScreenState();
 }
 
-class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
-  final _detector = ScreenshotDetectorService();
-  final _mediaService = MediaService();
+class _ScreenshotsScreenState extends State<ScreenshotsScreen>
+    with ScannerListRefresh {
   final Set<String> _selectedToDelete = {};
 
-  bool _isScanning = true;
   bool _isDeleting = false;
   Map<ScreenshotAge, ScreenshotGroup> _groups = {};
-  int _progress = 0;
-  int _total = 0;
-  String? _error;
-  StreamSubscription<ScreenshotScanProgress>? _subscription;
 
   @override
-  void initState() {
-    super.initState();
-    _scan();
-  }
+  CategoryScanner get scanner => widget.scanner;
 
   @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
+  CategoryId get category => CategoryId.screenshots;
+
+  @override
+  void readLists() {
+    _groups = widget.scanner.screenshotGroups();
   }
 
-  void _scan() {
-    _subscription?.cancel();
-
-    setState(() {
-      _isScanning = true;
-      _isDeleting = false;
-      _progress = 0;
-      _total = 0;
-      _groups = {};
-      _selectedToDelete.clear();
-      _error = null;
-    });
-
-    _subscription = _detector.detectScreenshotsStream().listen(
-      (event) {
-        if (!mounted) return;
-        setState(() {
-          _progress = event.current;
-          _total = event.total;
-          _groups = event.groups;
-          if (event.isComplete) _isScanning = false;
-          if (event.error != null) _error = event.error;
-        });
-      },
-      onError: (e) {
-        if (!mounted) return;
-        setState(() {
-          _isScanning = false;
-          _error = e.toString();
-        });
-      },
-    );
-  }
+  int _sizeOf(Iterable<String> ids) =>
+      ids.fold(0, (sum, id) => sum + widget.scanner.sizeOf(id));
 
   List<ScreenshotGroup> get _sortedGroups {
     final sorted = _groups.values.toList();
@@ -114,14 +92,6 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
     });
   }
 
-  Future<int> _computeTotalSize(List<MediaItem> items) async {
-    int total = 0;
-    for (final item in items) {
-      total += await item.fileSizeAsync;
-    }
-    return total;
-  }
-
   Future<void> _deleteSelected() async {
     if (_selectedToDelete.isEmpty) return;
 
@@ -129,16 +99,14 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
         .expand((g) => g.items)
         .where((item) => _selectedToDelete.contains(item.asset.id))
         .toList();
-
-    final sizeFuture = _computeTotalSize(toDelete);
+    final bytes = _sizeOf(_selectedToDelete);
 
     final confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => DeleteConfirmDialog(
-        count: toDelete.length,
-        sizeFuture: sizeFuture,
-        itemLabel: 'screenshots selecionados',
+        title: context.l10n.selectedPrintsTitle(toDelete.length),
+        sizeFuture: Future.value(bytes),
       ),
     );
 
@@ -146,17 +114,24 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
 
     setState(() => _isDeleting = true);
 
-    final deleted = await _mediaService.deleteMultipleMedia(toDelete);
+    final deleted = await deleteWithinLimit(context, [
+      for (final item in toDelete) item.asset.id,
+    ], bytes: bytes, category: DeleteCategory.prints);
+    widget.scanner.forget(deleted);
 
     if (!mounted) return;
 
+    setState(() {
+      readLists();
+      _selectedToDelete.removeAll(deleted);
+      _isDeleting = false;
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$deleted screenshots apagados'),
-        backgroundColor: _successColor,
+        content: Text(context.l10n.deletedPrintsSnack(deleted.length)),
+        backgroundColor: AppColors.success,
       ),
     );
-    _scan();
   }
 
   void _openViewer(List<MediaItem> items, int initialIndex) {
@@ -168,110 +143,80 @@ class _ScreenshotsScreenState extends State<ScreenshotsScreen> {
           initialIndex: initialIndex,
           selectedToDelete: _selectedToDelete,
           onToggleSelection: _toggleSelection,
-          accentColor: _accentColor,
+          accentColor: AppColors.primary,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final Widget body;
+    final selectedCount = _selectedToDelete.length;
 
     if (_isDeleting) {
       body = const _DeletingWidget();
-    } else if (_error != null && _groups.isEmpty) {
-      body = _ErrorWidget(error: _error!, onRetry: _scan);
-    } else if (!_isScanning && _groups.isEmpty) {
+    } else if (!isScanning && _groups.isEmpty) {
       body = const _EmptyWidget();
     } else {
-      body = _ScreenshotsList(
+      body = _ScreenshotsGrid(
         groups: _sortedGroups,
         selectedToDelete: _selectedToDelete,
+        sizeOf: _sizeOf,
         onToggleSelection: _toggleSelection,
         onSelectAll: _selectAllInGroup,
         onDeselectAll: _deselectAllInGroup,
         onOpenViewer: _openViewer,
-        isScanning: _isScanning,
-        progress: _progress,
-        total: _total,
+        progress: isScanning ? widget.scanner.scanProgress : null,
       );
     }
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Screenshots Antigos',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          context.l10n.categoryScreenshots,
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        actions: [
-          if (_groups.isNotEmpty &&
-              _selectedToDelete.isNotEmpty &&
-              !_isDeleting)
-            TextButton.icon(
-              onPressed: _deleteSelected,
-              icon: const Icon(Icons.delete, color: _deleteColor),
-              label: Text(
-                'Apagar (${_selectedToDelete.length})',
-                style: const TextStyle(color: _deleteColor),
-              ),
-            ),
-        ],
       ),
       body: body,
-    );
-  }
-}
-
-class _ErrorWidget extends StatelessWidget {
-  final String error;
-  final VoidCallback onRetry;
-
-  const _ErrorWidget({required this.error, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Erro ao procurar screenshots',
-            style: TextStyle(color: Colors.white, fontSize: 18),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              error,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: onRetry,
-            style: ElevatedButton.styleFrom(backgroundColor: _accentColor),
-            child: const Text(
-              'Tentar novamente',
-              style: TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
+      bottomNavigationBar: selectedCount > 0 && !_isDeleting
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: FilledButton(
+                  onPressed: _deleteSelected,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.danger,
+                    foregroundColor: AppColors.surface,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    context.l10n.printsDeleteButton(
+                      selectedCount,
+                      MediaItem.formatSize(_sizeOf(_selectedToDelete)),
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
@@ -285,20 +230,16 @@ class _EmptyWidget extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.screenshot,
-            size: 80,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.screenshot, size: 80, color: AppColors.textSecondary),
           const SizedBox(height: 24),
-          const Text(
-            'Nenhum screenshot encontrado',
-            style: TextStyle(color: Colors.white, fontSize: 18),
+          Text(
+            context.l10n.printsEmptyTitle,
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
           ),
           const SizedBox(height: 8),
           Text(
-            'Sua galeria está limpa!',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+            context.l10n.emptySubtitle,
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
@@ -317,9 +258,9 @@ class _DeletingWidget extends StatelessWidget {
         children: [
           const GradientProgressIndicator(),
           const SizedBox(height: 24),
-          const Text(
-            'Apagando screenshots...',
-            style: TextStyle(color: Colors.white),
+          Text(
+            context.l10n.deleting,
+            style: TextStyle(color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -327,176 +268,210 @@ class _DeletingWidget extends StatelessWidget {
   }
 }
 
-class _ScreenshotsList extends StatelessWidget {
+class _ScreenshotsGrid extends StatelessWidget {
   final List<ScreenshotGroup> groups;
   final Set<String> selectedToDelete;
+  final int Function(Iterable<String>) sizeOf;
   final void Function(MediaItem) onToggleSelection;
   final void Function(ScreenshotGroup) onSelectAll;
   final void Function(ScreenshotGroup) onDeselectAll;
   final void Function(List<MediaItem>, int) onOpenViewer;
-  final bool isScanning;
-  final int progress;
-  final int total;
+  final ValueListenable<ScanProgress?>? progress;
 
-  const _ScreenshotsList({
+  const _ScreenshotsGrid({
     required this.groups,
     required this.selectedToDelete,
+    required this.sizeOf,
     required this.onToggleSelection,
     required this.onSelectAll,
     required this.onDeselectAll,
     required this.onOpenViewer,
-    required this.isScanning,
     required this.progress,
-    required this.total,
   });
 
   @override
   Widget build(BuildContext context) {
-    final itemCount = groups.length + 1 + (isScanning ? 1 : 0);
+    final width = MediaQuery.sizeOf(context).width;
+    final cellWidth =
+        (width - _gridPadding * 2 - _gridGap * (_gridColumns - 1)) /
+        _gridColumns;
+    final cellSize = Size(cellWidth, cellWidth / _tileAspect);
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final allIds = [
+      for (final group in groups)
+        for (final item in group.items) item.asset.id,
+    ];
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return _ScreenshotsSummary(groups: groups, isScanning: isScanning);
-        }
-
-        if (isScanning && index == itemCount - 1) {
-          return _ScanningIndicator(progress: progress, total: total);
-        }
-
-        return _ScreenshotGroupCard(
-          group: groups[index - 1],
-          selectedToDelete: selectedToDelete,
-          onToggleSelection: onToggleSelection,
-          onSelectAll: onSelectAll,
-          onDeselectAll: onDeselectAll,
-          onOpenViewer: onOpenViewer,
-        );
-      },
-    );
-  }
-}
-
-class _ScreenshotsSummary extends StatelessWidget {
-  final List<ScreenshotGroup> groups;
-  final bool isScanning;
-
-  const _ScreenshotsSummary({required this.groups, required this.isScanning});
-
-  @override
-  Widget build(BuildContext context) {
-    final totalScreenshots = groups.fold<int>(
-      0,
-      (sum, g) => sum + g.items.length,
-    );
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _accentColor.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _accentColor.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _SummaryItem(
-            icon: Icons.screenshot,
-            value: '$totalScreenshots${isScanning ? '+' : ''}',
-            label: 'screenshots',
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(_gridPadding, 4, _gridPadding, 12),
+          sliver: SliverToBoxAdapter(
+            child: _PrintsSummary(count: allIds.length, bytes: sizeOf(allIds)),
           ),
-          _SummaryItem(
-            icon: Icons.folder,
-            value: '${groups.length}${isScanning ? '+' : ''}',
-            label: 'períodos',
+        ),
+        for (final group in groups) ...[
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              _gridPadding,
+              8,
+              _gridPadding,
+              8,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _SectionHeader(
+                group: group,
+                bytes: sizeOf(group.items.map((item) => item.asset.id)),
+                allSelected: group.items.every(
+                  (item) => selectedToDelete.contains(item.asset.id),
+                ),
+                onSelectAll: () => onSelectAll(group),
+                onDeselectAll: () => onDeselectAll(group),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: _gridPadding),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: _gridColumns,
+                mainAxisSpacing: _gridGap,
+                crossAxisSpacing: _gridGap,
+                childAspectRatio: _tileAspect,
+              ),
+              itemCount: group.items.length,
+              itemBuilder: (context, index) {
+                final item = group.items[index];
+                prefetchThumbnails(
+                  [
+                    for (final next in group.items.skip(index + 1).take(6))
+                      next.asset,
+                  ],
+                  cellSize,
+                  pixelRatio,
+                );
+                return PrintTile(
+                  item: item,
+                  isSelected: selectedToDelete.contains(item.asset.id),
+                  onTap: () => onToggleSelection(item),
+                  onLongPress: () => onOpenViewer(group.items, index),
+                );
+              },
+            ),
           ),
         ],
+        if (progress case final progress?)
+          SliverPadding(
+            padding: const EdgeInsets.all(_gridPadding),
+            sliver: SliverToBoxAdapter(
+              child: _ScanningIndicator(progress: progress),
+            ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ],
+    );
+  }
+}
+
+class _PrintsSummary extends StatelessWidget {
+  final int count;
+  final int bytes;
+
+  const _PrintsSummary({required this.count, required this.bytes});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.l10n.groupPrintCount(count),
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            Text(
+              MediaItem.formatSize(bytes),
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ScanningIndicator extends StatelessWidget {
-  final int progress;
-  final int total;
+class _SectionHeader extends StatelessWidget {
+  final ScreenshotGroup group;
+  final int bytes;
+  final bool allSelected;
+  final VoidCallback onSelectAll;
+  final VoidCallback onDeselectAll;
 
-  const _ScanningIndicator({required this.progress, required this.total});
+  const _SectionHeader({
+    required this.group,
+    required this.bytes,
+    required this.allSelected,
+    required this.onSelectAll,
+    required this.onDeselectAll,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final percent = total > 0 ? (progress / total * 100).toInt() : 0;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: GradientProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(
               children: [
-                const Text(
-                  'Procurando mais screenshots...',
-                  style: TextStyle(color: Colors.white, fontSize: 14),
+                TextSpan(
+                  text: screenshotAgeLabel(context.l10n, group.age),
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '$progress / $total ($percent%)',
+                TextSpan(
+                  text:
+                      '  ${context.l10n.printsSectionMeta(group.items.length, MediaItem.formatSize(bytes))}',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: AppColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryItem extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-
-  const _SummaryItem({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, color: _accentColor, size: 24),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
         ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
+        TextButton(
+          onPressed: allSelected ? onDeselectAll : onSelectAll,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 36),
+          ),
+          child: Text(
+            allSelected
+                ? context.l10n.printsUnmarkAll
+                : context.l10n.printsMarkAll,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -504,199 +479,80 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
-class _ScreenshotGroupCard extends StatelessWidget {
-  final ScreenshotGroup group;
-  final Set<String> selectedToDelete;
-  final void Function(MediaItem) onToggleSelection;
-  final void Function(ScreenshotGroup) onSelectAll;
-  final void Function(ScreenshotGroup) onDeselectAll;
-  final void Function(List<MediaItem>, int) onOpenViewer;
+class PrintTile extends StatelessWidget {
+  final MediaItem item;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
 
-  const _ScreenshotGroupCard({
-    required this.group,
-    required this.selectedToDelete,
-    required this.onToggleSelection,
-    required this.onSelectAll,
-    required this.onDeselectAll,
-    required this.onOpenViewer,
+  const PrintTile({
+    super.key,
+    required this.item,
+    required this.isSelected,
+    required this.onTap,
+    required this.onLongPress,
   });
-
-  bool get _allSelected =>
-      group.items.isNotEmpty &&
-      group.items.every((i) => selectedToDelete.contains(i.asset.id));
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.label,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AssetThumbnail(asset: item.asset),
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: isSelected
+                  ? const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(3),
+                        child: Icon(
+                          Icons.check,
+                          size: 16,
+                          color: AppColors.surface,
+                        ),
+                      ),
+                    )
+                  : Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.textPrimary.withValues(alpha: 0.15),
+                        border: Border.all(color: AppColors.surface, width: 2),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${group.items.length} screenshots',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                TextButton(
-                  onPressed: () =>
-                      _allSelected ? onDeselectAll(group) : onSelectAll(group),
-                  child: Text(
-                    _allSelected ? 'Desmarcar todos' : 'Selecionar todos',
-                    style: const TextStyle(color: _accentColor),
-                  ),
-                ),
-              ],
             ),
-          ),
-          SizedBox(
-            height: 120,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: group.items.length,
-              itemBuilder: (context, index) {
-                final item = group.items[index];
-                final isSelected = selectedToDelete.contains(item.asset.id);
-                return _ScreenshotThumb(
-                  item: item,
-                  isSelected: isSelected,
-                  onTap: () => onToggleSelection(item),
-                  onOpenViewer: () => onOpenViewer(group.items, index),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ScreenshotThumb extends StatefulWidget {
-  final MediaItem item;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final VoidCallback onOpenViewer;
+class _ScanningIndicator extends StatelessWidget {
+  final ValueListenable<ScanProgress?> progress;
 
-  const _ScreenshotThumb({
-    required this.item,
-    required this.isSelected,
-    required this.onTap,
-    required this.onOpenViewer,
-  });
-
-  @override
-  State<_ScreenshotThumb> createState() => _ScreenshotThumbState();
-}
-
-class _ScreenshotThumbState extends State<_ScreenshotThumb> {
-  Uint8List? _thumbnail;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThumbnail();
-  }
-
-  Future<void> _loadThumbnail() async {
-    try {
-      final thumb = await widget.item.asset
-          .thumbnailDataWithSize(const ThumbnailSize(200, 200), quality: 80)
-          .timeout(const Duration(seconds: 5), onTimeout: () => null);
-      if (mounted && thumb != null) setState(() => _thumbnail = thumb);
-    } catch (_) {}
-  }
+  const _ScanningIndicator({required this.progress});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        width: 80,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: widget.isSelected ? _deleteColor : Colors.transparent,
-            width: 3,
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: _thumbnail != null
-                  ? Image.memory(_thumbnail!, fit: BoxFit.cover)
-                  : Container(
-                      color: const Color(0xFF2a2a3e),
-                      child: const Center(
-                        child: GradientProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-            ),
-            Positioned(
-              bottom: 4,
-              right: 4,
-              child: GestureDetector(
-                onTap: widget.onOpenViewer,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Icon(
-                    Icons.fullscreen,
-                    color: Colors.white,
-                    size: 16,
-                  ),
-                ),
-              ),
-            ),
-            if (widget.isSelected)
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  color: _deleteColor.withValues(alpha: 0.4),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.check_circle,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ),
-              ),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: LiveScanProgressLine(progress: progress),
     );
   }
 }
