@@ -19,6 +19,7 @@ import 'screens/splash_screen.dart';
 import 'services/kept_media_service.dart';
 import 'services/notification_service.dart';
 import 'store/pro_store.dart';
+import 'theme/app_layout.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -93,7 +94,7 @@ class SwipeCleanerApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) {
         Intl.defaultLocale = Localizations.localeOf(context).toString();
-        return child!;
+        return AppLayout.clearWindowControls(context, child!);
       },
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),

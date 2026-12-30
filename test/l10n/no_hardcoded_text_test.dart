@@ -9,7 +9,7 @@ const _roots = [
   'lib/services',
 ];
 
-const _allowedVisibleLiterals = {'iPhone', 'PRO', 'Live Photo', 'LIVE', 'asset_id = ?'};
+const _allowedVisibleLiterals = {'iPhone', 'iPad', 'PRO', 'Live Photo', 'LIVE', 'asset_id = ?'};
 
 final _accent = RegExp(r'[À-ÿ]');
 final _literal = RegExp(r"'((?:[^'\\\n]|\\.)*)'");

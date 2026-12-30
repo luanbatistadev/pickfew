@@ -8,6 +8,7 @@ import '../../models/media_item.dart';
 import '../../services/category_scanner.dart';
 import '../../services/device_info_channel.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_layout.dart';
 import '../../theme/app_text_styles.dart';
 import 'skeleton_pulse.dart';
 
@@ -55,7 +56,7 @@ class StorageCard extends StatelessWidget {
           children: [
             Text(
               defaultTargetPlatform == TargetPlatform.iOS
-                  ? 'iPhone'
+                  ? (AppLayout.isTablet(context) ? 'iPad' : 'iPhone')
                   : context.l10n.homeDevicePhone,
               style: AppTextStyles.caption,
             ),

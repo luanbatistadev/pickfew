@@ -12,6 +12,7 @@ import '../services/device_info_channel.dart';
 import '../services/media_service.dart';
 import '../store/pro_store.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_layout.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/home/category_row.dart';
 import '../widgets/home/category_tile.dart';
@@ -277,8 +278,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               final storage = _storage.value;
               final onThisDay = _onThisDayAssets.value;
 
+              final inset = AppLayout.sideInset(context, 14);
               return ListView(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 30),
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(2, 6, 2, 12),
@@ -297,7 +299,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           behavior: HitTestBehavior.opaque,
                           onTap: ProStore().isPro.value
                               ? null
-                              : () => showPaywall(context, source: PaywallSource.home),
+                              : () => showPaywall(
+                                  context,
+                                  source: PaywallSource.home,
+                                ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: DecoratedBox(

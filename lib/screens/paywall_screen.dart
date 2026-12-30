@@ -10,6 +10,7 @@ import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
 import '../store/pro_store.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_layout.dart';
 import '../theme/app_text_styles.dart';
 
 const termsUrl = 'https://pickfew.app/terms';
@@ -20,11 +21,15 @@ const _fallbackWeeklyPrice = 14.90;
 
 typedef PaywallPlan = ({Package? package, double price, String currency});
 
-Future<bool> showPaywall(BuildContext context, {required PaywallSource source}) async {
+Future<bool> showPaywall(
+  BuildContext context, {
+  required PaywallSource source,
+}) async {
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => PaywallScreen(source: source, scanner: ProStore().scanner),
+      builder: (_) =>
+          PaywallScreen(source: source, scanner: ProStore().scanner),
     ),
   );
   return ProStore().isPro.value;
@@ -163,224 +168,236 @@ class _PaywallScreenState extends State<PaywallScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8, top: 4),
-                child: SizedBox.square(
-                  dimension: 44,
-                  child: IconButton(
-                    key: const Key('paywall-close'),
-                    tooltip: l10n.paywallClose,
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.background,
-                    ),
-                    icon: const Icon(
-                      Icons.close,
-                      size: 18,
-                      color: AppColors.textPrimary,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: AppLayout.isTablet(context)
+                ? const BoxConstraints(
+                    maxWidth: AppLayout.tabletPaywallWidth,
+                    maxHeight: AppLayout.tabletPaywallHeight,
+                  )
+                : const BoxConstraints(),
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 4),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: IconButton(
+                        key: const Key('paywall-close'),
+                        tooltip: l10n.paywallClose,
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.background,
+                        ),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.asset(
-                        'assets/brand/pickfew_icon_1024.png',
-                        width: 64,
-                        height: 64,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    l10n.paywallTitle,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.largeTitle.copyWith(fontSize: 22),
-                  ),
-                  if (local > 0 || cloud > 0 || copies > 0)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        children: [
-                          if (local > 0 || cloud > 0)
-                            Expanded(
-                              child: _FoundTile(
-                                value: MediaItem.formatSize(
-                                  local > 0 ? local : cloud,
-                                ),
-                                label: local <= 0
-                                    ? l10n.paywallCloud
-                                    : cloud > 0
-                                    ? l10n.paywallCloudExtra(
-                                        MediaItem.formatSize(cloud),
-                                      )
-                                    : l10n.paywallFreeable,
-                              ),
-                            ),
-                          if ((local > 0 || cloud > 0) && copies > 0)
-                            const SizedBox(width: 8),
-                          if (copies > 0)
-                            Expanded(
-                              child: _FoundTile(
-                                value: NumberFormat.decimalPattern(
-                                  locale,
-                                ).format(copies),
-                                label: l10n.paywallCopiesAndPrints,
-                              ),
-                            ),
-                        ],
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 12),
-                  for (final benefit in [
-                    l10n.paywallBenefitUnlimited,
-                    l10n.paywallBenefitBatch,
-                    l10n.paywallBenefitVideos,
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.check,
-                            size: 18,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              benefit,
-                              style: AppTextStyles.body.copyWith(fontSize: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                  ListenableBuilder(
-                    listenable: Listenable.merge([
-                      _annual,
-                      _weekly,
-                      _annualSelected,
-                    ]),
-                    builder: (context, _) {
-                      final annual = _annual.value;
-                      final weekly = _weekly.value;
-                      return Column(
-                        children: [
-                          _PlanRow(
-                            key: const Key('plan-annual'),
-                            selected: _annualSelected.value,
-                            tag: l10n.paywallBestValue,
-                            title: l10n.paywallAnnual,
-                            subtitle: l10n.paywallAnnualPrice(
-                              money(annual, annual.price),
-                            ),
-                            price: money(annual, annual.price / 52),
-                            onTap: () => _annualSelected.value = true,
-                          ),
-                          const SizedBox(height: 10),
-                          _PlanRow(
-                            key: const Key('plan-weekly'),
-                            selected: !_annualSelected.value,
-                            title: l10n.paywallWeekly,
-                            subtitle: l10n.paywallWeeklyTrial(
-                              money(weekly, weekly.price),
-                            ),
-                            price: money(weekly, weekly.price),
-                            onTap: () => _annualSelected.value = false,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-              child: ValueListenableBuilder(
-                valueListenable: _busy,
-                builder: (context, busy, _) => Column(
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: busy ? null : _continue,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+                    children: [
+                      Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.asset(
+                            'assets/brand/pickfew_icon_1024.png',
+                            width: 64,
+                            height: 64,
                           ),
                         ),
-                        child: busy
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.surface,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        l10n.paywallTitle,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.largeTitle.copyWith(fontSize: 22),
+                      ),
+                      if (local > 0 || cloud > 0 || copies > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              if (local > 0 || cloud > 0)
+                                Expanded(
+                                  child: _FoundTile(
+                                    value: MediaItem.formatSize(
+                                      local > 0 ? local : cloud,
+                                    ),
+                                    label: local <= 0
+                                        ? l10n.paywallCloud
+                                        : cloud > 0
+                                        ? l10n.paywallCloudExtra(
+                                            MediaItem.formatSize(cloud),
+                                          )
+                                        : l10n.paywallFreeable,
+                                  ),
                                 ),
-                              )
-                            : Text(
-                                l10n.paywallContinue,
-                                style: AppTextStyles.title.copyWith(
-                                  color: AppColors.surface,
+                              if ((local > 0 || cloud > 0) && copies > 0)
+                                const SizedBox(width: 8),
+                              if (copies > 0)
+                                Expanded(
+                                  child: _FoundTile(
+                                    value: NumberFormat.decimalPattern(
+                                      locale,
+                                    ).format(copies),
+                                    label: l10n.paywallCopiesAndPrints,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 12),
+                      for (final benefit in [
+                        l10n.paywallBenefitUnlimited,
+                        l10n.paywallBenefitBatch,
+                        l10n.paywallBenefitVideos,
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.check,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  benefit,
+                                  style: AppTextStyles.body.copyWith(
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _annual,
+                          _weekly,
+                          _annualSelected,
+                        ]),
+                        builder: (context, _) {
+                          final annual = _annual.value;
+                          final weekly = _weekly.value;
+                          return Column(
+                            children: [
+                              _PlanRow(
+                                key: const Key('plan-annual'),
+                                selected: _annualSelected.value,
+                                tag: l10n.paywallBestValue,
+                                title: l10n.paywallAnnual,
+                                subtitle: l10n.paywallAnnualPrice(
+                                  money(annual, annual.price),
+                                ),
+                                price: money(annual, annual.price / 52),
+                                onTap: () => _annualSelected.value = true,
+                              ),
+                              const SizedBox(height: 10),
+                              _PlanRow(
+                                key: const Key('plan-weekly'),
+                                selected: !_annualSelected.value,
+                                title: l10n.paywallWeekly,
+                                subtitle: l10n.paywallWeeklyTrial(
+                                  money(weekly, weekly.price),
+                                ),
+                                price: money(weekly, weekly.price),
+                                onTap: () => _annualSelected.value = false,
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.paywallFooter,
-                      textAlign: TextAlign.center,
-                      style: footerStyle,
-                    ),
-                    Wrap(
-                      alignment: WrapAlignment.center,
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                  child: ValueListenableBuilder(
+                    valueListenable: _busy,
+                    builder: (context, busy, _) => Column(
                       children: [
-                        for (final (label, onTap) in [
-                          (l10n.paywallRestore, busy ? null : _restore),
-                          (
-                            l10n.paywallTerms,
-                            () => launchUrl(Uri.parse(termsUrl)),
-                          ),
-                          (
-                            l10n.paywallPrivacy,
-                            () => launchUrl(Uri.parse(privacyUrl)),
-                          ),
-                        ])
-                          TextButton(
-                            onPressed: onTap,
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.textSecondary,
-                              textStyle: footerStyle,
-                              minimumSize: const Size(44, 36),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: busy ? null : _continue,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
-                            child: Text(label),
+                            child: busy
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.surface,
+                                    ),
+                                  )
+                                : Text(
+                                    l10n.paywallContinue,
+                                    style: AppTextStyles.title.copyWith(
+                                      color: AppColors.surface,
+                                    ),
+                                  ),
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.paywallFooter,
+                          textAlign: TextAlign.center,
+                          style: footerStyle,
+                        ),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final (label, onTap) in [
+                              (l10n.paywallRestore, busy ? null : _restore),
+                              (
+                                l10n.paywallTerms,
+                                () => launchUrl(Uri.parse(termsUrl)),
+                              ),
+                              (
+                                l10n.paywallPrivacy,
+                                () => launchUrl(Uri.parse(privacyUrl)),
+                              ),
+                            ])
+                              TextButton(
+                                onPressed: onTap,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.textSecondary,
+                                  textStyle: footerStyle,
+                                  minimumSize: const Size(44, 36),
+                                ),
+                                child: Text(label),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -408,7 +425,11 @@ class _FoundTile extends StatelessWidget {
               value,
               style: AppTextStyles.title.copyWith(color: AppColors.primary),
             ),
-            Text(label, textAlign: TextAlign.center, style: AppTextStyles.caption),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.caption,
+            ),
           ],
         ),
       ),
@@ -461,7 +482,10 @@ class _PlanRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: AppTextStyles.title.copyWith(fontSize: 15)),
+                        Text(
+                          title,
+                          style: AppTextStyles.title.copyWith(fontSize: 15),
+                        ),
                         const SizedBox(height: 2),
                         Text(subtitle, style: AppTextStyles.caption),
                       ],
