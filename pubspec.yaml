@@ -1,7 +1,7 @@
 name: pickfew
 description: "Pickfew - Libere espaco sem perder suas memorias"
 publish_to: "none"
-version: 0.0.38+38
+version: 1.0.0+3
 
 environment:
   sdk: ^3.9.0
