@@ -485,7 +485,12 @@
   },
   "paywallPerWeek": "por semana",
   "paywallContinue": "Continuar",
-  "paywallFooter": "Pagamento seguro pela App Store · Cancele quando quiser",
+  "paywallFooter": "Pagamento seguro pela {store} · Cancele quando quiser",
+  "@paywallFooter": {
+    "placeholders": {
+      "store": {"type": "String"}
+    }
+  },
   "paywallRestore": "Restaurar compras",
   "paywallTerms": "Termos",
   "paywallPrivacy": "Privacidade",

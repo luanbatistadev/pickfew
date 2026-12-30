@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
+import 'device_info_channel.dart';
 import 'kept_media_service.dart';
 
 class SwipeResult {
@@ -60,22 +61,19 @@ class MediaService {
     required DateTime min,
     required DateTime max,
   }) async {
-    final filter = FilterOptionGroup(
-      createTimeCond: DateTimeCond(min: min, max: max),
-      orders: [const OrderOption(type: OrderOptionType.createDate, asc: false)],
-    );
-
     final albums = await PhotoManager.getAssetPathList(
       type: RequestType.common,
       hasAll: true,
-      filterOption: filter,
+      filterOption: _takenBetween(min, max),
     );
 
     if (albums.isEmpty) return [];
 
     final allPhotos = albums.first;
     final count = await allPhotos.assetCountAsync;
-    final assets = await allPhotos.getAssetListRange(start: 0, end: count);
+    final assets = await withTakenDates(
+      await allPhotos.getAssetListRange(start: 0, end: count),
+    );
 
     return assets
         .where((e) => !_keptService.isKept(e.id))
@@ -92,11 +90,9 @@ class MediaService {
         final albums = await PhotoManager.getAssetPathList(
           type: RequestType.common,
           hasAll: true,
-          filterOption: FilterOptionGroup(
-            createTimeCond: DateTimeCond(
-              min: DateTime(year, now.month, now.day),
-              max: DateTime(year, now.month, now.day, 23, 59, 59),
-            ),
+          filterOption: _takenBetween(
+            DateTime(year, now.month, now.day),
+            DateTime(year, now.month, now.day, 23, 59, 59),
           ),
         );
         if (albums.isEmpty) continue;
@@ -106,7 +102,7 @@ class MediaService {
     } catch (e) {
       debugPrint('On this day failed: $e');
     }
-    return found;
+    return withTakenDates(found);
   }
 
   Future<List<MediaItem>> loadAllMedia() async {
@@ -122,7 +118,7 @@ class MediaService {
     for (var start = 0; start < totalCount && result.length < maxItems; start += pageSize) {
       final end = (start + pageSize).clamp(0, totalCount);
       final assets = await album.getAssetListRange(start: start, end: end);
-      for (final asset in assets) {
+      for (final asset in await withTakenDates(assets)) {
         if (_keptService.isKept(asset.id)) continue;
         result.add(MediaItem.fromAsset(asset));
         if (result.length >= maxItems) break;
@@ -130,6 +126,38 @@ class MediaService {
     }
 
     return result;
+  }
+
+  PMFilter _takenBetween(DateTime min, DateTime max) {
+    if (!Platform.isAndroid) {
+      return FilterOptionGroup(
+        createTimeCond: DateTimeCond(min: min, max: max),
+        orders: [const OrderOption(type: OrderOptionType.createDate, asc: false)],
+      );
+    }
+    final taken = 'COALESCE(${CustomColumns.android.dateTaken}, '
+        '${CustomColumns.base.createDate} * 1000)';
+    final range = '$taken BETWEEN ${min.millisecondsSinceEpoch} '
+        'AND ${max.millisecondsSinceEpoch}';
+    return CustomFilter.sql(
+      where: range,
+      orderBy: [OrderByItem.desc(CustomColumns.android.dateTaken)],
+    );
+  }
+
+  Future<List<AssetEntity>> withTakenDates(List<AssetEntity> assets) async {
+    if (!Platform.isAndroid || assets.isEmpty) return assets;
+    final stamps = await DeviceInfoChannel().assetStamps([
+      for (final asset in assets) asset.id,
+    ]);
+    if (stamps == null) return assets;
+    final created = {for (final stamp in stamps) stamp.id: stamp.created};
+    return [
+      for (final asset in assets)
+        created[asset.id] == null
+            ? asset
+            : asset.copyWith(createDateSecond: created[asset.id]! ~/ 1000),
+    ];
   }
 
   Future<int> deleteMultipleMedia(List<MediaItem> mediaItems) async {

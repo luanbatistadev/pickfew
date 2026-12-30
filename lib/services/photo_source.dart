@@ -6,7 +6,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'device_info_channel.dart';
 
 @visibleForTesting
-bool useNativeThumbnails = Platform.isIOS;
+bool useNativeThumbnails = Platform.isIOS || Platform.isAndroid;
 
 final _device = DeviceInfoChannel();
 

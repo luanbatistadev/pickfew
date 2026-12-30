@@ -753,8 +753,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paywallContinue => 'Continue';
 
   @override
-  String get paywallFooter =>
-      'Secure payment through the App Store · Cancel anytime';
+  String paywallFooter(String store) {
+    return 'Secure payment through $store · Cancel anytime';
+  }
 
   @override
   String get paywallRestore => 'Restore purchases';
