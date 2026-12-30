@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -5,6 +7,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import '../services/category_scanner.dart';
 
 const revenueCatIosKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
+const revenueCatAndroidKey = String.fromEnvironment('REVENUECAT_ANDROID_KEY');
 const proEntitlementId = 'pro';
 
 enum PurchaseOutcome { purchased, cancelled, failed, unavailable }
@@ -20,7 +23,8 @@ class ProStore {
 
   bool get isAvailable => _configured;
 
-  Future<void> configure({String apiKey = revenueCatIosKey}) async {
+  Future<void> configure({String? apiKey}) async {
+    apiKey ??= Platform.isAndroid ? revenueCatAndroidKey : revenueCatIosKey;
     if (apiKey.isEmpty || _configured) return;
     await Purchases.configure(PurchasesConfiguration(apiKey));
     _configured = true;

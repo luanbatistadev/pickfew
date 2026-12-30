@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ));
   final _access = ValueNotifier<PhotoAccess?>(null);
   var _requesting = false;
+  var _asked = false;
   final _showTip = ValueNotifier(false);
   final _onThisDayAssets = ValueNotifier<List<AssetEntity>>(const []);
 
@@ -148,7 +150,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       state = PermissionState.notDetermined;
     }
     if (!mounted || _requesting) return;
-    if (state == PermissionState.notDetermined) {
+    final neverAsked =
+        state == PermissionState.notDetermined ||
+        (defaultTargetPlatform == TargetPlatform.android &&
+            !state.hasAccess &&
+            !_asked);
+    if (neverAsked) {
       _access.value = PhotoAccess.notAsked;
       await _requestOnce();
       return;
@@ -163,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _requestOnce() async {
     if (_requesting) return;
     _requesting = true;
+    _asked = true;
     try {
       await _onPermissionTap(false);
     } finally {

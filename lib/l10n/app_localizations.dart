@@ -1006,8 +1006,8 @@ abstract class AppLocalizations {
   /// No description provided for @paywallFooter.
   ///
   /// In pt, this message translates to:
-  /// **'Pagamento seguro pela App Store · Cancele quando quiser'**
-  String get paywallFooter;
+  /// **'Pagamento seguro pela {store} · Cancele quando quiser'**
+  String paywallFooter(String store);
 
   /// No description provided for @paywallRestore.
   ///

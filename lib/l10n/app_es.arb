@@ -358,7 +358,7 @@
   "paywallWeeklyTrial": "3 días gratis, luego {price} por semana",
   "paywallPerWeek": "por semana",
   "paywallContinue": "Continuar",
-  "paywallFooter": "Pago seguro con la App Store · Cancela cuando quieras",
+  "paywallFooter": "Pago seguro con {store} · Cancela cuando quieras",
   "paywallRestore": "Restaurar compras",
   "paywallTerms": "Términos",
   "paywallPrivacy": "Privacidad",

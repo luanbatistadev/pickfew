@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -362,7 +363,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          l10n.paywallFooter,
+                          l10n.paywallFooter(
+                            defaultTargetPlatform == TargetPlatform.android
+                                ? 'Google Play'
+                                : 'App Store',
+                          ),
                           textAlign: TextAlign.center,
                           style: footerStyle,
                         ),
