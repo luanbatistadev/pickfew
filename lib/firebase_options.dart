@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBS3y_eITklaGnQmzAtYZme9EoynrnnFYU',
-    appId: '1:815105049383:android:a6afa30c0e605284fa1f02',
+    appId: '1:815105049383:android:48cd87de1b1fe6ddfa1f02',
     messagingSenderId: '815105049383',
     projectId: 'rb-swipe-app',
     storageBucket: 'rb-swipe-app.firebasestorage.app',
