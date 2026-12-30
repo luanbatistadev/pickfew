@@ -7,6 +7,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/analytics.dart';
 import '../services/kept_media_service.dart';
 import '../services/media_service.dart';
 import '../theme/app_colors.dart';
@@ -211,7 +212,14 @@ class _SwipeScreenState extends State<SwipeScreen> {
 
     _keptService.flushPendingKept();
 
-    final deleted = await deleteWithinLimit(context, ids, bytes: bytes);
+    final deleted = await deleteWithinLimit(
+      context,
+      ids,
+      bytes: bytes,
+      category: widget.isOnThisDay
+          ? DeleteCategory.onThisDay
+          : DeleteCategory.review,
+    );
     for (final id in deleted) {
       _fileSizeCache.remove(id);
     }

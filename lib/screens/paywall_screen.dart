@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/analytics.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
 import '../store/pro_store.dart';
@@ -19,19 +20,20 @@ const _fallbackWeeklyPrice = 14.90;
 
 typedef PaywallPlan = ({Package? package, double price, String currency});
 
-Future<bool> showPaywall(BuildContext context) async {
+Future<bool> showPaywall(BuildContext context, {required PaywallSource source}) async {
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => PaywallScreen(scanner: ProStore().scanner),
+      builder: (_) => PaywallScreen(source: source, scanner: ProStore().scanner),
     ),
   );
   return ProStore().isPro.value;
 }
 
 class PaywallScreen extends StatefulWidget {
-  const PaywallScreen({super.key, this.scanner});
+  const PaywallScreen({super.key, required this.source, this.scanner});
 
+  final PaywallSource source;
   final CategoryScanner? scanner;
 
   @override
@@ -55,11 +57,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
   @override
   void initState() {
     super.initState();
+    Analytics.paywallView(widget.source);
     _loadOffering();
   }
 
   @override
   void dispose() {
+    Analytics.paywallClose(widget.source);
     _annual.dispose();
     _weekly.dispose();
     _annualSelected.dispose();
@@ -92,8 +96,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
       _toast(context.l10n.paywallUnavailable);
       return;
     }
+    final planName = _annualSelected.value
+        ? PaywallPlanName.annual
+        : PaywallPlanName.weekly;
+    Analytics.purchaseStart(planName);
     _busy.value = true;
     final outcome = await ProStore().purchase(package);
+    switch (outcome) {
+      case PurchaseOutcome.purchased:
+        Analytics.purchaseDone(planName);
+      case PurchaseOutcome.cancelled:
+        Analytics.purchaseFail(planName, PurchaseFailure.cancelled);
+      case PurchaseOutcome.failed:
+      case PurchaseOutcome.unavailable:
+        Analytics.purchaseFail(planName, PurchaseFailure.error);
+    }
     if (!mounted) return;
     _busy.value = false;
     switch (outcome) {
@@ -115,6 +132,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     }
     _busy.value = true;
     final restored = await ProStore().restore();
+    Analytics.restoreDone(pro: restored);
     if (!mounted) return;
     _busy.value = false;
     if (restored) {

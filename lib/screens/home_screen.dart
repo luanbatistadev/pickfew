@@ -5,6 +5,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n_extension.dart';
+import '../services/analytics.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
 import '../services/device_info_channel.dart';
@@ -296,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           behavior: HitTestBehavior.opaque,
                           onTap: ProStore().isPro.value
                               ? null
-                              : () => showPaywall(context),
+                              : () => showPaywall(context, source: PaywallSource.home),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: DecoratedBox(

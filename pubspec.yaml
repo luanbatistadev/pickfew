@@ -29,6 +29,7 @@ dependencies:
   flutter_native_splash: ^2.4.7
   purchases_flutter: ^12.6.2
   url_launcher: ^6.3.3
+  firebase_analytics: ^12.6.1
 
 dev_dependencies:
   flutter_test:

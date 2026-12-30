@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/analytics.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
 import '../services/duplicate_detector_service.dart';
@@ -106,7 +107,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen>
 
     final deleted = await deleteWithinLimit(context, [
       for (final item in toDelete) item.asset.id,
-    ], bytes: bytes);
+    ], bytes: bytes, category: DeleteCategory.duplicates);
     widget.scanner.forget(deleted);
 
     if (!mounted) return;

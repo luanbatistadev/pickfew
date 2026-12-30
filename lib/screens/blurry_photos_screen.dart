@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/l10n_extension.dart';
+import '../services/analytics.dart';
 import '../services/blur_detection_service.dart';
 import '../services/category_scanner.dart';
 import '../services/category_summary.dart';
@@ -95,7 +96,7 @@ class _BlurryPhotosScreenState extends State<BlurryPhotosScreen>
 
     final deleted = await deleteWithinLimit(context, [
       for (final item in toDelete) item.asset.id,
-    ], bytes: bytes);
+    ], bytes: bytes, category: DeleteCategory.blurry);
     widget.scanner.forget(deleted);
 
     if (!mounted) return;

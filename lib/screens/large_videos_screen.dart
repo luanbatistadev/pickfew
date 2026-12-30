@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
+import '../services/analytics.dart';
 import '../services/category_scanner.dart';
 import '../services/kept_media_service.dart';
 import '../theme/app_colors.dart';
@@ -98,7 +99,7 @@ class _LargeVideosScreenState extends State<LargeVideosScreen> {
     try {
       final deleted = await deleteWithinLimit(context, [
         for (final item in toDelete) item.asset.id,
-      ], bytes: bytes);
+      ], bytes: bytes, category: DeleteCategory.largeVideos);
       widget.onDeleted?.call(deleted);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

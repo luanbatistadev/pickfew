@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n_extension.dart';
 import '../models/media_item.dart';
 import '../screens/paywall_screen.dart';
+import '../services/analytics.dart';
 import '../services/delete_quota.dart';
 import '../services/media_service.dart';
 import '../store/pro_store.dart';
@@ -13,6 +14,7 @@ Future<Set<String>> deleteWithinLimit(
   BuildContext context,
   List<String> ids, {
   required int bytes,
+  required DeleteCategory category,
   DeleteQuota quota = const DeleteQuota(),
 }) async {
   if (ids.isEmpty) return {};
@@ -21,6 +23,7 @@ Future<Set<String>> deleteWithinLimit(
   if (!pro.value) {
     final left = await quota.remaining();
     if (ids.length > left) {
+      Analytics.limitHit(selected: ids.length, left: left);
       if (!context.mounted) return {};
       final unlocked = await showModalBottomSheet<bool>(
         context: context,
@@ -39,6 +42,13 @@ Future<Set<String>> deleteWithinLimit(
   }
   final deleted = (await MediaService().deleteReturningIds(allowed)).toSet();
   if (!pro.value) await quota.record(deleted.length);
+  if (deleted.isNotEmpty) {
+    Analytics.deleteDone(
+      category: category,
+      count: deleted.length,
+      bytes: bytes * deleted.length ~/ ids.length,
+    );
+  }
   return deleted;
 }
 
@@ -55,7 +65,7 @@ class DeleteLimitSheet extends StatelessWidget {
   final int left;
 
   Future<void> _unlock(BuildContext context) async {
-    final unlocked = await showPaywall(context);
+    final unlocked = await showPaywall(context, source: PaywallSource.limit);
     if (unlocked && context.mounted) Navigator.of(context).pop(true);
   }
 

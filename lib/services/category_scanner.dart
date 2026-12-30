@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../models/media_item.dart';
+import 'analytics.dart';
 import 'asset_store.dart';
 import 'blur_detection_service.dart';
 import 'category_summary.dart';
@@ -241,6 +242,10 @@ class CategoryScanner with WidgetsBindingObserver {
       await _regroup(verifyMissing: true);
       if (!_stopped && !_store.complete) {
         await _store.write(const [], markComplete: true);
+        Analytics.scanDone(
+          assets: _store.records.length,
+          ms: _clock.elapsedMilliseconds,
+        );
         _publish();
       }
       _log('queue empty');

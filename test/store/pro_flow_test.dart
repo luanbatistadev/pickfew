@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swipe/l10n/app_localizations.dart';
 import 'package:swipe/screens/paywall_screen.dart';
+import 'package:swipe/services/analytics.dart';
 import 'package:swipe/services/delete_quota.dart';
 import 'package:swipe/store/pro_store.dart';
 import 'package:swipe/widgets/delete_limit_sheet.dart';
@@ -31,7 +32,11 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final deleteCalls = <List<String>>[];
 
+  final events = <(String, Map<String, Object>)>[];
+
   setUp(() {
+    events.clear();
+    Analytics.sink = (name, params) async => events.add((name, params));
     SharedPreferences.setMockInitialValues({});
     ProStore().isPro.value = false;
     deleteCalls.clear();
@@ -44,6 +49,7 @@ void main() {
   });
 
   tearDown(() {
+    Analytics.sink = (name, params) async {};
     messenger.setMockMethodCallHandler(_photos, null);
     ProStore().isPro.value = false;
   });
@@ -59,7 +65,12 @@ void main() {
         Builder(
           builder: (context) => TextButton(
             onPressed: () async {
-              result = await deleteWithinLimit(context, ids, bytes: 2048);
+              result = await deleteWithinLimit(
+                context,
+                ids,
+                bytes: 2048,
+                category: DeleteCategory.review,
+              );
               done = true;
             },
             child: const Text('go'),
@@ -99,6 +110,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(deleteCalls.single, _ids(10));
+    expect(events.map((e) => e.$1), contains('limit_hit'));
+    expect(events.firstWhere((e) => e.$1 == 'limit_hit').$2, {
+      'selected': 40,
+      'left': 10,
+    });
+    expect(events.firstWhere((e) => e.$1 == 'delete_done').$2, {
+      'category': 'review',
+      'count': 10,
+      'bytes': 512,
+    });
     expect(result(), _ids(10).toSet());
     expect(await const DeleteQuota().remaining(), 0);
   });
@@ -158,7 +179,7 @@ void main() {
         _app(
           Builder(
             builder: (context) => TextButton(
-              onPressed: () => showPaywall(context),
+              onPressed: () => showPaywall(context, source: PaywallSource.home),
               child: const Text('open'),
             ),
           ),
@@ -168,6 +189,20 @@ void main() {
       await tester.pump();
       await tester.pump();
     }
+
+    testWidgets('logs paywall_view with the source and paywall_close', (
+      tester,
+    ) async {
+      await pumpPaywall(tester);
+      await tester.pumpAndSettle();
+      expect(events.single.$1, 'paywall_view');
+      expect(events.single.$2, {'source': 'home'});
+
+      await tester.tap(find.byKey(const Key('paywall-close')));
+      await tester.pumpAndSettle();
+      expect(events.last.$1, 'paywall_close');
+      expect(events.last.$2, {'source': 'home'});
+    });
 
     testWidgets('X is visible on the first frame and closes', (tester) async {
       await pumpPaywall(tester);
